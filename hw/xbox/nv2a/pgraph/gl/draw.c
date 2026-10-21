@@ -592,6 +592,7 @@ void pgraph_gl_draw_end(NV2AState *d)
 
     pgraph_gl_flush_draw(d);
     r->work_since_flush = true;
+    pgraph_vsh_carryover_update(pg);
 
     pg->draw_time++;
     if (r->color_binding && pgraph_color_write_enabled(pg)) {

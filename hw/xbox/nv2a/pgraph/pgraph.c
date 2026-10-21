@@ -368,6 +368,7 @@ void pgraph_init(NV2AState *d)
     pg->ctx_switch_subchannel = -1;
 
     pgraph_clear_dirty_reg_map(pg);
+    pgraph_vsh_carryover_reset(pg);
 }
 
 void pgraph_clear_dirty_reg_map(PGRAPHState *pg)
@@ -475,6 +476,8 @@ void pgraph_init_thread(NV2AState *d)
 void pgraph_destroy(PGRAPHState *pg)
 {
     NV2AState *d = container_of(pg, NV2AState, pgraph);
+
+    pgraph_vsh_carryover_invalidate_cache(pg);
 
     if (pg->renderer->ops.finalize) {
        pg->renderer->ops.finalize(d);
@@ -2308,6 +2311,7 @@ DEF_METHOD_INC(NV097, SET_TRANSFORM_PROGRAM)
     assert(program_load < NV2A_MAX_TRANSFORM_PROGRAM_LENGTH);
     pg->program_data[program_load][slot%4] = parameter;
     pg->program_data_dirty = true;
+    pg->vsh_carry_cache_dirty = true;
 
     if (slot % 4 == 3) {
         PG_SET_MASK(NV_PGRAPH_CHEOPS_OFFSET,

@@ -3768,6 +3768,7 @@ void pgraph_vk_draw_end(NV2AState *d)
     }
 
     pgraph_vk_flush_draw(d);
+    pgraph_vsh_carryover_update(pg);
 
     if (vk_cost_probe_active(pg)) {
         /* Tally after the flush, unlike GL: a finish during vertex streaming

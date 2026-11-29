@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## November 2026
 
+- Vulkan: shader constants laid out without gaps are copied to the GPU buffer in one go before each draw, not one element at a time (upstream xemu PR #3194).
 - Debug: Skip Inactive Texture Stages (off by default, upstream xemu PR #3193): textures of stages the game's pixel shader has switched off are not bound, and a stage that turns on or off is bound again. Binding one could copy a texture that overlaps a fresh render target back to guest memory and wait for the GPU; Carve did that on nearly every draw and went from 20-30 fps to 30 fps locked, 50-65 fps uncapped (NNshi). No change seen in other games yet, hence off for now.
 - CPU: Skip Idle TLB Modes is no longer an option, it is always on (as upstream xemu PR #3140): the micro-stutter it seemed to cause was the core's frame pacing, fixed since (NNshi).
 - Debug: Profiler: Game Cache Disk. The profile file ends with what the game did with its cache partitions X, Y and Z while the profiler ran, in MB each: read, read where the game's cache image holds nothing (never written), written and zeroed. Much read where nothing was written means the game does not find the cache it wrote before and builds it anew (NNshi's question about growing caches).

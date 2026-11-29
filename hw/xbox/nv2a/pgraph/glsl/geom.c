@@ -45,8 +45,12 @@ int pgraph_glsl_geom_half_pixel(PGRAPHState *pg)
         pg->surface_scale_factor <= 1) {
         return 0;
     }
+    /* the texture's own enable bit, not pgraph_is_texture_enabled(): that
+     * also asks whether the pixel shader reads the stage (xemu#3193), and
+     * the variant picked here must not change with it (shader cache) */
     return GEOM_HP_ON |
-           (pgraph_is_texture_enabled(pg, 0) ? GEOM_HP_ROT90 : 0);
+           (GET_MASK(pgraph_reg_r(pg, NV_PGRAPH_TEXCTL0_0),
+                     NV_PGRAPH_TEXCTL0_0_ENABLE) ? GEOM_HP_ROT90 : 0);
 }
 
 void pgraph_glsl_set_geom_state(PGRAPHState *pg, GeomState *state)

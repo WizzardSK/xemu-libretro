@@ -2619,9 +2619,9 @@ static void *emu_thread_func(void *opaque)
         if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
             opt_hdd_trim = !strcmp(var.value, "enabled");
     }
-    /* Not with a game cache image: the cache is not in the common disk, and
-     * the trim copies the whole disk the guest saw into it */
-    if (opt_hdd_trim && !xemu_chihiro_mode() && !xemu_libretro_hdd_cache_path[0]) {
+    /* With a game the trim first takes its cache image off the disk (see
+     * hdd_trim), so it is the common image's own X, Y and Z that are emptied */
+    if (opt_hdd_trim && !xemu_chihiro_mode()) {
         hdd_trim();
     }
 
@@ -3772,6 +3772,23 @@ static void hdd_trim(void)
     BlockDriverState *bs = blk ? blk_bs(blk) : NULL;
     if (!bs || !path || !path[0]) {
         return;
+    }
+    /* A game's cache image goes off the disk first, as for the dashboard:
+     * the drive then reads and writes the common image's X, Y and Z, which
+     * no game uses any more, and the trim empties those and copies only the
+     * common image. The next content puts its own cache image in again
+     * (NNshi: Trim worked only after the dashboard) */
+    if (xemu_libretro_hdd_cache_path[0] &&
+        !g_strcmp0(bdrv_get_format_name(bs), "xbox-split")) {
+        extern int xbox_split_set_game(BlockDriverState *bs, const char *path,
+                                       Error **errp);
+        Error *err = NULL;
+        if (xbox_split_set_game(bs, NULL, &err) < 0) {
+            LRLOG_ERROR("[xemu] Trim HDD: cannot take the game cache off: %s\n",
+                        err ? error_get_pretty(err) : "?");
+            error_free(err);
+            return;
+        }
     }
     if (hdd_has_snapshot(bs)) {
         LRLOG_INFO("[xemu] Trim HDD: skipped, the image holds a savestate\n");

@@ -177,7 +177,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "xemu_hdd_trim",
         "Trim HDD on Close",
         NULL,
-        "When the dashboard (no content) is closed, empties the hard disk's cache partitions X, Y and Z (games format them again when they need them) and rewrites the image without unused space, so the file shrinks. Games keep their cache in images of their own (system/xemu/cache) and do not use the hard disk's. Needs as much free space as the image's data for a moment. Skipped while the image holds a savestate. Done when the content closes, not at its next start.",
+        "When the content closes, empties the cache partitions X, Y and Z of the common hard disk image (xbox_hdd.qcow2) and rewrites it without unused space, so the file shrinks. Games keep their caches in images of their own (system/xemu/cache) and do not use those partitions any more; this does not touch them: a game's cache is cleared by deleting its file there. The saves on E: and F: stay. Needs as much free space as the image's data for a moment. Skipped while the image holds a savestate. Done when the content closes, not at its next start.",
         NULL,
         "system",
         {

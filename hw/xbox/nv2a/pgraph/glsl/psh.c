@@ -192,26 +192,17 @@ static int xemu_libretro_native_2d;
 static int xemu_libretro_texture_nearest;
 #endif
 
-/* An additively blended draw (destination factor one: glare, lights,
- * fire). Native 2D Sampling leaves it alone: glare over headlights is a
- * flat, unrotated sprite like UI, and read at 1x centres it came out blocky
- * (GTA San Andreas, TimeSplitters, NNshi); UI is drawn with ordinary alpha
- * blending or none. */
-static bool native_2d_additive(PGRAPHState *pg)
-{
-    uint32_t blend = pgraph_reg_r(pg, NV_PGRAPH_BLEND);
-    return (blend & NV_PGRAPH_BLEND_EN) &&
-           GET_MASK(blend, NV_PGRAPH_BLEND_DFACTOR) ==
-               NV_PGRAPH_BLEND_DFACTOR_ONE;
-}
-
 /* PshState.clamp_tex_scale for the pending draw: the Internal Resolution
- * Scale while Native 2D Sampling applies (on, above 1x, not additive), else
- * 0 */
+ * Scale while Native 2D Sampling applies (on, above 1x), else 0. Additively
+ * blended draws are no longer left out: that missed MM3's transparent
+ * headlight texture, which then took the post-processing texture beside it
+ * (xemu-project/xemu#1771), and Breakdown's menu; with the option off by
+ * default and meant per game, a miss is worse than a glare sampled at 1x
+ * (NNshi) */
 int pgraph_glsl_native_2d_scale(PGRAPHState *pg)
 {
     if (!qatomic_read(&xemu_libretro_native_2d) ||
-        pg->surface_scale_factor <= 1 || native_2d_additive(pg)) {
+        pg->surface_scale_factor <= 1) {
         return 0;
     }
     return MIN(pg->surface_scale_factor, 255);
@@ -1931,8 +1922,8 @@ static MString* psh_convert(struct PixelShader *ps)
              * - A draw at one texel per 1x pixel ("one") reads the centre of
              *   that texel; a scaled one reads at the 1x centre with the 1x
              *   gradients, the 1x picture scaled up.
-             * Render targets, additive draws (see native_2d_additive),
-             * projected, cube, 3D, shadow and convolution reads are left
+             * Render targets, projected, cube, 3D, shadow and convolution
+             * reads are left
              * alone. Tried on the texture-upscale branch and dropped:
              * coarser rounding with a tie bias, blending four 1x reads,
              * leaving out mipmapped textures (NNshi's tests). */

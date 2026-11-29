@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## November 2026
 
+- Vulkan: the surface drawn last before a command buffer is submitted no longer counts as still being drawn in the next one, which submitted and waited for the GPU again when it was presented or read back (upstream xemu PR #3139).
 - Vulkan: shader constants laid out without gaps are copied to the GPU buffer in one go before each draw, not one element at a time (upstream xemu PR #3194).
 - Debug: Skip Inactive Texture Stages (off by default, upstream xemu PR #3193): textures of stages the game's pixel shader has switched off are not bound, and a stage that turns on or off is bound again. Binding one could copy a texture that overlaps a fresh render target back to guest memory and wait for the GPU; Carve did that on nearly every draw and went from 20-30 fps to 30 fps locked, 50-65 fps uncapped (NNshi). No change seen in other games yet, hence off for now.
 - CPU: Skip Idle TLB Modes is no longer an option, it is always on (as upstream xemu PR #3140): the micro-stutter it seemed to cause was the core's frame pacing, fixed since (NNshi).

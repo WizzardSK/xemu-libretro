@@ -2727,6 +2727,11 @@ void pgraph_vk_finish(PGRAPHState *pg, FinishReason finish_reason)
 
         r->in_command_buffer = false;
         r->slot_fence_pending[r->slot] = true;
+        /* xemu#3139: the next recording starts at draw_time; without the
+         * step the surface drawn last here would count as pending in it
+         * (draw_time >= command_buffer_start_time) and be submitted and
+         * waited for again when presented or read back */
+        pg->draw_time++;
 
         bool async_ok = finish_is_async(finish_reason);
         if (async_ok) {

@@ -3410,6 +3410,24 @@ void qemu_init(int argc, char **argv)
         } else {
             fake_argv[fake_argc++] = strdup("-drive");
             char *escaped_hdd_path = strdup_double_commas(hdd_path);
+#ifdef LIBRETRO
+            /* The disk is the common image with the cache partitions X, Y
+             * and Z taken from the game's own image, when the content has
+             * one (ui/libretro.c, block/xbox-split.c); with a qcow2 common
+             * image always this driver, so the next content can put its own
+             * in */
+            extern char xemu_libretro_hdd_cache_path[];
+            if (g_str_has_suffix(hdd_path, ".qcow2")) {
+                char *escaped_cache = strdup_double_commas(xemu_libretro_hdd_cache_path);
+                fake_argv[fake_argc++] = g_strdup_printf(
+                    "index=0,media=disk,locked=on,driver=xbox-split,"
+                    "file.driver=qcow2,file.file.filename=%s%s%s",
+                    escaped_hdd_path,
+                    escaped_cache[0] ? ",game.driver=qcow2,game.file.filename=" : "",
+                    escaped_cache);
+                free(escaped_cache);
+            } else
+#endif
             fake_argv[fake_argc++] = g_strdup_printf("index=0,media=disk,file=%s%s",
                 escaped_hdd_path,
                 strlen(escaped_hdd_path) > 0 ? ",locked=on" : "");
@@ -4384,6 +4402,19 @@ void qemu_init(int argc, char **argv)
 
     qemu_init_main_loop(&error_fatal);
     cpu_timers_init();
+#ifdef LIBRETRO
+    {
+        /* A new game's cache image (block/xbox-split.c), before the drives
+         * open and once the main loop the block layer runs in is there */
+        extern char xemu_libretro_hdd_cache_path[];
+        extern int xbox_split_create_game(const char *path, Error **errp);
+        Error *err = NULL;
+        if (xemu_libretro_hdd_cache_path[0] &&
+            xbox_split_create_game(xemu_libretro_hdd_cache_path, &err) < 0) {
+            error_report_err(err);
+        }
+    }
+#endif
 
     user_register_global_props();
     replay_configure(icount_opts);

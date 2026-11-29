@@ -626,13 +626,13 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_tlb_skip_idle",
-        "Skip Idle TLB Modes",
+        "xemu_skip_inactive_stages",
+        "Skip Inactive Texture Stages",
         NULL,
-        "When the emulator resets the dirty state of guest memory in the CPU's address cache (the TLB), it looks only at the address-translation modes the Xbox actually uses (one or two of 22). Makes some games faster (Crimson Skies, Virtua Cop 3) and makes others micro-stutter (Burnout 3, Ollie King, Otogi, Ninja Gaiden Black, Conker). Takes effect right away.",
+        "Textures of stages the game's pixel shader has switched off are not bound. Binding one can make the emulator copy a texture that overlaps something just rendered back to guest memory and wait for the GPU, which Carve does on nearly every draw (from about 20-30 fps to 50-65 fps uncapped). Takes effect right away.",
         NULL,
         "debug",
         {

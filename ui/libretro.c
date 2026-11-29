@@ -1665,6 +1665,8 @@ int xemu_libretro_overscan_crop;
 unsigned int xemu_libretro_scale_threshold;
 /* Half-Pixel Offset (pgraph/glsl/geom.c, vsh.c) */
 int xemu_libretro_half_pixel;
+/* Skip Inactive Texture Stages (pgraph/pgraph.h, xemu#3193) */
+int xemu_libretro_skip_inactive_stages;
 /* Native 2D Sampling (pgraph/glsl/psh.c) */
 int xemu_libretro_native_2d;
 /* Texture Filtering: Nearest Neighbor (Vulkan, texture.c) */
@@ -2125,11 +2127,12 @@ static void update_variables(void)
         qatomic_set(&xemu_min_anisotropy, aniso == 2 || aniso == 4 || aniso == 8 || aniso == 16 ? aniso : 1);
     }
 
-    /* Debug > Skip Idle TLB Modes: read on every TLB dirty walk
-     * (accel/tcg/cputlb.c), so it applies at once */
-    var.key = "xemu_tlb_skip_idle";
+    /* Debug > Skip Inactive Texture Stages: read as textures are bound;
+     * switching it marks every stage for rebinding at the game's next
+     * shader stage program (pgraph.c), so it applies while a game runs */
+    var.key = "xemu_skip_inactive_stages";
     var.value = NULL;
-    qatomic_set(&xemu_tlb_skip_idle,
+    qatomic_set(&xemu_libretro_skip_inactive_stages,
                 environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
                 var.value && !strcmp(var.value, "enabled"));
 

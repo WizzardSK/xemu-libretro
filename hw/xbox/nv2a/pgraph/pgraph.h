@@ -455,11 +455,24 @@ static inline bool pgraph_is_texture_stage_active(PGRAPHState *pg, unsigned int 
     return mode != 0 && mode != 4;// && mode != 0x11 && mode != 0x0a && mode != 0x09 && mode != 5;
 }
 
+#ifdef LIBRETRO
+/* Debug > Skip Inactive Texture Stages (ui/libretro.c) */
+extern int xemu_libretro_skip_inactive_stages;
+#else
+static int xemu_libretro_skip_inactive_stages;
+#endif
+
 static inline bool pgraph_is_texture_enabled(PGRAPHState *pg, int texture_idx)
 {
     uint32_t ctl_0 = pgraph_reg_r(pg, NV_PGRAPH_TEXCTL0_0 + texture_idx*4);
-    return // pgraph_is_texture_stage_active(pg, texture_idx) &&
-                       GET_MASK(ctl_0, NV_PGRAPH_TEXCTL0_0_ENABLE);
+    /* xemu#3193: a stage the pixel shader has switched off is not bound
+     * (as before the Vulkan renderer); binding it could download a texture
+     * that overlaps a fresh render target and wait for the GPU, which Carve
+     * did ~1400 times a frame (xemu#2302). Debug option, off by default:
+     * off, every enabled stage is bound as before (NNshi) */
+    return (!qatomic_read(&xemu_libretro_skip_inactive_stages) ||
+            pgraph_is_texture_stage_active(pg, texture_idx)) &&
+           GET_MASK(ctl_0, NV_PGRAPH_TEXCTL0_0_ENABLE);
 }
 
 static inline bool pgraph_is_texture_format_compressed(PGRAPHState *pg, int color_format)

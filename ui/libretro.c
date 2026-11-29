@@ -2165,7 +2165,20 @@ static void update_variables(void)
                  !strcmp(var.value, "centres_smooth") ? 9 :
                  !strcmp(var.value, "centres_smooth_in") ? 10 :
                  !strcmp(var.value, "centres_noadd") ? 11 :
-                 !strcmp(var.value, "centres_exact") ? 12 : 0;
+                 !strcmp(var.value, "centres_exact") ? 12 :
+                 !strcmp(var.value, "centres_exact_raw") ? 13 : 0;
+        /* 13: its rules are toggles of their own, bits 4-6 of the mode */
+        if (ct == 13) {
+            static const char *const keys[3] = {
+                "xemu_clamp_game_filter", "xemu_clamp_atlas_only",
+                "xemu_clamp_screen_space_only" };
+            for (int k = 0; k < 3; k++) {
+                struct retro_variable tv = { keys[k], NULL };
+                if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &tv) &&
+                    tv.value && !strcmp(tv.value, "enabled"))
+                    ct |= 0x10 << k;
+            }
+        }
         qatomic_set(&xemu_libretro_clamp_textures, ct);
     }
 

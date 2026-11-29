@@ -151,7 +151,8 @@ bool pgraph_glsl_check_shader_state_dirty(PGRAPHState *pg,
     }
     /* Clamp Textures "..., Not Additive" follows the blend state */
     if (state->psh.clamp_tex_scale &&
-        (state->psh.clamp_tex_mode & 15) == 11 &&
+        ((state->psh.clamp_tex_mode & 15) == 11 ||
+         (state->psh.clamp_tex_mode & 15) == 12) &&
         pgraph_glsl_clamp_additive(pg) !=
             ((state->psh.clamp_tex_mode & 0xf0) == 0xf0)) {
         return true;

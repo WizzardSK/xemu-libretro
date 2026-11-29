@@ -194,6 +194,15 @@ static int xemu_libretro_clamp_textures;
 static int xemu_libretro_half_pixel;
 #endif
 
+/* Clamp Textures: is unit i left alone through bits 4-7 of the mode (no
+ * mipmaps in mode 8, additive draws in 11 and 12)? Mode 13 keeps its own
+ * toggles there instead (Game's Filter, Atlas Only, Screen Space Only). */
+static bool clamp_unit_off(const PshState *state, int i)
+{
+    return (state->clamp_tex_mode & 15) != 13 &&
+           (state->clamp_tex_mode & (1 << (4 + i)));
+}
+
 bool pgraph_glsl_clamp_additive(PGRAPHState *pg)
 {
     uint32_t blend = pgraph_reg_r(pg, NV_PGRAPH_BLEND);
@@ -1692,7 +1701,7 @@ static MString* psh_convert(struct PixelShader *ps)
                              * texture in "No Mipmaps" (Burnout 3, NNshi) */
                             if (ps->state->clamp_tex_scale &&
                                 !(ps->state->clamp_tex_rt & (1 << i)) &&
-                                !(ps->state->clamp_tex_mode & (1 << (4 + i)))) {
+                                !clamp_unit_off(ps->state, i)) {
                                 mstring_append_fmt(
                                     vars,
                                     "vec3 tp%d = %s(pT%d.xyw);\n"
@@ -1964,7 +1973,7 @@ static MString* psh_convert(struct PixelShader *ps)
             const int clamp_mode = ps->state->clamp_tex_mode & 15;
             if (ps->state->clamp_tex_scale &&
                 !(ps->state->clamp_tex_rt & (1 << i)) &&
-                !(ps->state->clamp_tex_mode & (1 << (4 + i))) &&
+                !clamp_unit_off(ps->state, i) &&
                 ps->tex_modes[i] == PS_TEXTUREMODES_PROJECT2D &&
                 !ps->state->shadow_map[i] && ps->state->dim_tex[i] == 2 &&
                 !ps->state->tex_cubemap[i] &&
@@ -2086,15 +2095,35 @@ static MString* psh_convert(struct PixelShader *ps)
                  * the edge and its tie bias took the texel before, right for
                  * KOTOR and one texel off for GV and Onimusha (NNshi's
                  * captures). Filtered reads get no bias, as in 6. */
+                /* 13 "1x Pixel Centres, Exact": 12's reads without its
+                 * rules, which are toggles of their own here (bits 4-6 of
+                 * the mode): Game's Filter (bit 4) reads a 1:1 draw through
+                 * the game's sampler as 6 does, else at its texel's centre
+                 * as 4; Atlas Only (bit 5) leaves a triangle alone whose
+                 * texels cover its whole texture - only an atlas has an
+                 * image beside the piece drawn that could bleed in, and a
+                 * full-screen menu or FMV frame draws all of its texture;
+                 * Screen Space Only (bit 6) leaves a draw alone unless it is
+                 * at w 1 - UI is drawn pre-transformed or orthographic, a
+                 * particle in the 3D scene (foliage, snow, dust) at its
+                 * distance from the camera. No additive rule (NNshi). */
                 if (clamp_mode >= 4) {
                     const bool fine = clamp_mode >= 7;
-                    const bool exact = clamp_mode == 12;
+                    const bool exact = clamp_mode == 12 || clamp_mode == 13;
+                    const bool game_filter = clamp_mode == 13 ?
+                        (ps->state->clamp_tex_mode & 0x10) != 0 :
+                        clamp_mode >= 6;
+                    const bool atlas_only = clamp_mode == 13 &&
+                        (ps->state->clamp_tex_mode & 0x20);
+                    const bool screen_only = clamp_mode == 13 &&
+                        (ps->state->clamp_tex_mode & 0x40);
                     const char *bias = exact ?
-                            ((ps->state->clamp_tex_rt & (1 << (4 + i))) ?
+                            (game_filter &&
+                             (ps->state->clamp_tex_rt & (1 << (4 + i))) ?
                                  "" : "+ 1.0 / 16384.0") :
                         clamp_mode == 5 ?
                             "+ (vtxPos0.w == 1.0 ? -1.0 : 1.0) / 128.0" :
-                        clamp_mode >= 6 &&
+                        game_filter &&
                             (ps->state->clamp_tex_rt & (1 << (4 + i))) ? "" :
                         fine ? "- 1.0 / 1024.0" : "- 1.0 / 128.0";
                     /* 10 "..., Fine, Smooth, Inside": as 9, but each of the
@@ -2128,7 +2157,7 @@ static MString* psh_convert(struct PixelShader *ps)
                             bias, i);
                     }
                     char filtered[384] = "";
-                    if (clamp_mode >= 6) {
+                    if (game_filter) {
                         snprintf(filtered, sizeof(filtered),
                             "        if (one) {\n"
                             "            vec2 blo = floor(tlo + 1.0 / 64.0);\n"
@@ -2137,7 +2166,22 @@ static MString* psh_convert(struct PixelShader *ps)
                             "                bhi - 1.0 / 128.0) / sz, gx / s, gy / s);\n"
                             "        }\n", i);
                     }
+                    char screen[160] = "", atlas[192] = "";
+                    if (screen_only) {
+                        snprintf(screen, sizeof(screen),
+                            "    if (vtxPos0.w != 1.0) {\n"
+                            "        return textureGrad(texSamp%d, uv, dFdx(uv), dFdy(uv));\n"
+                            "    }\n", i);
+                    }
+                    if (atlas_only) {
+                        snprintf(atlas, sizeof(atlas),
+                            "        if (all(lessThanEqual(tlo, vec2(0.5))) &&\n"
+                            "            all(greaterThanEqual(thi, sz - 0.5))) {\n"
+                            "            return textureGrad(texSamp%d, uv, gx, gy);\n"
+                            "        }\n", i);
+                    }
                     mstring_append_fmt(preflight,
+                        "%s"
                         "    vec2 ax = abs(dx), ay = abs(dy);\n"
                         "    bool axis = min(ax.x, ax.y) <= 1e-3 * max(ax.x, ax.y) &&\n"
                         "                min(ay.x, ay.y) <= 1e-3 * max(ay.x, ay.y);\n"
@@ -2153,6 +2197,7 @@ static MString* psh_convert(struct PixelShader *ps)
                         "        vec2 t2 = t + dx * e2.x + dy * e2.y;\n"
                         "        tlo = min(min(t0, t1), t2);\n"
                         "        thi = max(max(t0, t1), t2);\n"
+                        "%s"
                         "        vec2 o = (floor(gl_FragCoord.xy * s) + 0.5) / s - gl_FragCoord.xy;\n"
                         "%s"
                         "        t = round((t + dx * o.x + dy * o.y) * %s) / %s %s;\n"
@@ -2162,6 +2207,7 @@ static MString* psh_convert(struct PixelShader *ps)
                         "            return textureGrad(texSamp%d, t / sz, gx / s, gy / s);\n"
                         "        }\n"
                         "    }\n",
+                        screen, atlas,
                         clamp_mode == 9 || clamp_mode == 10 ?
                             "        vec2 tf = t;\n" : "",
                         exact ? "8192.0" : fine ? "512.0" : "64.0",

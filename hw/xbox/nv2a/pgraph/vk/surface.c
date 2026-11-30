@@ -2594,8 +2594,14 @@ void pgraph_vk_eager_frame_update(PGRAPHState *pg)
 
 /* Compatibility with the requested zeta format/address/pitch is checked by
  * the caller (or the memo). A larger linear depth image can cover a smaller
- * color pass without making a RAM roundtrip. Swizzled layouts and different
- * AA modes cannot share that interpretation. */
+ * color pass without making a RAM roundtrip, also of another AA mode, as
+ * OpenGL's check_surface_compatibility lets it: Forza Motorsport draws its
+ * rear view in a 640x480 pass over the depth of its 2x AA frame (1280x480,
+ * one pitch). Made a 640x480 depth of its own, the handoff carried it back
+ * over the AA depth every frame, all 640x480 of it, onto the left half of
+ * the mirror's cleared depth, and the mirror's right half stayed black
+ * (NNshi; its profile: zeta 1280x480 aa1 <- 640x480 aa0 copied 640x480).
+ * Swizzled layouts cannot share it. */
 static inline bool zeta_covers_color(PGRAPHVkState *r, const SurfaceBinding *zeta)
 {
     const SurfaceBinding *color = r->color_binding;
@@ -2612,10 +2618,8 @@ static inline bool zeta_covers_color(PGRAPHVkState *r, const SurfaceBinding *zet
     if (zeta->width == color->width && zeta->height == color->height) {
         return true;
     }
-    /* Same scale (checked above): only the anti-aliasing mode has to
-     * match. */
-    return !zeta->swizzle && !color->swizzle &&
-           zeta->shape.anti_aliasing == color->shape.anti_aliasing;
+    /* Same scale (checked above); the AA mode may differ (above) */
+    return !zeta->swizzle && !color->swizzle;
 }
 
 /* The color attachment defines the render area when both are present.

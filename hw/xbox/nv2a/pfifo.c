@@ -557,6 +557,7 @@ static void pfifo_run_pusher(NV2AState *d)
      * too when a batch holds it) */
     if (d->pgraph.draw_merge_pending) {
         pfifo_puller_lock(d);
+        pgraph_merge_break_pushbuf_end();
         pgraph_flush_merged_draw(d);
         d->pfifo.pg_held = true;
         pfifo_pg_release(d, false);

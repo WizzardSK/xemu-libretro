@@ -202,6 +202,10 @@ void nv2a_surf_handoff_note(uint32_t taddr, unsigned tw, unsigned th,
                             unsigned cw, unsigned ch, bool color, int order,
                             bool newer);
 void nv2a_s2t_miss_dump(FILE *f);
+/* Merge Consecutive Draws: what drew the held-back draws (pgraph.c) */
+void pgraph_merge_break_dump(FILE *f);
+void pgraph_merge_break_reset(void);
+void pgraph_merge_break_pushbuf_end(void);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

@@ -431,6 +431,7 @@ static void nv2a_totals_dump(const char *path)
         }
     }
     nv2a_s2t_miss_dump(f);
+    pgraph_merge_break_dump(f);
     fclose(f);
 }
 unsigned int xemu_libretro_osd_fps100;

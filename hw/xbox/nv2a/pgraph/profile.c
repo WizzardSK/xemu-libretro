@@ -415,6 +415,7 @@ void nv2a_s2t_miss_reset(void)
     surf_1x_n = 0;
     surf_handoff_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
+    pgraph_merge_break_reset();
 }
 
 void nv2a_s2t_miss_dump(FILE *f)

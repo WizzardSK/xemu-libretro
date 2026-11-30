@@ -859,6 +859,7 @@ int pgraph_method(NV2AState *d, unsigned int subchannel,
      * continue it */
     if (pg->draw_merge_pending && method != NV097_SET_BEGIN_END &&
         method != NV097_ARRAY_ELEMENT16 && method != NV097_ARRAY_ELEMENT32) {
+        merge_break_note((method & 0x1FFC) >> 2);
         pgraph_flush_merged_draw(d);
     }
 
@@ -2837,6 +2838,69 @@ DEF_METHOD_INC(NV097, SET_EYE_DIRECTION)
  * first, before it can change a register, a surface or memory the draw uses,
  * and so does the end of the pushbuffer's run (pfifo.c).
  */
+/* For the profile: which method drew a held-back draw (by method index), a
+ * Begin of another primitive, and the end of the pushbuffer's run */
+static uint64_t merge_break[0x800 + 2];
+#define MERGE_BREAK_OTHER_PRIM 0x800
+#define MERGE_BREAK_PUSHBUF_END 0x801
+
+static void merge_break_note(unsigned int idx)
+{
+    qatomic_set(&merge_break[idx], qatomic_read(&merge_break[idx]) + 1);
+}
+
+void pgraph_merge_break_pushbuf_end(void)
+{
+    merge_break_note(MERGE_BREAK_PUSHBUF_END);
+}
+
+void pgraph_merge_break_reset(void)
+{
+    for (int i = 0; i < ARRAY_SIZE(merge_break); i++) {
+        qatomic_set(&merge_break[i], 0);
+    }
+}
+
+void pgraph_merge_break_dump(FILE *f)
+{
+    uint64_t total = 0;
+    for (int i = 0; i < ARRAY_SIZE(merge_break); i++) {
+        total += qatomic_read(&merge_break[i]);
+    }
+    if (!total) {
+        return;
+    }
+    fprintf(f, "# Merge Consecutive Draws: what drew a held-back draw instead "
+               "of letting the next one join it (count over the run, the "
+               "method the game sent after its End)\n");
+    for (int n = 0; n < 24; n++) {
+        int best = -1;
+        uint64_t bc = 0;
+        for (int i = 0; i < ARRAY_SIZE(merge_break); i++) {
+            uint64_t c = qatomic_read(&merge_break[i]);
+            if (c > bc) {
+                best = i;
+                bc = c;
+            }
+        }
+        if (best < 0) {
+            break;
+        }
+        const char *name =
+            best == MERGE_BREAK_OTHER_PRIM ? "Begin of another primitive" :
+            best == MERGE_BREAK_PUSHBUF_END ? "end of the pushbuffer's run" :
+            pgraph_kelvin_methods[best].name ? pgraph_kelvin_methods[best].name :
+            "?";
+        if (best < 0x800) {
+            fprintf(f, "merge-break %" PRIu64 " 0x%04x %s\n", bc, best << 2, name);
+        } else {
+            fprintf(f, "merge-break %" PRIu64 " %s\n", bc, name);
+        }
+        /* listed: take it out of the next round */
+        qatomic_set(&merge_break[best], 0);
+    }
+}
+
 static bool draw_mergeable(PGRAPHState *pg)
 {
     switch (pg->primitive_mode) {
@@ -2900,6 +2964,7 @@ DEF_METHOD(NV097, SET_BEGIN_END)
                 nv2a_profile_inc_counter(NV2A_PROF_DRAW_MERGED);
                 return;
             }
+            merge_break_note(MERGE_BREAK_OTHER_PRIM);
             pgraph_flush_merged_draw(d);
         }
         assert(parameter <= NV097_SET_BEGIN_END_OP_POLYGON);

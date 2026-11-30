@@ -4058,22 +4058,64 @@ static void get_size_and_count_for_format(VkFormat fmt, size_t *size, size_t *co
 
 typedef struct VertexBufferRemap {
     uint16_t attributes;
+    uint32_t first_vertex; /* the first vertex copied */
     size_t buffer_space_required;
     struct {
-        VkDeviceAddress offset;
+        VkDeviceAddress offset; /* of first_vertex's copy */
         VkDeviceSize old_stride;
         VkDeviceSize new_stride;
+        size_t element_size;
     } map[NV2A_VERTEXSHADER_ATTRIBUTES];
 } VertexBufferRemap;
 
+/* Lay the remapped attributes out one after another, each holding the
+ * vertices first..num_vertices-1 */
+static void remap_layout(VertexBufferRemap *remap, uint32_t first,
+                         uint32_t num_vertices)
+{
+    VkDeviceAddress output_offset = 0;
+
+    for (int attr_id = 0; attr_id < NV2A_VERTEXSHADER_ATTRIBUTES; attr_id++) {
+        if (!(remap->attributes & (1 << attr_id))) {
+            continue;
+        }
+        remap->map[attr_id].offset =
+            ROUND_UP(output_offset, remap->map[attr_id].element_size);
+        output_offset = remap->map[attr_id].offset +
+                        remap->map[attr_id].new_stride * (num_vertices - first);
+    }
+    remap->first_vertex = first;
+    remap->buffer_space_required = output_offset;
+}
+
+static void remap_reserve(PGRAPHState *pg, VertexBufferRemap *remap)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    StorageBuffer *buffer = &r->storage_buffers[BUFFER_VERTEX_INLINE_STAGING];
+    VkDeviceSize starting_offset = ROUND_UP(buffer->buffer_offset, 16);
+    size_t total_space_required =
+        (starting_offset - buffer->buffer_offset) + remap->buffer_space_required;
+    ensure_buffer_space(pg, BUFFER_VERTEX_INLINE_STAGING, total_space_required);
+    buffer->buffer_offset = ROUND_UP(buffer->buffer_offset, 16);
+}
+
+/*
+ * Only the vertices from first_vertex (the draw's lowest index) on are copied
+ * and given space; each attribute is then bound first_vertex vertices before
+ * its copy, so the draw's indices find their vertices where they were, and the
+ * vertices below, which the draw never reads, are whatever lies there. Space
+ * for every vertex from 0 filled the staging buffer with a large vertex buffer
+ * and few vertices drawn from it: a wait for the GPU 156 times a second in
+ * Driv3r (NNshi's profile, FINISH_NEED_BUFFER_SPACE). The binding cannot start
+ * before the buffer, so near its start the space is for vertex 0 on again.
+ */
 static VertexBufferRemap remap_unaligned_attributes(PGRAPHState *pg,
+                                                    uint32_t first_vertex,
                                                     uint32_t num_vertices)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
     VertexBufferRemap remap = {0};
-
-    VkDeviceAddress output_offset = 0;
 
     for (int attr_id = 0; attr_id < NV2A_VERTEXSHADER_ATTRIBUTES; attr_id++) {
         int desc_loc = r->vertex_attribute_to_description_location[attr_id];
@@ -4098,9 +4140,9 @@ static VertexBufferRemap remap_unaligned_attributes(PGRAPHState *pg,
         }
 
         remap.attributes |= 1 << attr_id;
-        remap.map[attr_id].offset = ROUND_UP(output_offset, element_size);
         remap.map[attr_id].old_stride = desc->stride;
         remap.map[attr_id].new_stride = element_size * element_count;
+        remap.map[attr_id].element_size = element_size;
 
         // fprintf(stderr,
         //         "attr %02d remapped: "
@@ -4111,21 +4153,32 @@ static VertexBufferRemap remap_unaligned_attributes(PGRAPHState *pg,
         //         remap.map[attr_id].old_stride,
         //         remap.map[attr_id].new_stride);
 
-        output_offset =
-            remap.map[attr_id].offset + remap.map[attr_id].new_stride * num_vertices;
         desc->stride = remap.map[attr_id].new_stride;
     }
 
-    remap.buffer_space_required = output_offset;
+    if (!remap.attributes) {
+        return remap;
+    }
 
-    // reserve space
-    if (remap.attributes) {
-        StorageBuffer *buffer = &r->storage_buffers[BUFFER_VERTEX_INLINE_STAGING];
-        VkDeviceSize starting_offset = ROUND_UP(buffer->buffer_offset, 16);
-        size_t total_space_required =
-            (starting_offset - buffer->buffer_offset) + remap.buffer_space_required;
-        ensure_buffer_space(pg, BUFFER_VERTEX_INLINE_STAGING, total_space_required);
-        buffer->buffer_offset = ROUND_UP(buffer->buffer_offset, 16);
+    if (first_vertex > num_vertices) {
+        first_vertex = 0;
+    }
+    remap_layout(&remap, first_vertex, num_vertices);
+    remap_reserve(pg, &remap);
+
+    if (first_vertex) {
+        VkDeviceSize base =
+            r->storage_buffers[BUFFER_VERTEX_INLINE_STAGING].buffer_offset;
+        for (int attr_id = 0; attr_id < NV2A_VERTEXSHADER_ATTRIBUTES;
+             attr_id++) {
+            if ((remap.attributes & (1 << attr_id)) &&
+                base + remap.map[attr_id].offset <
+                    (VkDeviceSize)first_vertex * remap.map[attr_id].new_stride) {
+                remap_layout(&remap, 0, num_vertices);
+                remap_reserve(pg, &remap);
+                break;
+            }
+        }
     }
 
     return remap;
@@ -4149,7 +4202,6 @@ remap_copy_fixed(uint8_t *out, const uint8_t *in, size_t n, size_t old_stride,
 
 static void copy_remapped_attributes_to_inline_buffer(PGRAPHState *pg,
                                                       VertexBufferRemap remap,
-                                                      uint32_t start_vertex,
                                                       uint32_t num_vertices)
 {
     NV2AState *d = container_of(pg, NV2AState, pgraph);
@@ -4168,12 +4220,11 @@ static void copy_remapped_attributes_to_inline_buffer(PGRAPHState *pg,
 
     // FIXME: SIMD memcpy
     // FIXME: Caching
-    /* Only the vertices the draw can reach, start_vertex up to num_vertices:
-     * the space and each attribute's offset are still for vertex 0, so the
-     * vertices below start_vertex are reserved but never written nor read.
-     * An indexed draw over a large vertex buffer copied everything from 0 to
-     * its highest index for every draw: half of Driv3r's NV2A thread
-     * (NNshi's profile, remap_copy_fixed 49 %). */
+    /* Only the vertices the draw can reach, first_vertex up to num_vertices
+     * (remap_unaligned_attributes). An indexed draw over a large vertex
+     * buffer copied everything from 0 to its highest index for every draw:
+     * half of Driv3r's NV2A thread (NNshi's profile, remap_copy_fixed 49 %). */
+    uint32_t start_vertex = remap.first_vertex;
     assert(start_vertex <= num_vertices);
     assert(buffer->mapped);
 
@@ -4188,8 +4239,7 @@ static void copy_remapped_attributes_to_inline_buffer(PGRAPHState *pg,
 
         size_t new_stride = remap.map[attr_id].new_stride;
         size_t old_stride = remap.map[attr_id].old_stride;
-        uint8_t *out_ptr = buffer->mapped + attr_buffer_offset +
-                           (size_t)start_vertex * new_stride;
+        uint8_t *out_ptr = buffer->mapped + attr_buffer_offset;
         uint8_t *in_ptr = d->vram_ptr + r->vertex_attribute_offsets[attr_id] +
                           (size_t)start_vertex * old_stride;
         uint32_t count = num_vertices - start_vertex;
@@ -4225,7 +4275,10 @@ static void copy_remapped_attributes_to_inline_buffer(PGRAPHState *pg,
             }
         }
 
-        r->vertex_attribute_offsets[attr_id] = attr_buffer_offset;
+        /* bound first_vertex vertices before the copy (never below 0:
+         * remap_unaligned_attributes) */
+        r->vertex_attribute_offsets[attr_id] =
+            attr_buffer_offset - (VkDeviceSize)start_vertex * new_stride;
     }
 
 
@@ -4269,10 +4322,11 @@ void pgraph_vk_flush_draw(NV2AState *d)
             max_element = MAX(max_element, pg->draw_arrays_start[i] + pg->draw_arrays_count[i]);
         }
         sync_vertex_ram_buffer(pg);
-        VertexBufferRemap remap = remap_unaligned_attributes(pg, max_element);
+        VertexBufferRemap remap =
+            remap_unaligned_attributes(pg, min_element, max_element);
 
         begin_pre_draw(pg);
-        copy_remapped_attributes_to_inline_buffer(pg, remap, 0, max_element);
+        copy_remapped_attributes_to_inline_buffer(pg, remap, max_element);
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Draw Arrays");
         begin_draw(pg);
@@ -4310,11 +4364,11 @@ void pgraph_vk_flush_draw(NV2AState *d)
             d, min_element, max_element, false, 0,
             pg->inline_elements[pg->inline_elements_length - 1]);
         sync_vertex_ram_buffer(pg);
-        VertexBufferRemap remap = remap_unaligned_attributes(pg, max_element + 1);
+        VertexBufferRemap remap =
+            remap_unaligned_attributes(pg, min_element, max_element + 1);
 
         begin_pre_draw(pg);
-        copy_remapped_attributes_to_inline_buffer(pg, remap, min_element,
-                                                  max_element + 1);
+        copy_remapped_attributes_to_inline_buffer(pg, remap, max_element + 1);
         VkDeviceSize buffer_offset = pgraph_vk_update_index_buffer(
             pg, pg->inline_elements, index_data_size);
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,

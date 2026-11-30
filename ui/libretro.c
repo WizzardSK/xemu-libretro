@@ -1671,6 +1671,8 @@ int xemu_libretro_half_pixel;
 int xemu_libretro_skip_inactive_stages;
 /* Copy Only Drawn Vertices (pgraph/vk/draw.c) */
 int xemu_libretro_remap_range = 1;
+/* Merge Consecutive Draws (pgraph/pgraph.c) */
+int xemu_libretro_merge_draws;
 /* Native 2D Sampling (pgraph/glsl/psh.c) */
 int xemu_libretro_native_2d;
 /* Texture Filtering: Nearest Neighbor (Vulkan, texture.c) */
@@ -2124,6 +2126,13 @@ static void update_variables(void)
     /* Debug > Skip Inactive Texture Stages: read as textures are bound;
      * switching it marks every stage for rebinding at the game's next
      * shader stage program (pgraph.c), so it applies while a game runs */
+    /* Debug > Merge Consecutive Draws: read at each End */
+    var.key = "xemu_merge_draws";
+    var.value = NULL;
+    qatomic_set(&xemu_libretro_merge_draws,
+                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                var.value && !strcmp(var.value, "enabled"));
+
     /* Debug > Copy Only Drawn Vertices: read at each draw */
     var.key = "xemu_vk_remap_range";
     var.value = NULL;

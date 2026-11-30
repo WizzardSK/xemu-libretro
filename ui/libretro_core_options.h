@@ -641,6 +641,22 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "enabled"
     },
+    /* Off by default: a test of whether the games' draws can be joined
+     * (NNshi, DW3 and PGR2) */
+    {
+        "xemu_merge_draws",
+        "Merge Consecutive Draws",
+        NULL,
+        "Indexed draws of a list primitive (triangles, quads, lines, points) that follow one another with nothing in between are drawn as one, their indices joined, so the emulator does its per-draw work once. Games that send thousands of small draws a frame slow down from that work. The profile counts the draws joined as DRAW_MERGED. Takes effect right away.",
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
     {

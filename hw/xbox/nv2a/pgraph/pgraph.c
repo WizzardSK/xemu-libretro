@@ -854,6 +854,14 @@ int pgraph_method(NV2AState *d, unsigned int subchannel,
 
     PGRAPHState *pg = &d->pgraph;
 
+    /* A held-back draw is drawn before anything that could change what it
+     * draws with: only its own primitive's Begin, its indices and End
+     * continue it */
+    if (pg->draw_merge_pending && method != NV097_SET_BEGIN_END &&
+        method != NV097_ARRAY_ELEMENT16 && method != NV097_ARRAY_ELEMENT32) {
+        pgraph_flush_merged_draw(d);
+    }
+
     bool channel_valid =
         PG_GET_MASK(NV_PGRAPH_CTX_CONTROL, NV_PGRAPH_CTX_CONTROL_CHID);
     assert(channel_valid);
@@ -2818,6 +2826,49 @@ DEF_METHOD_INC(NV097, SET_EYE_DIRECTION)
     pg->ltctxa_dirty[NV_IGRAPH_XF_LTCTXA_EYED] = true;
 }
 
+/*
+ * Debug > Merge Consecutive Draws. Games send thousands of small indexed draws
+ * a frame, End, Begin and the next one's indices with nothing in between
+ * (NNshi: DW3 and PGR2 at 7,000-10,000 a frame where they slow down), and each
+ * one costs the renderer its whole per-draw work. A list primitive (points,
+ * lines, triangles, quads: no strip or fan, whose pieces would join) drawn
+ * from inline indices alone is held back at its End; the next Begin of the
+ * same primitive continues it, its indices appended. Any other method draws it
+ * first, before it can change a register, a surface or memory the draw uses,
+ * and so does the end of the pushbuffer's run (pfifo.c).
+ */
+static bool draw_mergeable(PGRAPHState *pg)
+{
+    switch (pg->primitive_mode) {
+    case NV097_SET_BEGIN_END_OP_POINTS:
+    case NV097_SET_BEGIN_END_OP_LINES:
+    case NV097_SET_BEGIN_END_OP_TRIANGLES:
+    case NV097_SET_BEGIN_END_OP_QUADS:
+        break;
+    default:
+        return false;
+    }
+    return qatomic_read(&xemu_libretro_merge_draws) &&
+           pg->inline_elements_length &&
+           pg->inline_elements_length < NV2A_MAX_BATCH_LENGTH / 2 &&
+           !pg->draw_arrays_length && !pg->inline_array_length &&
+           !pg->inline_buffer_length;
+}
+
+void pgraph_flush_merged_draw(NV2AState *d)
+{
+    PGRAPHState *pg = &d->pgraph;
+
+    if (!pg->draw_merge_pending) {
+        return;
+    }
+    pg->draw_merge_pending = false;
+    pg->primitive_mode = pg->draw_merge_mode;
+    d->pgraph.renderer->ops.draw_end(d);
+    pgraph_reset_inline_buffers(pg);
+    pg->primitive_mode = PRIM_TYPE_INVALID;
+}
+
 DEF_METHOD(NV097, SET_BEGIN_END)
 {
     if (parameter == NV097_SET_BEGIN_END_OP_END) {
@@ -2827,6 +2878,12 @@ DEF_METHOD(NV097, SET_BEGIN_END)
             return;
         }
         nv2a_profile_inc_counter(NV2A_PROF_BEGIN_ENDS);
+        if (draw_mergeable(pg)) {
+            pg->draw_merge_pending = true;
+            pg->draw_merge_mode = pg->primitive_mode;
+            pg->primitive_mode = PRIM_TYPE_INVALID;
+            return;
+        }
         d->pgraph.renderer->ops.draw_end(d);
         pgraph_reset_inline_buffers(pg);
         pg->primitive_mode = PRIM_TYPE_INVALID;
@@ -2834,6 +2891,16 @@ DEF_METHOD(NV097, SET_BEGIN_END)
         if (pg->primitive_mode != PRIM_TYPE_INVALID) {
             NV2A_DPRINTF("Begin without End!\n");
             return;
+        }
+        if (pg->draw_merge_pending) {
+            if (parameter == pg->draw_merge_mode) {
+                /* continue the held-back draw: same state, its indices kept */
+                pg->draw_merge_pending = false;
+                pg->primitive_mode = parameter;
+                nv2a_profile_inc_counter(NV2A_PROF_DRAW_MERGED);
+                return;
+            }
+            pgraph_flush_merged_draw(d);
         }
         assert(parameter <= NV097_SET_BEGIN_END_OP_POLYGON);
         pg->primitive_mode = parameter;

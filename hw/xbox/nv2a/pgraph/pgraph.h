@@ -290,6 +290,11 @@ typedef struct PGRAPHState {
 
     unsigned int inline_elements_length;
     uint32_t inline_elements[NV2A_MAX_BATCH_LENGTH];
+    /* Debug > Merge Consecutive Draws: an indexed list draw held back at its
+     * End, its indices kept, to be continued by the next Begin of the same
+     * primitive or drawn before any other method (pgraph.c) */
+    bool draw_merge_pending;
+    uint32_t draw_merge_mode;
 
     unsigned int inline_buffer_length;
 
@@ -460,10 +465,15 @@ static inline bool pgraph_is_texture_stage_active(PGRAPHState *pg, unsigned int 
 extern int xemu_libretro_skip_inactive_stages;
 /* Debug > Copy Only Drawn Vertices (ui/libretro.c, vk/draw.c) */
 extern int xemu_libretro_remap_range;
+/* Debug > Merge Consecutive Draws (ui/libretro.c, pgraph.c) */
+extern int xemu_libretro_merge_draws;
 #else
 static int xemu_libretro_skip_inactive_stages;
 static int xemu_libretro_remap_range = 1;
+static int xemu_libretro_merge_draws;
 #endif
+
+void pgraph_flush_merged_draw(NV2AState *d);
 
 static inline bool pgraph_is_texture_enabled(PGRAPHState *pg, int texture_idx)
 {

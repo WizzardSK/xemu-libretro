@@ -335,8 +335,6 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "1"
     },
-        "hdtv"
-    },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
      * shader cache); fast-forward and slow motion do not change the game's
@@ -477,8 +475,6 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
-        "disabled"
-    },
     {
         "xemu_prof_s2t",
         "Profiler: Missed Render Targets",
@@ -519,6 +515,8 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             { "enabled",  NULL },
             { NULL, NULL },
         },
+        "disabled"
+    },
     {
         "xemu_prof_hdd",
         "Profiler: Game Cache Disk",
@@ -625,6 +623,8 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             { "enabled",  NULL },
             { NULL, NULL },
         },
+        "disabled"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -640,8 +640,6 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             { NULL, NULL },
         },
         "enabled"
-    },
-        "disabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */

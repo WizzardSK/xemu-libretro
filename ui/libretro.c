@@ -546,6 +546,8 @@ extern int libretro_chihiro_steering_power;
 static bool update_option_display(void);
 static bool opt_use_dsp = false;
 static int  opt_surface_scale = 1;
+/* AV pack: always HDTV, no longer an option - some games hang at the
+ * Xbox logo with others (VGA, NNshi; xemu#2465) */
 static int  opt_avpack = CONFIG_SYS_AVPACK_HDTV;
 /* OpenGL's shader cache, always on, as Vulkan's is (NNshi): turning it off
  * only made the next start compile everything again */
@@ -1667,6 +1669,8 @@ unsigned int xemu_libretro_scale_threshold;
 int xemu_libretro_half_pixel;
 /* Skip Inactive Texture Stages (pgraph/pgraph.h, xemu#3193) */
 int xemu_libretro_skip_inactive_stages;
+/* Copy Only Drawn Vertices (pgraph/vk/draw.c) */
+int xemu_libretro_remap_range = 1;
 /* Native 2D Sampling (pgraph/glsl/psh.c) */
 int xemu_libretro_native_2d;
 /* Texture Filtering: Nearest Neighbor (Vulkan, texture.c) */
@@ -2109,16 +2113,6 @@ static void update_variables(void)
     }
     g_config.audio.use_dsp = opt_use_dsp;
 
-    var.key = "xemu_avpack";
-    var.value = NULL;
-    if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
-        if (!strcmp(var.value, "hdtv"))           opt_avpack = CONFIG_SYS_AVPACK_HDTV;
-        else if (!strcmp(var.value, "composite")) opt_avpack = CONFIG_SYS_AVPACK_COMPOSITE;
-        else if (!strcmp(var.value, "svideo"))    opt_avpack = CONFIG_SYS_AVPACK_SVIDEO;
-        else if (!strcmp(var.value, "scart"))     opt_avpack = CONFIG_SYS_AVPACK_SCART;
-        else if (!strcmp(var.value, "vga"))       opt_avpack = CONFIG_SYS_AVPACK_VGA;
-    }
-
     /* Anisotropic Filtering: read as textures are bound, so on the fly */
     var.key = "xemu_anisotropic_filtering";
     var.value = NULL;
@@ -2130,6 +2124,13 @@ static void update_variables(void)
     /* Debug > Skip Inactive Texture Stages: read as textures are bound;
      * switching it marks every stage for rebinding at the game's next
      * shader stage program (pgraph.c), so it applies while a game runs */
+    /* Debug > Copy Only Drawn Vertices: read at each draw */
+    var.key = "xemu_vk_remap_range";
+    var.value = NULL;
+    qatomic_set(&xemu_libretro_remap_range,
+                !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                  var.value && !strcmp(var.value, "disabled")));
+
     var.key = "xemu_skip_inactive_stages";
     var.value = NULL;
     qatomic_set(&xemu_libretro_skip_inactive_stages,

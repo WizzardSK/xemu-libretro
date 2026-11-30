@@ -4160,7 +4160,9 @@ static VertexBufferRemap remap_unaligned_attributes(PGRAPHState *pg,
         return remap;
     }
 
-    if (first_vertex > num_vertices) {
+    /* Debug > Copy Only Drawn Vertices off: from vertex 0, as before */
+    if (first_vertex > num_vertices ||
+        !qatomic_read(&xemu_libretro_remap_range)) {
         first_vertex = 0;
     }
     remap_layout(&remap, first_vertex, num_vertices);

@@ -335,21 +335,6 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "1"
     },
-    {
-        "xemu_avpack",
-        "AV Pack (Restart)",
-        NULL,
-        "Select the AV pack type. Affects available video modes.",
-        NULL,
-        "video",
-        {
-            { "hdtv",      "HDTV" },
-            { "composite", "Composite" },
-            { "svideo",    "S-Video" },
-            { "scart",     "SCART" },
-            { "vga",       "VGA" },
-            { NULL, NULL },
-        },
         "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
@@ -492,18 +477,6 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
-    {
-        "xemu_prof_hdd",
-        "Profiler: Game Cache Disk",
-        NULL,
-        "The profile file ends with what the game did with its cache partitions X, Y and Z over the run, in MB each: read, read where its cache image holds nothing (never written, as when a game does not find the cache it wrote before), written and zeroed.",
-        NULL,
-        "debug",
-        {
-            { "disabled", NULL },
-            { "enabled",  NULL },
-            { NULL, NULL },
-        },
         "disabled"
     },
     {
@@ -539,6 +512,18 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "Profiler: Frame Pacing",
         NULL,
         "With the profiler on, the core records the time of every frame the game flips and of every frame it hands to RetroArch, with how many new game frames each showed, when its run began and how long it waited for the game and the renderer. The profile file gets the intervals' histograms, the longest ones, and every frame. Read when the profiler comes on.",
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+    {
+        "xemu_prof_hdd",
+        "Profiler: Game Cache Disk",
+        NULL,
+        "The profile file ends with what the game did with its cache partitions X, Y and Z over the run, in MB each: read, read where its cache image holds nothing (never written, as when a game does not find the cache it wrote before), written and zeroed.",
         NULL,
         "debug",
         {
@@ -640,6 +625,22 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             { "enabled",  NULL },
             { NULL, NULL },
         },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        "Copy Only Drawn Vertices",
+        NULL,
+        "Vulkan: vertex attributes the GPU cannot read as they are get repacked into a buffer for each draw. On, only the vertices between the draw's lowest and highest index are copied and given room; off, every vertex from the first, as before. Driv3r went from about 22 to 52 fps. Takes effect right away.",
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
         "disabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false

@@ -108,8 +108,6 @@ extern "C" {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_AR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_AR NULL
 #define OPTION_VAL_16_AR NULL
-#define XEMU_AVPACK_LABEL_AR NULL
-#define XEMU_AVPACK_INFO_0_AR NULL
 #define OPTION_VAL_HDTV_AR NULL
 #define OPTION_VAL_COMPOSITE_AR NULL
 #define OPTION_VAL_SVIDEO_AR NULL
@@ -469,23 +467,6 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_AR,
-        NULL,
-        XEMU_AVPACK_INFO_0_AR,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_AR },
-            { "composite", OPTION_VAL_COMPOSITE_AR },
-            { "svideo",    OPTION_VAL_SVIDEO_AR },
-            { "scart",     OPTION_VAL_SCART_AR },
-            { "vga",       OPTION_VAL_VGA_AR },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -1081,8 +1062,6 @@ struct retro_core_options_v2 options_ar = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_AST "x4"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_AST "x8"
 #define OPTION_VAL_16_AST "x16"
-#define XEMU_AVPACK_LABEL_AST NULL
-#define XEMU_AVPACK_INFO_0_AST NULL
 #define OPTION_VAL_HDTV_AST NULL
 #define OPTION_VAL_COMPOSITE_AST NULL
 #define OPTION_VAL_SVIDEO_AST NULL
@@ -1442,23 +1421,6 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_AST,
-        NULL,
-        XEMU_AVPACK_INFO_0_AST,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_AST },
-            { "composite", OPTION_VAL_COMPOSITE_AST },
-            { "svideo",    OPTION_VAL_SVIDEO_AST },
-            { "scart",     OPTION_VAL_SCART_AST },
-            { "vga",       OPTION_VAL_VGA_AST },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -2054,8 +2016,6 @@ struct retro_core_options_v2 options_ast = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_BE NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_BE NULL
 #define OPTION_VAL_16_BE NULL
-#define XEMU_AVPACK_LABEL_BE NULL
-#define XEMU_AVPACK_INFO_0_BE NULL
 #define OPTION_VAL_HDTV_BE NULL
 #define OPTION_VAL_COMPOSITE_BE "Кампазітны"
 #define OPTION_VAL_SVIDEO_BE NULL
@@ -2415,23 +2375,6 @@ struct retro_core_option_v2_definition option_defs_be[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_BE,
-        NULL,
-        XEMU_AVPACK_INFO_0_BE,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_BE },
-            { "composite", OPTION_VAL_COMPOSITE_BE },
-            { "svideo",    OPTION_VAL_SVIDEO_BE },
-            { "scart",     OPTION_VAL_SCART_BE },
-            { "vga",       OPTION_VAL_VGA_BE },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -3027,8 +2970,6 @@ struct retro_core_options_v2 options_be = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_BG NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_BG NULL
 #define OPTION_VAL_16_BG NULL
-#define XEMU_AVPACK_LABEL_BG NULL
-#define XEMU_AVPACK_INFO_0_BG NULL
 #define OPTION_VAL_HDTV_BG NULL
 #define OPTION_VAL_COMPOSITE_BG NULL
 #define OPTION_VAL_SVIDEO_BG NULL
@@ -3388,23 +3329,6 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_BG,
-        NULL,
-        XEMU_AVPACK_INFO_0_BG,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_BG },
-            { "composite", OPTION_VAL_COMPOSITE_BG },
-            { "svideo",    OPTION_VAL_SVIDEO_BG },
-            { "scart",     OPTION_VAL_SCART_BG },
-            { "vga",       OPTION_VAL_VGA_BG },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -4000,8 +3924,6 @@ struct retro_core_options_v2 options_bg = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CA NULL
 #define OPTION_VAL_16_CA NULL
-#define XEMU_AVPACK_LABEL_CA "Pack AV (Cal reiniciar)"
-#define XEMU_AVPACK_INFO_0_CA "Selecciona el tipus de paquet AV. Afecta als modes de vídeo disponibles."
 #define OPTION_VAL_HDTV_CA NULL
 #define OPTION_VAL_COMPOSITE_CA "Composició"
 #define OPTION_VAL_SVIDEO_CA NULL
@@ -4361,23 +4283,6 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_CA,
-        NULL,
-        XEMU_AVPACK_INFO_0_CA,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_CA },
-            { "composite", OPTION_VAL_COMPOSITE_CA },
-            { "svideo",    OPTION_VAL_SVIDEO_CA },
-            { "scart",     OPTION_VAL_SCART_CA },
-            { "vga",       OPTION_VAL_VGA_CA },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -4973,8 +4878,6 @@ struct retro_core_options_v2 options_ca = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CHS NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CHS NULL
 #define OPTION_VAL_16_CHS NULL
-#define XEMU_AVPACK_LABEL_CHS NULL
-#define XEMU_AVPACK_INFO_0_CHS "选择影音线缆类型。会影响可用的视频输出模式。"
 #define OPTION_VAL_HDTV_CHS "高清电视 (HDTV)"
 #define OPTION_VAL_COMPOSITE_CHS "复合"
 #define OPTION_VAL_SVIDEO_CHS "S-端子"
@@ -5334,23 +5237,6 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_CHS,
-        NULL,
-        XEMU_AVPACK_INFO_0_CHS,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_CHS },
-            { "composite", OPTION_VAL_COMPOSITE_CHS },
-            { "svideo",    OPTION_VAL_SVIDEO_CHS },
-            { "scart",     OPTION_VAL_SCART_CHS },
-            { "vga",       OPTION_VAL_VGA_CHS },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -5946,8 +5832,6 @@ struct retro_core_options_v2 options_chs = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CHT "4倍"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CHT "8倍"
 #define OPTION_VAL_16_CHT "16倍"
-#define XEMU_AVPACK_LABEL_CHT NULL
-#define XEMU_AVPACK_INFO_0_CHT NULL
 #define OPTION_VAL_HDTV_CHT NULL
 #define OPTION_VAL_COMPOSITE_CHT "AV端子 (複合端子)"
 #define OPTION_VAL_SVIDEO_CHT "S-端子 (獨立視訊端子)"
@@ -6307,23 +6191,6 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_CHT,
-        NULL,
-        XEMU_AVPACK_INFO_0_CHT,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_CHT },
-            { "composite", OPTION_VAL_COMPOSITE_CHT },
-            { "svideo",    OPTION_VAL_SVIDEO_CHT },
-            { "scart",     OPTION_VAL_SCART_CHT },
-            { "vga",       OPTION_VAL_VGA_CHT },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -6919,8 +6786,6 @@ struct retro_core_options_v2 options_cht = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CS NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CS NULL
 #define OPTION_VAL_16_CS NULL
-#define XEMU_AVPACK_LABEL_CS NULL
-#define XEMU_AVPACK_INFO_0_CS NULL
 #define OPTION_VAL_HDTV_CS NULL
 #define OPTION_VAL_COMPOSITE_CS "Kompozitní"
 #define OPTION_VAL_SVIDEO_CS NULL
@@ -7280,23 +7145,6 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_CS,
-        NULL,
-        XEMU_AVPACK_INFO_0_CS,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_CS },
-            { "composite", OPTION_VAL_COMPOSITE_CS },
-            { "svideo",    OPTION_VAL_SVIDEO_CS },
-            { "scart",     OPTION_VAL_SCART_CS },
-            { "vga",       OPTION_VAL_VGA_CS },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -7892,8 +7740,6 @@ struct retro_core_options_v2 options_cs = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CY NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CY NULL
 #define OPTION_VAL_16_CY NULL
-#define XEMU_AVPACK_LABEL_CY NULL
-#define XEMU_AVPACK_INFO_0_CY NULL
 #define OPTION_VAL_HDTV_CY NULL
 #define OPTION_VAL_COMPOSITE_CY NULL
 #define OPTION_VAL_SVIDEO_CY NULL
@@ -8253,23 +8099,6 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_CY,
-        NULL,
-        XEMU_AVPACK_INFO_0_CY,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_CY },
-            { "composite", OPTION_VAL_COMPOSITE_CY },
-            { "svideo",    OPTION_VAL_SVIDEO_CY },
-            { "scart",     OPTION_VAL_SCART_CY },
-            { "vga",       OPTION_VAL_VGA_CY },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -8865,8 +8694,6 @@ struct retro_core_options_v2 options_cy = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_DA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_DA NULL
 #define OPTION_VAL_16_DA NULL
-#define XEMU_AVPACK_LABEL_DA NULL
-#define XEMU_AVPACK_INFO_0_DA NULL
 #define OPTION_VAL_HDTV_DA NULL
 #define OPTION_VAL_COMPOSITE_DA NULL
 #define OPTION_VAL_SVIDEO_DA NULL
@@ -9226,23 +9053,6 @@ struct retro_core_option_v2_definition option_defs_da[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_DA,
-        NULL,
-        XEMU_AVPACK_INFO_0_DA,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_DA },
-            { "composite", OPTION_VAL_COMPOSITE_DA },
-            { "svideo",    OPTION_VAL_SVIDEO_DA },
-            { "scart",     OPTION_VAL_SCART_DA },
-            { "vga",       OPTION_VAL_VGA_DA },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -9838,8 +9648,6 @@ struct retro_core_options_v2 options_da = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_DE NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_DE NULL
 #define OPTION_VAL_16_DE NULL
-#define XEMU_AVPACK_LABEL_DE "AV-Paket (Neustart)"
-#define XEMU_AVPACK_INFO_0_DE "AV-Pakettyp auswählen. Beeinflusst die verfügbaren Videomodi."
 #define OPTION_VAL_HDTV_DE NULL
 #define OPTION_VAL_COMPOSITE_DE NULL
 #define OPTION_VAL_SVIDEO_DE NULL
@@ -10199,23 +10007,6 @@ struct retro_core_option_v2_definition option_defs_de[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_DE,
-        NULL,
-        XEMU_AVPACK_INFO_0_DE,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_DE },
-            { "composite", OPTION_VAL_COMPOSITE_DE },
-            { "svideo",    OPTION_VAL_SVIDEO_DE },
-            { "scart",     OPTION_VAL_SCART_DE },
-            { "vga",       OPTION_VAL_VGA_DE },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -10811,8 +10602,6 @@ struct retro_core_options_v2 options_de = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_EL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_EL NULL
 #define OPTION_VAL_16_EL NULL
-#define XEMU_AVPACK_LABEL_EL NULL
-#define XEMU_AVPACK_INFO_0_EL NULL
 #define OPTION_VAL_HDTV_EL NULL
 #define OPTION_VAL_COMPOSITE_EL NULL
 #define OPTION_VAL_SVIDEO_EL NULL
@@ -11172,23 +10961,6 @@ struct retro_core_option_v2_definition option_defs_el[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_EL,
-        NULL,
-        XEMU_AVPACK_INFO_0_EL,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_EL },
-            { "composite", OPTION_VAL_COMPOSITE_EL },
-            { "svideo",    OPTION_VAL_SVIDEO_EL },
-            { "scart",     OPTION_VAL_SCART_EL },
-            { "vga",       OPTION_VAL_VGA_EL },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -11784,8 +11556,6 @@ struct retro_core_options_v2 options_el = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_EN NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_EN NULL
 #define OPTION_VAL_16_EN NULL
-#define XEMU_AVPACK_LABEL_EN NULL
-#define XEMU_AVPACK_INFO_0_EN NULL
 #define OPTION_VAL_HDTV_EN NULL
 #define OPTION_VAL_COMPOSITE_EN NULL
 #define OPTION_VAL_SVIDEO_EN NULL
@@ -12145,23 +11915,6 @@ struct retro_core_option_v2_definition option_defs_en[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_EN,
-        NULL,
-        XEMU_AVPACK_INFO_0_EN,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_EN },
-            { "composite", OPTION_VAL_COMPOSITE_EN },
-            { "svideo",    OPTION_VAL_SVIDEO_EN },
-            { "scart",     OPTION_VAL_SCART_EN },
-            { "vga",       OPTION_VAL_VGA_EN },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -12757,8 +12510,6 @@ struct retro_core_options_v2 options_en = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_EO NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_EO NULL
 #define OPTION_VAL_16_EO NULL
-#define XEMU_AVPACK_LABEL_EO NULL
-#define XEMU_AVPACK_INFO_0_EO NULL
 #define OPTION_VAL_HDTV_EO NULL
 #define OPTION_VAL_COMPOSITE_EO "Kunmetita"
 #define OPTION_VAL_SVIDEO_EO NULL
@@ -13118,23 +12869,6 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_EO,
-        NULL,
-        XEMU_AVPACK_INFO_0_EO,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_EO },
-            { "composite", OPTION_VAL_COMPOSITE_EO },
-            { "svideo",    OPTION_VAL_SVIDEO_EO },
-            { "scart",     OPTION_VAL_SCART_EO },
-            { "vga",       OPTION_VAL_VGA_EO },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -13730,8 +13464,6 @@ struct retro_core_options_v2 options_eo = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_ES "× 4"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_ES "× 8"
 #define OPTION_VAL_16_ES "× 16"
-#define XEMU_AVPACK_LABEL_ES "Cable AV (es necesario reiniciar)"
-#define XEMU_AVPACK_INFO_0_ES "Selecciona el tipo de cable AV. Afectará a los modos de vídeo disponibles."
 #define OPTION_VAL_HDTV_ES NULL
 #define OPTION_VAL_COMPOSITE_ES "Vídeo compuesto"
 #define OPTION_VAL_SVIDEO_ES NULL
@@ -14091,23 +13823,6 @@ struct retro_core_option_v2_definition option_defs_es[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_ES,
-        NULL,
-        XEMU_AVPACK_INFO_0_ES,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_ES },
-            { "composite", OPTION_VAL_COMPOSITE_ES },
-            { "svideo",    OPTION_VAL_SVIDEO_ES },
-            { "scart",     OPTION_VAL_SCART_ES },
-            { "vga",       OPTION_VAL_VGA_ES },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -14703,8 +14418,6 @@ struct retro_core_options_v2 options_es = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_FA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_FA NULL
 #define OPTION_VAL_16_FA NULL
-#define XEMU_AVPACK_LABEL_FA NULL
-#define XEMU_AVPACK_INFO_0_FA NULL
 #define OPTION_VAL_HDTV_FA NULL
 #define OPTION_VAL_COMPOSITE_FA NULL
 #define OPTION_VAL_SVIDEO_FA NULL
@@ -15064,23 +14777,6 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_FA,
-        NULL,
-        XEMU_AVPACK_INFO_0_FA,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_FA },
-            { "composite", OPTION_VAL_COMPOSITE_FA },
-            { "svideo",    OPTION_VAL_SVIDEO_FA },
-            { "scart",     OPTION_VAL_SCART_FA },
-            { "vga",       OPTION_VAL_VGA_FA },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -15676,8 +15372,6 @@ struct retro_core_options_v2 options_fa = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_FI NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_FI NULL
 #define OPTION_VAL_16_FI NULL
-#define XEMU_AVPACK_LABEL_FI NULL
-#define XEMU_AVPACK_INFO_0_FI NULL
 #define OPTION_VAL_HDTV_FI NULL
 #define OPTION_VAL_COMPOSITE_FI "Komposiitti"
 #define OPTION_VAL_SVIDEO_FI NULL
@@ -16037,23 +15731,6 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_FI,
-        NULL,
-        XEMU_AVPACK_INFO_0_FI,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_FI },
-            { "composite", OPTION_VAL_COMPOSITE_FI },
-            { "svideo",    OPTION_VAL_SVIDEO_FI },
-            { "scart",     OPTION_VAL_SCART_FI },
-            { "vga",       OPTION_VAL_VGA_FI },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -16649,8 +16326,6 @@ struct retro_core_options_v2 options_fi = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_FR "x4"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_FR "x8"
 #define OPTION_VAL_16_FR "x16"
-#define XEMU_AVPACK_LABEL_FR NULL
-#define XEMU_AVPACK_INFO_0_FR "Sélectionner le type de pack AV. Cela influe sur les modes vidéo disponibles."
 #define OPTION_VAL_HDTV_FR "TVHD"
 #define OPTION_VAL_COMPOSITE_FR NULL
 #define OPTION_VAL_SVIDEO_FR NULL
@@ -17010,23 +16685,6 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_FR,
-        NULL,
-        XEMU_AVPACK_INFO_0_FR,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_FR },
-            { "composite", OPTION_VAL_COMPOSITE_FR },
-            { "svideo",    OPTION_VAL_SVIDEO_FR },
-            { "scart",     OPTION_VAL_SCART_FR },
-            { "vga",       OPTION_VAL_VGA_FR },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -17622,8 +17280,6 @@ struct retro_core_options_v2 options_fr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_GA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_GA NULL
 #define OPTION_VAL_16_GA NULL
-#define XEMU_AVPACK_LABEL_GA "Pacáiste AV (Atosaigh)"
-#define XEMU_AVPACK_INFO_0_GA "Roghnaigh an cineál pacáiste AV. Bíonn tionchar aige ar na modhanna físe atá ar fáil."
 #define OPTION_VAL_HDTV_GA NULL
 #define OPTION_VAL_COMPOSITE_GA "Ilchodach"
 #define OPTION_VAL_SVIDEO_GA "S-Físeán"
@@ -17983,23 +17639,6 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_GA,
-        NULL,
-        XEMU_AVPACK_INFO_0_GA,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_GA },
-            { "composite", OPTION_VAL_COMPOSITE_GA },
-            { "svideo",    OPTION_VAL_SVIDEO_GA },
-            { "scart",     OPTION_VAL_SCART_GA },
-            { "vga",       OPTION_VAL_VGA_GA },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -18595,8 +18234,6 @@ struct retro_core_options_v2 options_ga = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_GL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_GL NULL
 #define OPTION_VAL_16_GL NULL
-#define XEMU_AVPACK_LABEL_GL NULL
-#define XEMU_AVPACK_INFO_0_GL NULL
 #define OPTION_VAL_HDTV_GL NULL
 #define OPTION_VAL_COMPOSITE_GL "Composto"
 #define OPTION_VAL_SVIDEO_GL NULL
@@ -18956,23 +18593,6 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_GL,
-        NULL,
-        XEMU_AVPACK_INFO_0_GL,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_GL },
-            { "composite", OPTION_VAL_COMPOSITE_GL },
-            { "svideo",    OPTION_VAL_SVIDEO_GL },
-            { "scart",     OPTION_VAL_SCART_GL },
-            { "vga",       OPTION_VAL_VGA_GL },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -19568,8 +19188,6 @@ struct retro_core_options_v2 options_gl = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_HE NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_HE NULL
 #define OPTION_VAL_16_HE NULL
-#define XEMU_AVPACK_LABEL_HE NULL
-#define XEMU_AVPACK_INFO_0_HE NULL
 #define OPTION_VAL_HDTV_HE NULL
 #define OPTION_VAL_COMPOSITE_HE NULL
 #define OPTION_VAL_SVIDEO_HE NULL
@@ -19929,23 +19547,6 @@ struct retro_core_option_v2_definition option_defs_he[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_HE,
-        NULL,
-        XEMU_AVPACK_INFO_0_HE,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_HE },
-            { "composite", OPTION_VAL_COMPOSITE_HE },
-            { "svideo",    OPTION_VAL_SVIDEO_HE },
-            { "scart",     OPTION_VAL_SCART_HE },
-            { "vga",       OPTION_VAL_VGA_HE },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -20541,8 +20142,6 @@ struct retro_core_options_v2 options_he = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_HR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_HR NULL
 #define OPTION_VAL_16_HR NULL
-#define XEMU_AVPACK_LABEL_HR NULL
-#define XEMU_AVPACK_INFO_0_HR NULL
 #define OPTION_VAL_HDTV_HR NULL
 #define OPTION_VAL_COMPOSITE_HR "Kompozitni"
 #define OPTION_VAL_SVIDEO_HR NULL
@@ -20902,23 +20501,6 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_HR,
-        NULL,
-        XEMU_AVPACK_INFO_0_HR,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_HR },
-            { "composite", OPTION_VAL_COMPOSITE_HR },
-            { "svideo",    OPTION_VAL_SVIDEO_HR },
-            { "scart",     OPTION_VAL_SCART_HR },
-            { "vga",       OPTION_VAL_VGA_HR },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -21514,8 +21096,6 @@ struct retro_core_options_v2 options_hr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_HU NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_HU NULL
 #define OPTION_VAL_16_HU NULL
-#define XEMU_AVPACK_LABEL_HU NULL
-#define XEMU_AVPACK_INFO_0_HU NULL
 #define OPTION_VAL_HDTV_HU NULL
 #define OPTION_VAL_COMPOSITE_HU "Kompozit"
 #define OPTION_VAL_SVIDEO_HU NULL
@@ -21875,23 +21455,6 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_HU,
-        NULL,
-        XEMU_AVPACK_INFO_0_HU,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_HU },
-            { "composite", OPTION_VAL_COMPOSITE_HU },
-            { "svideo",    OPTION_VAL_SVIDEO_HU },
-            { "scart",     OPTION_VAL_SCART_HU },
-            { "vga",       OPTION_VAL_VGA_HU },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -22487,8 +22050,6 @@ struct retro_core_options_v2 options_hu = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_ID NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_ID NULL
 #define OPTION_VAL_16_ID NULL
-#define XEMU_AVPACK_LABEL_ID NULL
-#define XEMU_AVPACK_INFO_0_ID NULL
 #define OPTION_VAL_HDTV_ID NULL
 #define OPTION_VAL_COMPOSITE_ID NULL
 #define OPTION_VAL_SVIDEO_ID NULL
@@ -22848,23 +22409,6 @@ struct retro_core_option_v2_definition option_defs_id[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_ID,
-        NULL,
-        XEMU_AVPACK_INFO_0_ID,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_ID },
-            { "composite", OPTION_VAL_COMPOSITE_ID },
-            { "svideo",    OPTION_VAL_SVIDEO_ID },
-            { "scart",     OPTION_VAL_SCART_ID },
-            { "vga",       OPTION_VAL_VGA_ID },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -23460,8 +23004,6 @@ struct retro_core_options_v2 options_id = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_IT NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_IT NULL
 #define OPTION_VAL_16_IT NULL
-#define XEMU_AVPACK_LABEL_IT NULL
-#define XEMU_AVPACK_INFO_0_IT NULL
 #define OPTION_VAL_HDTV_IT NULL
 #define OPTION_VAL_COMPOSITE_IT "Composito"
 #define OPTION_VAL_SVIDEO_IT NULL
@@ -23821,23 +23363,6 @@ struct retro_core_option_v2_definition option_defs_it[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_IT,
-        NULL,
-        XEMU_AVPACK_INFO_0_IT,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_IT },
-            { "composite", OPTION_VAL_COMPOSITE_IT },
-            { "svideo",    OPTION_VAL_SVIDEO_IT },
-            { "scart",     OPTION_VAL_SCART_IT },
-            { "vga",       OPTION_VAL_VGA_IT },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -24433,8 +23958,6 @@ struct retro_core_options_v2 options_it = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_JA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_JA NULL
 #define OPTION_VAL_16_JA NULL
-#define XEMU_AVPACK_LABEL_JA NULL
-#define XEMU_AVPACK_INFO_0_JA NULL
 #define OPTION_VAL_HDTV_JA NULL
 #define OPTION_VAL_COMPOSITE_JA "コンポジット"
 #define OPTION_VAL_SVIDEO_JA "S端子"
@@ -24794,23 +24317,6 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_JA,
-        NULL,
-        XEMU_AVPACK_INFO_0_JA,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_JA },
-            { "composite", OPTION_VAL_COMPOSITE_JA },
-            { "svideo",    OPTION_VAL_SVIDEO_JA },
-            { "scart",     OPTION_VAL_SCART_JA },
-            { "vga",       OPTION_VAL_VGA_JA },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -25406,8 +24912,6 @@ struct retro_core_options_v2 options_ja = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_KO NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_KO NULL
 #define OPTION_VAL_16_KO NULL
-#define XEMU_AVPACK_LABEL_KO NULL
-#define XEMU_AVPACK_INFO_0_KO NULL
 #define OPTION_VAL_HDTV_KO NULL
 #define OPTION_VAL_COMPOSITE_KO "컴포지트"
 #define OPTION_VAL_SVIDEO_KO "S-비디오"
@@ -25767,23 +25271,6 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_KO,
-        NULL,
-        XEMU_AVPACK_INFO_0_KO,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_KO },
-            { "composite", OPTION_VAL_COMPOSITE_KO },
-            { "svideo",    OPTION_VAL_SVIDEO_KO },
-            { "scart",     OPTION_VAL_SCART_KO },
-            { "vga",       OPTION_VAL_VGA_KO },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -26379,8 +25866,6 @@ struct retro_core_options_v2 options_ko = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_NL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_NL NULL
 #define OPTION_VAL_16_NL NULL
-#define XEMU_AVPACK_LABEL_NL NULL
-#define XEMU_AVPACK_INFO_0_NL NULL
 #define OPTION_VAL_HDTV_NL NULL
 #define OPTION_VAL_COMPOSITE_NL NULL
 #define OPTION_VAL_SVIDEO_NL NULL
@@ -26740,23 +26225,6 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_NL,
-        NULL,
-        XEMU_AVPACK_INFO_0_NL,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_NL },
-            { "composite", OPTION_VAL_COMPOSITE_NL },
-            { "svideo",    OPTION_VAL_SVIDEO_NL },
-            { "scart",     OPTION_VAL_SCART_NL },
-            { "vga",       OPTION_VAL_VGA_NL },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -27352,8 +26820,6 @@ struct retro_core_options_v2 options_nl = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_NO NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_NO NULL
 #define OPTION_VAL_16_NO NULL
-#define XEMU_AVPACK_LABEL_NO NULL
-#define XEMU_AVPACK_INFO_0_NO NULL
 #define OPTION_VAL_HDTV_NO NULL
 #define OPTION_VAL_COMPOSITE_NO NULL
 #define OPTION_VAL_SVIDEO_NO NULL
@@ -27713,23 +27179,6 @@ struct retro_core_option_v2_definition option_defs_no[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_NO,
-        NULL,
-        XEMU_AVPACK_INFO_0_NO,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_NO },
-            { "composite", OPTION_VAL_COMPOSITE_NO },
-            { "svideo",    OPTION_VAL_SVIDEO_NO },
-            { "scart",     OPTION_VAL_SCART_NO },
-            { "vga",       OPTION_VAL_VGA_NO },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -28325,8 +27774,6 @@ struct retro_core_options_v2 options_no = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_OR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_OR NULL
 #define OPTION_VAL_16_OR NULL
-#define XEMU_AVPACK_LABEL_OR NULL
-#define XEMU_AVPACK_INFO_0_OR NULL
 #define OPTION_VAL_HDTV_OR NULL
 #define OPTION_VAL_COMPOSITE_OR NULL
 #define OPTION_VAL_SVIDEO_OR NULL
@@ -28686,23 +28133,6 @@ struct retro_core_option_v2_definition option_defs_or[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_OR,
-        NULL,
-        XEMU_AVPACK_INFO_0_OR,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_OR },
-            { "composite", OPTION_VAL_COMPOSITE_OR },
-            { "svideo",    OPTION_VAL_SVIDEO_OR },
-            { "scart",     OPTION_VAL_SCART_OR },
-            { "vga",       OPTION_VAL_VGA_OR },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -29298,8 +28728,6 @@ struct retro_core_options_v2 options_or = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_PL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_PL NULL
 #define OPTION_VAL_16_PL NULL
-#define XEMU_AVPACK_LABEL_PL NULL
-#define XEMU_AVPACK_INFO_0_PL NULL
 #define OPTION_VAL_HDTV_PL NULL
 #define OPTION_VAL_COMPOSITE_PL "Kompozytowy"
 #define OPTION_VAL_SVIDEO_PL NULL
@@ -29659,23 +29087,6 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_PL,
-        NULL,
-        XEMU_AVPACK_INFO_0_PL,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_PL },
-            { "composite", OPTION_VAL_COMPOSITE_PL },
-            { "svideo",    OPTION_VAL_SVIDEO_PL },
-            { "scart",     OPTION_VAL_SCART_PL },
-            { "vga",       OPTION_VAL_VGA_PL },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -30271,8 +29682,6 @@ struct retro_core_options_v2 options_pl = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_PT_BR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_PT_BR NULL
 #define OPTION_VAL_16_PT_BR NULL
-#define XEMU_AVPACK_LABEL_PT_BR NULL
-#define XEMU_AVPACK_INFO_0_PT_BR NULL
 #define OPTION_VAL_HDTV_PT_BR NULL
 #define OPTION_VAL_COMPOSITE_PT_BR "Composto"
 #define OPTION_VAL_SVIDEO_PT_BR NULL
@@ -30632,23 +30041,6 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_PT_BR,
-        NULL,
-        XEMU_AVPACK_INFO_0_PT_BR,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_PT_BR },
-            { "composite", OPTION_VAL_COMPOSITE_PT_BR },
-            { "svideo",    OPTION_VAL_SVIDEO_PT_BR },
-            { "scart",     OPTION_VAL_SCART_PT_BR },
-            { "vga",       OPTION_VAL_VGA_PT_BR },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -31244,8 +30636,6 @@ struct retro_core_options_v2 options_pt_br = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_PT_PT NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_PT_PT NULL
 #define OPTION_VAL_16_PT_PT NULL
-#define XEMU_AVPACK_LABEL_PT_PT NULL
-#define XEMU_AVPACK_INFO_0_PT_PT NULL
 #define OPTION_VAL_HDTV_PT_PT NULL
 #define OPTION_VAL_COMPOSITE_PT_PT NULL
 #define OPTION_VAL_SVIDEO_PT_PT NULL
@@ -31605,23 +30995,6 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_PT_PT,
-        NULL,
-        XEMU_AVPACK_INFO_0_PT_PT,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_PT_PT },
-            { "composite", OPTION_VAL_COMPOSITE_PT_PT },
-            { "svideo",    OPTION_VAL_SVIDEO_PT_PT },
-            { "scart",     OPTION_VAL_SCART_PT_PT },
-            { "vga",       OPTION_VAL_VGA_PT_PT },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -32217,8 +31590,6 @@ struct retro_core_options_v2 options_pt_pt = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_RU NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_RU NULL
 #define OPTION_VAL_16_RU NULL
-#define XEMU_AVPACK_LABEL_RU NULL
-#define XEMU_AVPACK_INFO_0_RU NULL
 #define OPTION_VAL_HDTV_RU NULL
 #define OPTION_VAL_COMPOSITE_RU "Композитный"
 #define OPTION_VAL_SVIDEO_RU NULL
@@ -32578,23 +31949,6 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_RU,
-        NULL,
-        XEMU_AVPACK_INFO_0_RU,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_RU },
-            { "composite", OPTION_VAL_COMPOSITE_RU },
-            { "svideo",    OPTION_VAL_SVIDEO_RU },
-            { "scart",     OPTION_VAL_SCART_RU },
-            { "vga",       OPTION_VAL_VGA_RU },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -33190,8 +32544,6 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SK NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_SK NULL
 #define OPTION_VAL_16_SK NULL
-#define XEMU_AVPACK_LABEL_SK "AV kábel (reštart)"
-#define XEMU_AVPACK_INFO_0_SK "Vyberte typ AV Packu. Ovplyvňuje dostupné režimy videa."
 #define OPTION_VAL_HDTV_SK NULL
 #define OPTION_VAL_COMPOSITE_SK "Kompozit"
 #define OPTION_VAL_SVIDEO_SK NULL
@@ -33551,23 +32903,6 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_SK,
-        NULL,
-        XEMU_AVPACK_INFO_0_SK,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_SK },
-            { "composite", OPTION_VAL_COMPOSITE_SK },
-            { "svideo",    OPTION_VAL_SVIDEO_SK },
-            { "scart",     OPTION_VAL_SCART_SK },
-            { "vga",       OPTION_VAL_VGA_SK },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -34163,8 +33498,6 @@ struct retro_core_options_v2 options_sk = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_SR NULL
 #define OPTION_VAL_16_SR NULL
-#define XEMU_AVPACK_LABEL_SR NULL
-#define XEMU_AVPACK_INFO_0_SR NULL
 #define OPTION_VAL_HDTV_SR NULL
 #define OPTION_VAL_COMPOSITE_SR NULL
 #define OPTION_VAL_SVIDEO_SR NULL
@@ -34524,23 +33857,6 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_SR,
-        NULL,
-        XEMU_AVPACK_INFO_0_SR,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_SR },
-            { "composite", OPTION_VAL_COMPOSITE_SR },
-            { "svideo",    OPTION_VAL_SVIDEO_SR },
-            { "scart",     OPTION_VAL_SCART_SR },
-            { "vga",       OPTION_VAL_VGA_SR },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -35136,8 +34452,6 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SV NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_SV NULL
 #define OPTION_VAL_16_SV NULL
-#define XEMU_AVPACK_LABEL_SV "AV-paket (starta om)"
-#define XEMU_AVPACK_INFO_0_SV "Välj AV-paketets typ. Påverkar tillgängliga videolägen."
 #define OPTION_VAL_HDTV_SV NULL
 #define OPTION_VAL_COMPOSITE_SV "Komposit"
 #define OPTION_VAL_SVIDEO_SV NULL
@@ -35497,23 +34811,6 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_SV,
-        NULL,
-        XEMU_AVPACK_INFO_0_SV,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_SV },
-            { "composite", OPTION_VAL_COMPOSITE_SV },
-            { "svideo",    OPTION_VAL_SVIDEO_SV },
-            { "scart",     OPTION_VAL_SCART_SV },
-            { "vga",       OPTION_VAL_VGA_SV },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -36109,8 +35406,6 @@ struct retro_core_options_v2 options_sv = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_TH NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_TH NULL
 #define OPTION_VAL_16_TH NULL
-#define XEMU_AVPACK_LABEL_TH NULL
-#define XEMU_AVPACK_INFO_0_TH NULL
 #define OPTION_VAL_HDTV_TH NULL
 #define OPTION_VAL_COMPOSITE_TH NULL
 #define OPTION_VAL_SVIDEO_TH NULL
@@ -36470,23 +35765,6 @@ struct retro_core_option_v2_definition option_defs_th[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_TH,
-        NULL,
-        XEMU_AVPACK_INFO_0_TH,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_TH },
-            { "composite", OPTION_VAL_COMPOSITE_TH },
-            { "svideo",    OPTION_VAL_SVIDEO_TH },
-            { "scart",     OPTION_VAL_SCART_TH },
-            { "vga",       OPTION_VAL_VGA_TH },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -37082,8 +36360,6 @@ struct retro_core_options_v2 options_th = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_TR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_TR NULL
 #define OPTION_VAL_16_TR NULL
-#define XEMU_AVPACK_LABEL_TR NULL
-#define XEMU_AVPACK_INFO_0_TR NULL
 #define OPTION_VAL_HDTV_TR NULL
 #define OPTION_VAL_COMPOSITE_TR NULL
 #define OPTION_VAL_SVIDEO_TR NULL
@@ -37443,23 +36719,6 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_TR,
-        NULL,
-        XEMU_AVPACK_INFO_0_TR,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_TR },
-            { "composite", OPTION_VAL_COMPOSITE_TR },
-            { "svideo",    OPTION_VAL_SVIDEO_TR },
-            { "scart",     OPTION_VAL_SCART_TR },
-            { "vga",       OPTION_VAL_VGA_TR },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -38055,8 +37314,6 @@ struct retro_core_options_v2 options_tr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_TT NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_TT NULL
 #define OPTION_VAL_16_TT NULL
-#define XEMU_AVPACK_LABEL_TT NULL
-#define XEMU_AVPACK_INFO_0_TT NULL
 #define OPTION_VAL_HDTV_TT NULL
 #define OPTION_VAL_COMPOSITE_TT NULL
 #define OPTION_VAL_SVIDEO_TT NULL
@@ -38416,23 +37673,6 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_TT,
-        NULL,
-        XEMU_AVPACK_INFO_0_TT,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_TT },
-            { "composite", OPTION_VAL_COMPOSITE_TT },
-            { "svideo",    OPTION_VAL_SVIDEO_TT },
-            { "scart",     OPTION_VAL_SCART_TT },
-            { "vga",       OPTION_VAL_VGA_TT },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -39028,8 +38268,6 @@ struct retro_core_options_v2 options_tt = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_UK NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_UK NULL
 #define OPTION_VAL_16_UK NULL
-#define XEMU_AVPACK_LABEL_UK NULL
-#define XEMU_AVPACK_INFO_0_UK NULL
 #define OPTION_VAL_HDTV_UK NULL
 #define OPTION_VAL_COMPOSITE_UK "Композитний"
 #define OPTION_VAL_SVIDEO_UK NULL
@@ -39389,23 +38627,6 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_UK,
-        NULL,
-        XEMU_AVPACK_INFO_0_UK,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_UK },
-            { "composite", OPTION_VAL_COMPOSITE_UK },
-            { "svideo",    OPTION_VAL_SVIDEO_UK },
-            { "scart",     OPTION_VAL_SCART_UK },
-            { "vga",       OPTION_VAL_VGA_UK },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -40001,8 +39222,6 @@ struct retro_core_options_v2 options_uk = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_VAL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_VAL NULL
 #define OPTION_VAL_16_VAL NULL
-#define XEMU_AVPACK_LABEL_VAL NULL
-#define XEMU_AVPACK_INFO_0_VAL NULL
 #define OPTION_VAL_HDTV_VAL NULL
 #define OPTION_VAL_COMPOSITE_VAL NULL
 #define OPTION_VAL_SVIDEO_VAL NULL
@@ -40362,23 +39581,6 @@ struct retro_core_option_v2_definition option_defs_val[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_VAL,
-        NULL,
-        XEMU_AVPACK_INFO_0_VAL,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_VAL },
-            { "composite", OPTION_VAL_COMPOSITE_VAL },
-            { "svideo",    OPTION_VAL_SVIDEO_VAL },
-            { "scart",     OPTION_VAL_SCART_VAL },
-            { "vga",       OPTION_VAL_VGA_VAL },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold
@@ -40974,8 +40176,6 @@ struct retro_core_options_v2 options_val = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_VN NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_VN NULL
 #define OPTION_VAL_16_VN NULL
-#define XEMU_AVPACK_LABEL_VN "Bộ kết nối âm thanh hình ảnh (khởi động lại)"
-#define XEMU_AVPACK_INFO_0_VN "Chọn loại bộ kết nối âm thanh và hình ảnh. Ảnh hưởng đến các chế độ video khả dụng."
 #define OPTION_VAL_HDTV_VN NULL
 #define OPTION_VAL_COMPOSITE_VN "Kết hợp"
 #define OPTION_VAL_SVIDEO_VN NULL
@@ -41335,23 +40535,6 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
             { NULL, NULL },
         },
         "1"
-    },
-    {
-        "xemu_avpack",
-        XEMU_AVPACK_LABEL_VN,
-        NULL,
-        XEMU_AVPACK_INFO_0_VN,
-        NULL,
-        "video",
-        {
-            { "hdtv",      OPTION_VAL_HDTV_VN },
-            { "composite", OPTION_VAL_COMPOSITE_VN },
-            { "svideo",    OPTION_VAL_SVIDEO_VN },
-            { "scart",     OPTION_VAL_SCART_VN },
-            { "vga",       OPTION_VAL_VGA_VN },
-            { NULL, NULL },
-        },
-        "hdtv"
     },
     /* On by default: the sound keeps its pace while shaders compile, as
      * standalone's own SDL thread keeps it (NNshi, OutRun 2 from a cold

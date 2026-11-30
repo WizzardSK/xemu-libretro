@@ -196,6 +196,7 @@ static const uint32_t libretro_widescreen_titles[] = {
     0x5454000C, /* Max Payne 2 */
     0x5454000E, /* Grand Theft Auto III */
     0x5454000F, /* Grand Theft Auto: Vice City */
+    0x54540010, /* Carve (NNshi) */
     0x54540012, /* Close Combat: First to Fight */
     0x54540016, /* Virtual Pool */
     0x5454001A, /* Red Dead Revolver */

@@ -191,6 +191,15 @@ void nv2a_surf_cpu_note(uint32_t addr, unsigned w, unsigned h, bool color,
 /* With the surface list on: a render target created at 1x by the
  * Upscaling Threshold */
 void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color);
+/* With the surface list on: a render target built on the GPU from older
+ * targets over its memory (Vulkan handoff): the new target, one source, the
+ * source's place in it (guest pixels), the part copied, the source's order
+ * in the build (0 the base) and whether it was newer than the base */
+void nv2a_surf_handoff_note(uint32_t taddr, unsigned tw, unsigned th,
+                            unsigned taa, uint32_t saddr, unsigned sw,
+                            unsigned sh, unsigned saa, int dx, int dy,
+                            unsigned cw, unsigned ch, bool color, int order,
+                            bool newer);
 void nv2a_s2t_miss_dump(FILE *f);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);

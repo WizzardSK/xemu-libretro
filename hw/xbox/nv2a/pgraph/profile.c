@@ -319,6 +319,47 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color)
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
+typedef struct SurfHandoff {
+    uint32_t taddr, saddr;
+    unsigned tw, th, taa, sw, sh, saa, cw, ch;
+    int dx, dy, order;
+    bool color, newer;
+    uint64_t count;
+} SurfHandoff;
+static SurfHandoff surf_handoff[64];
+static int surf_handoff_n;
+
+void nv2a_surf_handoff_note(uint32_t taddr, unsigned tw, unsigned th,
+                            unsigned taa, uint32_t saddr, unsigned sw,
+                            unsigned sh, unsigned saa, int dx, int dy,
+                            unsigned cw, unsigned ch, bool color, int order,
+                            bool newer)
+{
+    if (!qatomic_read(&nv2a_prof_surf_on)) {
+        return;
+    }
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < surf_handoff_n; i++) {
+        SurfHandoff *e = &surf_handoff[i];
+        if (e->taddr == taddr && e->tw == tw && e->th == th &&
+            e->taa == taa && e->saddr == saddr && e->sw == sw &&
+            e->sh == sh && e->saa == saa && e->dx == dx && e->dy == dy &&
+            e->cw == cw && e->ch == ch && e->color == color &&
+            e->order == order && e->newer == newer) {
+            e->count++;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (surf_handoff_n < (int)ARRAY_SIZE(surf_handoff)) {
+        surf_handoff[surf_handoff_n++] = (SurfHandoff){
+            taddr, saddr, tw, th, taa, sw, sh, saa, cw, ch, dx, dy, order,
+            color, newer, 1 };
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
 typedef struct SurfEvict {
     const char *why;
     uint32_t addr, naddr;
@@ -372,6 +413,7 @@ void nv2a_s2t_miss_reset(void)
     surf_evict_n = 0;
     surf_cpu_n = 0;
     surf_1x_n = 0;
+    surf_handoff_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
@@ -420,6 +462,22 @@ void nv2a_s2t_miss_dump(FILE *f)
             Surf1x *e = &surf_1x[i];
             fprintf(f, "surf-1x %" PRIu64 " %08x %ux%u %s\n", e->count,
                     e->addr, e->w, e->h, e->color ? "color" : "zeta");
+        }
+    }
+    if (qatomic_read(&nv2a_prof_surf_on)) {
+        fprintf(f, "# render targets built from older ones on the GPU "
+                   "(handoff; count over the run; new target <- source, "
+                   "AA mode 0 none 1 2x 2 4x, the source's place in the "
+                   "target, the part copied, order in the build, 0 the "
+                   "base)%s\n", surf_handoff_n ? "" : ": none");
+        for (int i = 0; i < surf_handoff_n; i++) {
+            SurfHandoff *e = &surf_handoff[i];
+            fprintf(f, "surf-handoff %" PRIu64 " %s %08x %ux%u aa%u <- "
+                       "%08x %ux%u aa%u at %d,%d copied %ux%u order %d%s\n",
+                    e->count, e->color ? "color" : "zeta", e->taddr, e->tw,
+                    e->th, e->taa, e->saddr, e->sw, e->sh, e->saa, e->dx,
+                    e->dy, e->cw, e->ch, e->order,
+                    e->newer ? " newer-than-base" : "");
         }
     }
     if (qatomic_read(&nv2a_prof_surf_on) && !surf_cpu_n) {

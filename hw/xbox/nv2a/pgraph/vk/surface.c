@@ -1679,6 +1679,14 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
          * its image, recycled, already holds the content. */
         if (s != t && s->image) {
             handoff_copy(pg, cmd, &hs[i], t);
+            int x0 = MAX(hs[i].dx, 0), y0 = MAX(hs[i].dy, 0);
+            int x1 = MIN(hs[i].dx + (int)s->width, (int)t->width);
+            int y1 = MIN(hs[i].dy + (int)s->height, (int)t->height);
+            nv2a_surf_handoff_note(
+                t->vram_addr, t->width, t->height, t->shape.anti_aliasing,
+                s->vram_addr, s->width, s->height, s->shape.anti_aliasing,
+                hs[i].dx, hs[i].dy, MAX(x1 - x0, 0), MAX(y1 - y0, 0),
+                t->color, i, i > 0 && s->draw_time > hs[0].s->draw_time);
         }
     }
     pgraph_vk_transition_image_layout(pg, cmd, t->image,

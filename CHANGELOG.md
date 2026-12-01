@@ -2,6 +2,10 @@
 
 What changed in the libretro core of this fork, newest first. Changes that come with a merge of upstream xemu are in upstream's own history; a merge is noted here with the upstream version it brought in.
 
+## December 2026
+
+- Profiler (F10): DRAW, the draw calls the game's frame takes (average of 20 frames, without clears and the frontend's own), and the run's average of it in the profile file (NNshi)
+
 ## November 2026
 
 - Vulkan: vertex attributes the GPU cannot read as they are (repacked for each draw) are copied and given room only for the vertices between the draw's lowest and highest index, bound that many vertices before their copy so the draw's indices still find them; before, every vertex from the first, for every draw. Driv3r spent half its GPU thread copying vertices no draw read, and then waited for the GPU about 156 times a second for room in the staging buffer: 22 fps, now 52 in the same scene (NNshi). Debug: Copy Only Drawn Vertices (on by default) turns it off, for telling a regression apart.

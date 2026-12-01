@@ -437,6 +437,7 @@ unsigned int xemu_libretro_osd_fps100;
 unsigned int xemu_libretro_osd_guest_fps100;
 unsigned int xemu_libretro_osd_idle100;
 unsigned int xemu_libretro_osd_fb;
+unsigned int xemu_libretro_osd_draws;
 /* hw/xbox/nv2a/pfifo.c: the PFIFO thread's waits for work while on */
 extern bool xemu_lr_nv2a_idle_track;
 extern int64_t xemu_lr_nv2a_idle_ns;
@@ -444,16 +445,19 @@ extern int64_t xemu_lr_nv2a_idle_ns;
 /* Since the profiler came on: flips, their render time and the first and
  * last flip's time (the PFIFO thread writes, retro_run reads at the end) */
 static int64_t osd_run_start_ns, osd_run_last_ns, osd_run_flips,
-               osd_run_render_us;
+               osd_run_render_us, osd_run_draws;
 
 /* Runs on the PFIFO thread, at each guest frame's flip */
-void xemu_libretro_osd_frame(int64_t render_us)
+void xemu_libretro_osd_frame(int64_t render_us, unsigned int draws)
 {
     static int64_t ring[60];
     static unsigned int n, w, since;
     static int64_t idle_start;
+    static uint64_t draw_sum;
+    static unsigned int draw_frames;
     if (!__atomic_load_n(&opt_internal_fps, __ATOMIC_RELAXED)) {
         n = w = since = 0;
+        draw_sum = draw_frames = 0;
         __atomic_store_n(&xemu_lr_nv2a_idle_track, false, __ATOMIC_RELAXED);
         __atomic_store_n(&xemu_libretro_osd_fps100, 0, __ATOMIC_RELAXED);
         return;
@@ -467,6 +471,7 @@ void xemu_libretro_osd_frame(int64_t render_us)
         __atomic_store_n(&osd_run_start_ns, now_ns, __ATOMIC_RELAXED);
         __atomic_store_n(&osd_run_flips, 0, __ATOMIC_RELAXED);
         __atomic_store_n(&osd_run_render_us, 0, __ATOMIC_RELAXED);
+        __atomic_store_n(&osd_run_draws, 0, __ATOMIC_RELAXED);
     }
     /* the whole run, for the profile's header (osd_run_summary) */
     __atomic_add_fetch(&osd_run_flips, 1, __ATOMIC_RELAXED);
@@ -485,11 +490,18 @@ void xemu_libretro_osd_frame(int64_t render_us)
     if (n < ARRAY_SIZE(ring)) {
         n++;
     }
+    __atomic_add_fetch(&osd_run_draws, draws, __ATOMIC_RELAXED);
+    draw_sum += draws;
+    draw_frames++;
     /* every 20 frames, and right away when it starts */
     if (++since < 20 && n > 1) {
         return;
     }
     since = 0;
+    __atomic_store_n(&xemu_libretro_osd_draws,
+                     (unsigned int)((draw_sum + draw_frames / 2) / draw_frames),
+                     __ATOMIC_RELAXED);
+    draw_sum = draw_frames = 0;
     int64_t sum = 0;
     for (unsigned int i = 0; i < n; i++) {
         sum += ring[i];
@@ -4624,7 +4636,8 @@ static char *prof_file(char **header)
         "# renderer %s, internal resolution %dx, Vulkan fast paths %s, "
         "anisotropic %ux, half-pixel offset %s, native 2D sampling %s\n"
         "# CPU boost %s, hardware FPU %s, memory %d MB, APU DSP %s, DSP JIT %s\n"
-        "# run: %.1f s, average FPS %.2f, GPU (MSPF as a frame rate) %.2f, NV2A idle %u.%u%%\n"
+        "# run: %.1f s, average FPS %.2f, GPU (MSPF as a frame rate) %.2f, NV2A idle %u.%u%%, "
+        "draws per frame %" PRId64 "\n"
         "# profiler: vCPU %s, PFIFO waits %s, renderer counters %s, missed render targets %s, "
         "surface downloads and uploads %s, frame pacing %s, game cache disk %s\n",
         xemu_version, commit, base, (unsigned)qatomic_read(&guest_title_id),
@@ -4638,6 +4651,8 @@ static char *prof_file(char **header)
         span > 0 && flips > 1 ? (flips - 1) * 1e9 / span : 0.0,
         render > 0 ? flips * 1e6 / render : 0.0,
         idle100 / 100, idle100 % 100 / 10,
+        flips > 0 ? (__atomic_load_n(&osd_run_draws, __ATOMIC_RELAXED) +
+                     flips / 2) / flips : (int64_t)0,
         opt_prof_vcpu ? "on" : "off",
         qatomic_read(&xemu_lr_prof_pfifo_on) ? "on" : "off",
         opt_prof_counters ? "on" : "off",

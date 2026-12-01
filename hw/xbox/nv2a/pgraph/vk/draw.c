@@ -4309,6 +4309,7 @@ void pgraph_vk_flush_draw(NV2AState *d)
     if (pg->draw_arrays_length) {
         NV2A_VK_DGROUP_BEGIN("Draw Arrays");
         nv2a_profile_inc_counter(NV2A_PROF_DRAW_ARRAYS);
+        nv2a_draw_calls += pg->draw_arrays_length;
 
         assert(pg->inline_elements_length == 0);
         assert(pg->inline_buffer_length == 0);
@@ -4350,6 +4351,7 @@ void pgraph_vk_flush_draw(NV2AState *d)
         assert(pg->inline_array_length == 0);
 
         nv2a_profile_inc_counter(NV2A_PROF_INLINE_ELEMENTS);
+        nv2a_draw_calls++;
 
         size_t index_data_size =
             pg->inline_elements_length * sizeof(pg->inline_elements[0]);
@@ -4391,6 +4393,7 @@ void pgraph_vk_flush_draw(NV2AState *d)
     } else if (pg->inline_buffer_length) {
         NV2A_VK_DGROUP_BEGIN("Inline Buffer");
         nv2a_profile_inc_counter(NV2A_PROF_INLINE_BUFFERS);
+        nv2a_draw_calls++;
         assert(pg->inline_array_length == 0);
 
         size_t vertex_data_size = pg->inline_buffer_length * sizeof(float) * 4;
@@ -4430,6 +4433,7 @@ void pgraph_vk_flush_draw(NV2AState *d)
     } else if (pg->inline_array_length) {
         NV2A_VK_DGROUP_BEGIN("Inline Array");
         nv2a_profile_inc_counter(NV2A_PROF_INLINE_ARRAYS);
+        nv2a_draw_calls++;
 
         VkDeviceSize inline_array_data_size = pg->inline_array_length * 4;
         ensure_buffer_space(pg, BUFFER_VERTEX_INLINE_STAGING,

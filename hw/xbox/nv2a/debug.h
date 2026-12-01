@@ -132,6 +132,10 @@ enum NV2A_PROF_COUNTERS_ENUM {
 
 #define NV2A_PROF_NUM_FRAMES 300
 
+/* Draw calls sent to the host API for the game's draws (not clears and the
+ * renderer's own passes); PFIFO thread only, the overlay's DRAW line */
+extern unsigned int nv2a_draw_calls;
+
 typedef struct NV2AStats {
     int64_t last_flip_time;
     unsigned int frame_count;

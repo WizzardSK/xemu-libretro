@@ -21,6 +21,7 @@
 #include "ui/libretro-osd.h"
 
 NV2AStats g_nv2a_stats;
+unsigned int nv2a_draw_calls;
 
 void nv2a_profile_increment(void)
 {
@@ -111,7 +112,10 @@ void nv2a_profile_flip_stall(void)
     int64_t now = qemu_clock_get_us(QEMU_CLOCK_REALTIME);
     int64_t render_time = (now-g_nv2a_stats.last_flip_time)/1000;
 
-    xemu_libretro_osd_frame(now - g_nv2a_stats.last_flip_time);
+    static unsigned int draws_before;
+    const unsigned int draws = nv2a_draw_calls - draws_before;
+    draws_before = nv2a_draw_calls;
+    xemu_libretro_osd_frame(now - g_nv2a_stats.last_flip_time, draws);
     g_nv2a_stats.frame_working.mspf = render_time;
     g_nv2a_stats.frame_history[g_nv2a_stats.frame_ptr] =
         g_nv2a_stats.frame_working;

@@ -625,6 +625,7 @@ void pgraph_gl_flush_draw(NV2AState *d)
     if (pg->draw_arrays_length) {
         NV2A_GL_DPRINTF(false, "Draw Arrays");
         nv2a_profile_inc_counter(NV2A_PROF_DRAW_ARRAYS);
+        nv2a_draw_calls += pg->draw_arrays_length;
         assert(pg->inline_elements_length == 0);
         assert(pg->inline_buffer_length == 0);
         assert(pg->inline_array_length == 0);
@@ -646,6 +647,7 @@ void pgraph_gl_flush_draw(NV2AState *d)
     } else if (pg->inline_elements_length) {
         NV2A_GL_DPRINTF(false, "Inline Elements");
         nv2a_profile_inc_counter(NV2A_PROF_INLINE_ELEMENTS);
+        nv2a_draw_calls++;
         assert(pg->inline_buffer_length == 0);
         assert(pg->inline_array_length == 0);
 
@@ -692,6 +694,7 @@ void pgraph_gl_flush_draw(NV2AState *d)
     } else if (pg->inline_buffer_length) {
         NV2A_GL_DPRINTF(false, "Inline Buffer");
         nv2a_profile_inc_counter(NV2A_PROF_INLINE_BUFFERS);
+        nv2a_draw_calls++;
         assert(pg->inline_array_length == 0);
 
         if (pg->compressed_attrs) {
@@ -727,6 +730,7 @@ void pgraph_gl_flush_draw(NV2AState *d)
     } else if (pg->inline_array_length) {
         NV2A_GL_DPRINTF(false, "Inline Array");
         nv2a_profile_inc_counter(NV2A_PROF_INLINE_ARRAYS);
+        nv2a_draw_calls++;
 
         unsigned int index_count = pgraph_gl_bind_inline_array(d);
         glDrawArrays(r->shader_binding->gl_primitive_mode,

@@ -578,6 +578,20 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "auto"
     },
+    {
+        "xemu_async_pipelines",
+        "Asynchronous Pipelines (Vulkan)",
+        NULL,
+        "Draws whose shaders or pipelines are still being compiled are skipped instead of waiting for them. Removes most first-time stutter, objects appear a little later. Textures that a game draws only once may stay incomplete. Needs the pipeline libraries of Vulkan Fast Paths.",
+        NULL,
+        "debug",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
     /* Own by default: the frontend holds its queue's lock while it presents,
      * and the renderer submits many times a frame */
     {

@@ -718,6 +718,9 @@ typedef struct PGRAPHVkState {
     ShaderBinding *shader_binding;
     ShaderModuleInfo *quad_vert_module, *solid_frag_module;
     bool shader_bindings_changed;
+    /* The last draw was skipped, or drew with the generic variant, because a
+     * compile is in flight: the next one takes all its state anew. */
+    bool async_pending;
     bool use_push_constants_for_uniform_attrs;
 
     Lru shader_module_cache;
@@ -970,7 +973,9 @@ void pgraph_vk_shader_seed_writeback(PGRAPHState *pg);
 void pgraph_vk_update_descriptor_sets(PGRAPHState *pg);
 void pgraph_vk_uniform_sources_invalidate(PGRAPHVkState *r);
 
-void pgraph_vk_bind_shaders(PGRAPHState *pg);
+bool pgraph_vk_async_pipelines(PGRAPHVkState *r);
+bool pgraph_vk_bind_shaders(PGRAPHState *pg);
+bool pgraph_vk_bind_sibling_shader(PGRAPHState *pg);
 void pgraph_vk_prewarm_shaders(NV2AState *d);
 void pgraph_vk_ref_state_modules(PGRAPHVkState *r, const ShaderState *st,
                                  ShaderModuleInfo **geom,

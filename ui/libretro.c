@@ -1679,6 +1679,7 @@ int xemu_libretro_overscan_crop;
 unsigned int xemu_libretro_scale_threshold;
 /* Half-Pixel Offset (pgraph/glsl/geom.c, vsh.c) */
 int xemu_libretro_half_pixel;
+int xemu_libretro_async_pipelines;
 /* Skip Inactive Texture Stages (pgraph/pgraph.h, xemu#3193) */
 int xemu_libretro_skip_inactive_stages;
 /* Copy Only Drawn Vertices (pgraph/vk/draw.c) */
@@ -2173,6 +2174,12 @@ static void update_variables(void)
     var.key = "xemu_half_pixel_offset";
     var.value = NULL;
     qatomic_set(&xemu_libretro_half_pixel,
+                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                var.value && !strcmp(var.value, "enabled"));
+
+    var.key = "xemu_async_pipelines";
+    var.value = NULL;
+    qatomic_set(&xemu_libretro_async_pipelines,
                 environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
                 var.value && !strcmp(var.value, "enabled"));
 

@@ -482,6 +482,8 @@ static bool vk_seen_contains(uint64_t h)
 #define VK_KNOWN_SLOTS 65536
 static uint64_t vk_known[VK_KNOWN_SLOTS];
 static FILE *vk_known_file;
+/* the render thread and the first-meet worker */
+static QemuMutex vk_known_lock;
 
 static bool vk_known_insert(uint64_t h)
 {
@@ -500,16 +502,36 @@ static bool vk_known_insert(uint64_t h)
 
 static bool vk_known_contains(uint64_t h)
 {
+    bool found = false;
+    qemu_mutex_lock(&vk_known_lock);
     unsigned i = h % VK_KNOWN_SLOTS;
     for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_KNOWN_SLOTS) {
         if (vk_known[i] == h) {
-            return true;
+            found = true;
+            break;
         }
         if (!vk_known[i]) {
-            return false;
+            break;
         }
     }
-    return false;
+    qemu_mutex_unlock(&vk_known_lock);
+    return found;
+}
+
+/* A state whose SPIR-V is on disk now: drawn, or compiled by the first-meet
+ * worker for a draw that was skipped (a draw made once is never drawn
+ * again, so it would never be listed: PGR2's minimap, NNshi). */
+static void vk_known_record(uint64_t h)
+{
+    if (!h || !vk_known_file) {
+        return;
+    }
+    qemu_mutex_lock(&vk_known_lock);
+    if (vk_known_insert(h)) {
+        fwrite(&h, sizeof(h), 1, vk_known_file);
+        fflush(vk_known_file);
+    }
+    qemu_mutex_unlock(&vk_known_lock);
 }
 
 static void vk_known_load(void)
@@ -517,6 +539,7 @@ static void vk_known_load(void)
     if (vk_known_file) {
         return;
     }
+    qemu_mutex_init(&vk_known_lock);
     char *path = g_strdup_printf("%s/vk_shader_cache/vk_known_states.bin",
                                  xemu_settings_get_cache_path(true));
     char *dir = g_path_get_dirname(path);
@@ -540,10 +563,7 @@ static void vk_known_load(void)
 
 static void vk_seen_add(uint64_t h)
 {
-    if (h && vk_known_insert(h) && vk_known_file) {
-        fwrite(&h, sizeof(h), 1, vk_known_file);
-        fflush(vk_known_file);
-    }
+    vk_known_record(h);
     unsigned i = h % VK_SEEN_SLOTS;
     for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_SEEN_SLOTS) {
         if (vk_seen[i] == h) {
@@ -643,6 +663,9 @@ static void *vk_spec_worker_fn(void *opaque)
             vk_spec_track[t].phase = VK_SPEC_ADOPTED;
         }
         qemu_cond_broadcast(&vk_spec_cond);
+        qemu_mutex_unlock(&vk_spec_lock);
+        vk_known_record(h);
+        qemu_mutex_lock(&vk_spec_lock);
     }
     return NULL;
 }
@@ -995,6 +1018,11 @@ bool pgraph_vk_bind_shaders(PGRAPHState *pg)
              * first-meet worker has nothing to do for it). */
             bool known = pgraph_vk_async_pipelines(r) &&
                          vk_known_contains(h) && !vk_spec_phase(h);
+            if (known) {
+                /* and its libraries too: an earlier session may have
+                 * skipped this draw before they were ever queued */
+                r->async_force_sync = true;
+            }
             if (!known && !vk_seen_contains(h)) {
                 int phase = vk_spec_phase(h);
                 if (phase == VK_SPEC_ADOPTED) {

@@ -11,6 +11,7 @@
 
 #include "qemu/osdep.h"
 #include "qemu/main-loop.h"
+#include "qemu/timer.h"
 #include "qemu/thread.h"
 #include "system/system.h"
 #include "system/runstate.h"

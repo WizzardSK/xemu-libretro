@@ -722,6 +722,9 @@ typedef struct PGRAPHVkState {
     /* The last draw was skipped, or drew with the generic variant, because a
      * compile is in flight: the next one takes all its state anew. */
     bool async_pending;
+    /* This draw's state is known from an earlier session (shaders.c): it
+     * is built in line, libraries included */
+    bool async_force_sync;
     bool use_push_constants_for_uniform_attrs;
 
     Lru shader_module_cache;

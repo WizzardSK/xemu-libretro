@@ -1490,7 +1490,8 @@ static int xemu_libretro_async_pipelines;
 
 bool pgraph_vk_async_pipelines(PGRAPHVkState *r)
 {
-    return r->pipeline_library && qatomic_read(&xemu_libretro_async_pipelines);
+    return r->pipeline_library && !r->async_force_sync &&
+           qatomic_read(&xemu_libretro_async_pipelines);
 }
 
 static void *async_worker_fn(void *opaque)
@@ -2477,8 +2478,20 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
 }
 
 
+static bool create_pipeline_skippable(PGRAPHState *pg);
+
 /* False: not built yet (asynchronous pipelines), the draw is skipped. */
 static bool create_pipeline(PGRAPHState *pg)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+
+    r->async_force_sync = false;
+    bool ok = create_pipeline_skippable(pg);
+    r->async_force_sync = false;
+    return ok;
+}
+
+static bool create_pipeline_skippable(PGRAPHState *pg)
 {
     NV2A_VK_DGROUP_BEGIN("Creating pipeline");
 

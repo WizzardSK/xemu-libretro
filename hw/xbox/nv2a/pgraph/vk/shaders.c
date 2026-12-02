@@ -482,34 +482,75 @@ static bool vk_seen_contains(uint64_t h)
 #define VK_KNOWN_SLOTS 65536
 static uint64_t vk_known[VK_KNOWN_SLOTS];
 static FILE *vk_known_file;
+/* the render thread and the first-meet worker */
+static QemuMutex vk_known_lock;
 
-static bool vk_known_insert(uint64_t h)
+/* Of the known states, those that drew (the rest were only compiled for a
+ * skipped draw, so their pipeline libraries were never built). */
+static uint64_t vk_drawn[VK_KNOWN_SLOTS];
+
+static bool vk_table_insert(uint64_t *t, uint64_t h)
 {
     unsigned i = h % VK_KNOWN_SLOTS;
     for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_KNOWN_SLOTS) {
-        if (vk_known[i] == h) {
+        if (t[i] == h) {
             return false;
         }
-        if (!vk_known[i]) {
-            vk_known[i] = h;
+        if (!t[i]) {
+            t[i] = h;
             return true;
         }
     }
     return false;
 }
 
-static bool vk_known_contains(uint64_t h)
+static bool vk_table_contains(const uint64_t *t, uint64_t h)
 {
     unsigned i = h % VK_KNOWN_SLOTS;
     for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_KNOWN_SLOTS) {
-        if (vk_known[i] == h) {
+        if (t[i] == h) {
             return true;
         }
-        if (!vk_known[i]) {
+        if (!t[i]) {
             return false;
         }
     }
     return false;
+}
+
+/* 0: unknown, 1: known but never drawn, 2: drawn in an earlier session */
+static int vk_known_state(uint64_t h)
+{
+    qemu_mutex_lock(&vk_known_lock);
+    int r = !vk_table_contains(vk_known, h) ? 0 :
+            vk_table_contains(vk_drawn, h) ? 2 : 1;
+    qemu_mutex_unlock(&vk_known_lock);
+    return r;
+}
+
+/* A state whose SPIR-V is on disk now: drawn, or compiled by the first-meet
+ * worker for a draw that was skipped (a draw made once is never drawn
+ * again, so it would never be listed: PGR2's minimap, NNshi). In the file
+ * a state that drew is its hash, one only compiled is 0 then its hash. */
+static void vk_known_record(uint64_t h, bool drew)
+{
+    if (!h || !vk_known_file) {
+        return;
+    }
+    qemu_mutex_lock(&vk_known_lock);
+    bool add = vk_table_insert(vk_known, h);
+    if (drew) {
+        add = vk_table_insert(vk_drawn, h);
+    }
+    if (add) {
+        static const uint64_t mark;
+        if (!drew) {
+            fwrite(&mark, sizeof(mark), 1, vk_known_file);
+        }
+        fwrite(&h, sizeof(h), 1, vk_known_file);
+        fflush(vk_known_file);
+    }
+    qemu_mutex_unlock(&vk_known_lock);
 }
 
 static void vk_known_load(void)
@@ -517,6 +558,7 @@ static void vk_known_load(void)
     if (vk_known_file) {
         return;
     }
+    qemu_mutex_init(&vk_known_lock);
     char *path = g_strdup_printf("%s/vk_shader_cache/vk_known_states.bin",
                                  xemu_settings_get_cache_path(true));
     char *dir = g_path_get_dirname(path);
@@ -525,12 +567,19 @@ static void vk_known_load(void)
     gchar *blob = NULL;
     gsize len = 0;
     if (g_file_get_contents(path, &blob, &len, NULL)) {
+        bool drew = true;
         for (gsize o = 0; o + sizeof(uint64_t) <= len; o += sizeof(uint64_t)) {
             uint64_t h;
             memcpy(&h, blob + o, sizeof(h));
-            if (h) {
-                vk_known_insert(h);
+            if (!h) {
+                drew = false;
+                continue;
             }
+            vk_table_insert(vk_known, h);
+            if (drew) {
+                vk_table_insert(vk_drawn, h);
+            }
+            drew = true;
         }
         g_free(blob);
     }
@@ -540,10 +589,7 @@ static void vk_known_load(void)
 
 static void vk_seen_add(uint64_t h)
 {
-    if (h && vk_known_insert(h) && vk_known_file) {
-        fwrite(&h, sizeof(h), 1, vk_known_file);
-        fflush(vk_known_file);
-    }
+    vk_known_record(h, true);
     unsigned i = h % VK_SEEN_SLOTS;
     for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_SEEN_SLOTS) {
         if (vk_seen[i] == h) {
@@ -643,6 +689,9 @@ static void *vk_spec_worker_fn(void *opaque)
             vk_spec_track[t].phase = VK_SPEC_ADOPTED;
         }
         qemu_cond_broadcast(&vk_spec_cond);
+        qemu_mutex_unlock(&vk_spec_lock);
+        vk_known_record(h, false);
+        qemu_mutex_lock(&vk_spec_lock);
     }
     return NULL;
 }
@@ -993,8 +1042,14 @@ bool pgraph_vk_bind_shaders(PGRAPHState *pg)
                 fast_hash((const uint8_t *)&new_state, sizeof(new_state));
             /* Known from an earlier session: in line, a disk hit (the
              * first-meet worker has nothing to do for it). */
-            bool known = pgraph_vk_async_pipelines(r) &&
-                         vk_known_contains(h) && !vk_spec_phase(h);
+            int kstate = pgraph_vk_async_pipelines(r) && !vk_spec_phase(h) ?
+                             vk_known_state(h) : 0;
+            bool known = kstate != 0;
+            if (kstate == 1) {
+                /* and its libraries too: it was only compiled for a
+                 * skipped draw, they were never queued */
+                r->async_force_sync = true;
+            }
             if (!known && !vk_seen_contains(h)) {
                 int phase = vk_spec_phase(h);
                 if (phase == VK_SPEC_ADOPTED) {

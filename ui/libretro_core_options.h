@@ -201,6 +201,20 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        "Asynchronous Pipelines (Vulkan)",
+        NULL,
+        "Draws whose shaders or pipelines are still being compiled are skipped instead of waiting for them. Removes most first-time stutter, objects appear a little later. On the first start of a game, something it draws only once can stay missing or wrong; from the next start on, what was compiled before is used at once. Needs the pipeline libraries of Vulkan Fast Paths.",
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -577,20 +591,6 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    {
-        "xemu_async_pipelines",
-        "Asynchronous Pipelines (Vulkan)",
-        NULL,
-        "Draws whose shaders or pipelines are still being compiled are skipped instead of waiting for them. Removes most first-time stutter, objects appear a little later. Textures that a game draws only once may stay incomplete. Needs the pipeline libraries of Vulkan Fast Paths.",
-        NULL,
-        "debug",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
-        "disabled"
     },
     /* Own by default: the frontend holds its queue's lock while it presents,
      * and the renderer submits many times a frame */

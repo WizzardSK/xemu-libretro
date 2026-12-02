@@ -2180,11 +2180,12 @@ static void update_variables(void)
                 environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
                 var.value && !strcmp(var.value, "enabled"));
 
+    /* on unless turned off (NNshi) */
     var.key = "xemu_async_pipelines";
     var.value = NULL;
     qatomic_set(&xemu_libretro_async_pipelines,
-                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                var.value && !strcmp(var.value, "enabled"));
+                !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                  var.value && !strcmp(var.value, "disabled")));
 
     var.key = "xemu_native_2d_sampling";
     var.value = NULL;

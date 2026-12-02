@@ -4,7 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
-- Asynchronous Pipelines: draws into a texture the game renders once (HUDs, menu pictures) and draws during the Xbox logo (the first 6 seconds) are no longer skipped, they wait for their pipeline: they were missing or wrong for the whole session, as the game never draws them again (NNshi: Conker, Project Gotham Racing 2). Draws into the shown frame and into targets drawn every frame are still skipped.
+- Asynchronous Pipelines: no draw is skipped in the first 6 seconds, so the Xbox logo is drawn right; it waits for its pipelines as with the option off (NNshi).
 - Profiler (F10): DRAW, the draw calls the game's frame takes (average of 20 frames, without clears and the frontend's own), and the run's average of it in the profile file (NNshi)
 
 ## November 2026

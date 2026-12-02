@@ -149,10 +149,6 @@ typedef struct SurfaceBinding {
     bool cleared;
     int frame_time;
     int draw_time;
-    /* frame_time + 1 of the last two frames that drew into it (0: none):
-     * asynchronous pipelines skip only draws into a target the game draws
-     * every frame, the next frame redraws what was skipped */
-    int draw_frame, prev_draw_frame;
     bool draw_dirty;
     bool download_pending;
     bool upload_pending;

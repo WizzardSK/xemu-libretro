@@ -2456,54 +2456,16 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
 }
 
 
-/* Drawn into in two frames of the last 8 (triple buffering draws into a
- * target every third frame) [HEURISTIC] */
-static bool redrawn(PGRAPHState *pg, SurfaceBinding *s)
-{
-    return s->prev_draw_frame && pg->frame_time + 1 - s->prev_draw_frame <= 8;
-}
-
-static bool shown(PGRAPHState *pg, SurfaceBinding *s)
-{
-    for (int i = 0; i < ARRAY_SIZE(pg->shown_fb_addr); i++) {
-        if (s && pg->shown_fb_addr[i] == s->vram_addr) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/* A draw that asynchronous pipelines may skip: one into a frame the game
- * shows, or into a target it draws every frame, so a later frame draws it
- * again. Not into a texture rendered once (a HUD, a menu picture: Project
- * Gotham Racing 2, Conker), nor during the Xbox logo of the first 6 seconds
- * (360 frames [HEURISTIC]); those wait for their pipeline. A depth-only draw
- * goes with the frame its depth buffer belongs to. */
-static bool async_may_skip(PGRAPHState *pg)
-{
-    PGRAPHVkState *r = pg->vk_renderer_state;
-
-    if (pg->frame_time < 360) {
-        return false;
-    }
-    if (r->color_binding && pgraph_color_write_enabled(pg)) {
-        return shown(pg, r->color_binding) || redrawn(pg, r->color_binding);
-    }
-    return r->zeta_binding &&
-           (shown(pg, r->color_binding) || redrawn(pg, r->zeta_binding));
-}
-
 static bool create_pipeline_skippable(PGRAPHState *pg);
 
-/* False: not built yet (asynchronous pipelines), the draw is skipped. */
+/* False: not built yet (asynchronous pipelines), the draw is skipped. Not
+ * during the Xbox logo, the first 360 frames (6 s) [HEURISTIC]: its draws are
+ * built in line, skipped ones left it wrong (NNshi). */
 static bool create_pipeline(PGRAPHState *pg)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
-    r->async_force_sync = false;
-    if (pgraph_vk_async_pipelines(r) && !async_may_skip(pg)) {
-        r->async_force_sync = true;
-    }
+    r->async_force_sync = pg->frame_time < 360;
     bool ok = create_pipeline_skippable(pg);
     r->async_force_sync = false;
     return ok;
@@ -3796,20 +3758,10 @@ void pgraph_vk_draw_end(NV2AState *d)
 
     pg->draw_time++;
     if (r->color_binding && pgraph_color_write_enabled(pg)) {
-        SurfaceBinding *cb = r->color_binding;
-        cb->draw_time = pg->draw_time;
-        if (cb->draw_frame != pg->frame_time + 1) {
-            cb->prev_draw_frame = cb->draw_frame;
-            cb->draw_frame = pg->frame_time + 1;
-        }
+        r->color_binding->draw_time = pg->draw_time;
     }
     if (r->zeta_binding && pgraph_zeta_write_enabled(pg)) {
-        SurfaceBinding *zb = r->zeta_binding;
-        zb->draw_time = pg->draw_time;
-        if (zb->draw_frame != pg->frame_time + 1) {
-            zb->prev_draw_frame = zb->draw_frame;
-            zb->draw_frame = pg->frame_time + 1;
-        }
+        r->zeta_binding->draw_time = pg->draw_time;
     }
 
     pgraph_vk_set_surface_dirty(pg, color_write, depth_test || stencil_test);

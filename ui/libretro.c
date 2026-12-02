@@ -5319,9 +5319,37 @@ RETRO_API size_t retro_serialize_size(void)
     return size;
 }
 
+/* A savestate is neither saved nor loaded within a second (of the
+ * machine's time, which stands still while it is paused) of the game's
+ * last write to the HDD (hw/ide/core.c): the HDD is not in the state, and
+ * one taken in the middle of a write sequence (a game writing its cache)
+ * puts the guest's view of the disk out of step with the disk (NNshi).
+ * Reads don't matter: they change nothing on the disk, and pending ones
+ * complete before the state is taken. */
+#define HDD_WRITE_GUARD_US 1000000
+extern int64_t xemu_hdd_last_write_us;
+
+static bool hdd_recently_written(const char *what)
+{
+    const int64_t last = qatomic_read(&xemu_hdd_last_write_us);
+    if (!last ||
+        qemu_clock_get_us(QEMU_CLOCK_VIRTUAL) - last >= HDD_WRITE_GUARD_US) {
+        return false;
+    }
+    char text[128];
+    snprintf(text, sizeof(text),
+             "State not %s: the game wrote to the hard disk less than "
+             "a second ago", what);
+    lr_notify(text, 3000);
+    LRLOG_INFO("[xemu] %s\n", text);
+    return true;
+}
+
 RETRO_API bool retro_serialize(void *data, size_t size)
 {
     if (!emu_initialized || !data)
+        return false;
+    if (hdd_recently_written("saved"))
         return false;
     if (!snapshot_dispatch(SNAPSHOT_SAVE, data, size, 30000)) {
         LRLOG_INFO("[xemu] retro_serialize: save failed\n");
@@ -5374,6 +5402,8 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
         LRLOG_INFO("[xemu] retro_unserialize: kept until the machine is up\n");
         return true;
     }
+    if (hdd_recently_written("loaded"))
+        return false;
     if (!snapshot_dispatch(SNAPSHOT_LOAD, (void *)data, size, 30000)) {
         LRLOG_INFO("[xemu] retro_unserialize: load failed\n");
         return false;

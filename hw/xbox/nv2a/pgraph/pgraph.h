@@ -355,9 +355,11 @@ typedef struct PGRAPHState {
      * 640x480), its width << 16 | height; scene_src_frame collects it over
      * the current frame, scene_src_age counts frames without one */
     hwaddr display_fb_addr;
-    /* The game's draw calls in the last finished frame (nv2a_draw_calls at
-     * the flips): asynchronous pipelines skip draws only in busy frames */
-    unsigned int frame_draws_start, prev_frame_draws;
+    /* The last four surfaces shown (display thread writes, the GPU thread
+     * reads; a stale one only decides one draw): asynchronous pipelines may
+     * skip draws into them, the game draws them anew */
+    hwaddr shown_fb_addr[4];
+    unsigned int shown_fb_next;
     unsigned int scene_src, scene_src_frame, scene_src_age;
     uint8_t *scale_buf;
 

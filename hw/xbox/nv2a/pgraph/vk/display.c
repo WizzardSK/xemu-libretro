@@ -1619,6 +1619,17 @@ void pgraph_vk_render_display(PGRAPHState *pg)
      * scaled into it this frame (kept 30 frames without one) */
     pg->display_fb_size = MAX(surface->width, surface->height);
     pg->display_fb_addr = surface->vram_addr;
+    {
+        bool known = false;
+        for (int i = 0; i < ARRAY_SIZE(pg->shown_fb_addr); i++) {
+            known |= pg->shown_fb_addr[i] == surface->vram_addr;
+        }
+        if (!known) {
+            pg->shown_fb_addr[pg->shown_fb_next++ %
+                              ARRAY_SIZE(pg->shown_fb_addr)] =
+                surface->vram_addr;
+        }
+    }
     pg->display_fb_w = surface->width;
     pg->display_fb_h = surface->height;
     if (pg->scene_src_frame) {

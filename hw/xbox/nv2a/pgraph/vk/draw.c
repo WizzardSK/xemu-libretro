@@ -2456,20 +2456,41 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
 }
 
 
-/* A draw that asynchronous pipelines may skip: one into a colour target the
- * game draws every frame, in a frame of many draws, so the next frame draws
- * it again. Not: a texture rendered once (a HUD, a menu picture), a depth or
- * stencil pass later draws depend on, a logo or a loading screen (few draws,
- * often drawn once and shown for many frames); those wait for their
- * pipeline. [HEURISTIC] 100 draws, 8 frames (triple buffering draws into a
- * target every third frame). */
+/* Drawn into in two frames of the last 8 (triple buffering draws into a
+ * target every third frame) [HEURISTIC] */
+static bool redrawn(PGRAPHState *pg, SurfaceBinding *s)
+{
+    return s->prev_draw_frame && pg->frame_time + 1 - s->prev_draw_frame <= 8;
+}
+
+static bool shown(PGRAPHState *pg, SurfaceBinding *s)
+{
+    for (int i = 0; i < ARRAY_SIZE(pg->shown_fb_addr); i++) {
+        if (s && pg->shown_fb_addr[i] == s->vram_addr) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* A draw that asynchronous pipelines may skip: one into a frame the game
+ * shows, or into a target it draws every frame, so a later frame draws it
+ * again. Not into a texture rendered once (a HUD, a menu picture: Project
+ * Gotham Racing 2, Conker), nor during the Xbox logo of the first 6 seconds
+ * (360 frames [HEURISTIC]); those wait for their pipeline. A depth-only draw
+ * goes with the frame its depth buffer belongs to. */
 static bool async_may_skip(PGRAPHState *pg)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
-    SurfaceBinding *s = r->color_binding;
 
-    return s && pgraph_color_write_enabled(pg) && pg->prev_frame_draws >= 100 &&
-           s->prev_draw_frame && pg->frame_time + 1 - s->prev_draw_frame <= 8;
+    if (pg->frame_time < 360) {
+        return false;
+    }
+    if (r->color_binding && pgraph_color_write_enabled(pg)) {
+        return shown(pg, r->color_binding) || redrawn(pg, r->color_binding);
+    }
+    return r->zeta_binding &&
+           (shown(pg, r->color_binding) || redrawn(pg, r->zeta_binding));
 }
 
 static bool create_pipeline_skippable(PGRAPHState *pg);
@@ -3783,7 +3804,12 @@ void pgraph_vk_draw_end(NV2AState *d)
         }
     }
     if (r->zeta_binding && pgraph_zeta_write_enabled(pg)) {
-        r->zeta_binding->draw_time = pg->draw_time;
+        SurfaceBinding *zb = r->zeta_binding;
+        zb->draw_time = pg->draw_time;
+        if (zb->draw_frame != pg->frame_time + 1) {
+            zb->prev_draw_frame = zb->draw_frame;
+            zb->draw_frame = pg->frame_time + 1;
+        }
     }
 
     pgraph_vk_set_surface_dirty(pg, color_write, depth_test || stencil_test);

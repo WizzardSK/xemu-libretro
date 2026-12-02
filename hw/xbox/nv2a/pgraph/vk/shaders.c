@@ -473,8 +473,77 @@ static bool vk_seen_contains(uint64_t h)
     return false;
 }
 
+/* The states whose modules an earlier session made (their .spv is in the
+ * disk cache), by hash, from vk_known_states.bin: with Asynchronous
+ * Pipelines such a state is built in line, a disk hit, so a draw the game
+ * makes only once is skipped in the first session only, not in every one
+ * (NNshi: Conker's menu, PGR2's HUD back after each restart). A state the
+ * text of whose shaders changed since only costs one compile in line. */
+#define VK_KNOWN_SLOTS 65536
+static uint64_t vk_known[VK_KNOWN_SLOTS];
+static FILE *vk_known_file;
+
+static bool vk_known_insert(uint64_t h)
+{
+    unsigned i = h % VK_KNOWN_SLOTS;
+    for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_KNOWN_SLOTS) {
+        if (vk_known[i] == h) {
+            return false;
+        }
+        if (!vk_known[i]) {
+            vk_known[i] = h;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool vk_known_contains(uint64_t h)
+{
+    unsigned i = h % VK_KNOWN_SLOTS;
+    for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_KNOWN_SLOTS) {
+        if (vk_known[i] == h) {
+            return true;
+        }
+        if (!vk_known[i]) {
+            return false;
+        }
+    }
+    return false;
+}
+
+static void vk_known_load(void)
+{
+    if (vk_known_file) {
+        return;
+    }
+    char *path = g_strdup_printf("%s/vk_shader_cache/vk_known_states.bin",
+                                 xemu_settings_get_cache_path(true));
+    char *dir = g_path_get_dirname(path);
+    g_mkdir_with_parents(dir, 0755);
+    g_free(dir);
+    gchar *blob = NULL;
+    gsize len = 0;
+    if (g_file_get_contents(path, &blob, &len, NULL)) {
+        for (gsize o = 0; o + sizeof(uint64_t) <= len; o += sizeof(uint64_t)) {
+            uint64_t h;
+            memcpy(&h, blob + o, sizeof(h));
+            if (h) {
+                vk_known_insert(h);
+            }
+        }
+        g_free(blob);
+    }
+    vk_known_file = qemu_fopen(path, "ab");
+    g_free(path);
+}
+
 static void vk_seen_add(uint64_t h)
 {
+    if (h && vk_known_insert(h) && vk_known_file) {
+        fwrite(&h, sizeof(h), 1, vk_known_file);
+        fflush(vk_known_file);
+    }
     unsigned i = h % VK_SEEN_SLOTS;
     for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_SEEN_SLOTS) {
         if (vk_seen[i] == h) {
@@ -623,7 +692,8 @@ static void vk_spec_quiesce(void)
     qemu_mutex_unlock(&vk_spec_lock);
 }
 
-static void vk_spec_queue(uint64_t h, const ShaderState *st)
+/* Whether the state is tracked: queued now, or already. */
+static bool vk_spec_queue(uint64_t h, const ShaderState *st)
 {
     if (!vk_spec_started) {
         vk_spec_started = true;
@@ -633,10 +703,11 @@ static void vk_spec_queue(uint64_t h, const ShaderState *st)
                            NULL, QEMU_THREAD_DETACHED);
     }
     qemu_mutex_lock(&vk_spec_lock);
-    if (vk_spec_find(h) >= 0 ||
+    bool tracked = vk_spec_find(h) >= 0;
+    if (tracked ||
         vk_spec_w - vk_spec_r >= ARRAY_SIZE(vk_spec_pending)) {
         qemu_mutex_unlock(&vk_spec_lock);
-        return;
+        return tracked;
     }
     for (unsigned i = 0; i < ARRAY_SIZE(vk_spec_track); i++) {
         if (!vk_spec_track[i].phase) {
@@ -645,10 +716,12 @@ static void vk_spec_queue(uint64_t h, const ShaderState *st)
             vk_spec_pending[vk_spec_w % ARRAY_SIZE(vk_spec_pending)] = *st;
             vk_spec_w++;
             qemu_cond_broadcast(&vk_spec_cond);
+            tracked = true;
             break;
         }
     }
     qemu_mutex_unlock(&vk_spec_lock);
+    return tracked;
 }
 
 static GArray *vk_pump_states; /* covers then states, for the library pump */
@@ -901,7 +974,9 @@ static void update_shader_uniforms(PGRAPHState *pg)
     NV2A_VK_DGROUP_END();
 }
 
-void pgraph_vk_bind_shaders(PGRAPHState *pg)
+/* False: the state is not compiled yet (asynchronous pipelines), skip the
+ * draw. */
+bool pgraph_vk_bind_shaders(PGRAPHState *pg)
 {
     NV2A_VK_DGROUP_BEGIN("%s", __func__);
 
@@ -909,14 +984,18 @@ void pgraph_vk_bind_shaders(PGRAPHState *pg)
 
     r->shader_bindings_changed = false;
 
-    if (!r->shader_binding ||
+    if (!r->shader_binding || r->async_pending ||
         pgraph_glsl_check_shader_state_dirty(pg, &r->shader_binding->state)) {
         ShaderState new_state = pgraph_glsl_get_shader_state(pg);
         if (!r->shader_binding || memcmp(&r->shader_binding->state, &new_state,
                                          sizeof(ShaderState))) {
             uint64_t h =
                 fast_hash((const uint8_t *)&new_state, sizeof(new_state));
-            if (!vk_seen_contains(h)) {
+            /* Known from an earlier session: in line, a disk hit (the
+             * first-meet worker has nothing to do for it). */
+            bool known = pgraph_vk_async_pipelines(r) &&
+                         vk_known_contains(h) && !vk_spec_phase(h);
+            if (!known && !vk_seen_contains(h)) {
                 int phase = vk_spec_phase(h);
                 if (phase == VK_SPEC_ADOPTED) {
                     /* Worker landed the .spv on disk: the normal path
@@ -924,6 +1003,7 @@ void pgraph_vk_bind_shaders(PGRAPHState *pg)
                     vk_spec_release_adopted(h);
                 } else {
                     ShaderState fb = new_state;
+                    bool swapped = false;
                     if (pgraph_glsl_psh_canonicalize_dynamic(&fb.psh)) {
                         uint64_t fh = fast_hash((const uint8_t *)&fb,
                                                 sizeof(fb));
@@ -943,12 +1023,24 @@ void pgraph_vk_bind_shaders(PGRAPHState *pg)
                                 NV2A_PROF_SHADER_FALLBACK);
                             new_state = fb;
                             h = fh;
+                            swapped = true;
                         } else if (fh != h && !sphase) {
                             /* The sibling, interpreter code, compiles
                              * slower than the state: queue it; the
                              * normal path serves until it lands. */
+                            if (pgraph_vk_async_pipelines(r)) {
+                                /* the state itself first */
+                                vk_spec_queue(h, &new_state);
+                            }
                             vk_spec_queue(fh, &fb);
                         }
+                    }
+                    /* With no room to track it, compile it here: it could
+                     * wait for ever. */
+                    if (!swapped && pgraph_vk_async_pipelines(r) &&
+                        (vk_spec_queue(h, &new_state) || phase)) {
+                        NV2A_VK_DGROUP_END();
+                        return false;
                     }
                 }
             }
@@ -965,6 +1057,27 @@ void pgraph_vk_bind_shaders(PGRAPHState *pg)
     update_shader_uniforms(pg);
 
     NV2A_VK_DGROUP_END();
+    return true;
+}
+
+/* The bound state's generic variant in its place, when it is compiled. */
+bool pgraph_vk_bind_sibling_shader(PGRAPHState *pg)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    ShaderState fb = r->shader_binding->state;
+
+    if (!pgraph_glsl_psh_canonicalize_dynamic(&fb.psh) ||
+        !memcmp(&fb, &r->shader_binding->state, sizeof(fb))) {
+        return false;
+    }
+    uint64_t h = fast_hash((const uint8_t *)&fb, sizeof(fb));
+    if (!vk_seen_contains(h)) {
+        return false;
+    }
+    r->shader_binding = get_shader_binding_for_state(r, &fb, h);
+    r->shader_bindings_changed = true;
+    update_shader_uniforms(pg);
+    return true;
 }
 
 void pgraph_vk_init_shaders(PGRAPHState *pg)
@@ -976,6 +1089,7 @@ void pgraph_vk_init_shaders(PGRAPHState *pg)
     create_descriptor_set_layout(pg);
     create_descriptor_sets(pg);
     shader_cache_init(pg);
+    vk_known_load();
 
     r->use_push_constants_for_uniform_attrs =
         (r->device_props.limits.maxPushConstantsSize >=

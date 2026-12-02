@@ -4,6 +4,8 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Asynchronous Pipelines (Vulkan) is on by default and moved from Debug to Video, after Graphics API (NNshi). Known on the first start of a game: the Xbox logo misdrawn, Conker's first loading screen missing and objects in its main menu mistextured, PGR2's map in the main menu missing; PGR2's in-race minimap is missing on every start.
+- Asynchronous Pipelines: what an earlier session built is built in line, not skipped: shaders whose SPIR-V is in the disk cache (vk_known_states.bin lists them) and pipeline libraries the pipeline cache holds (Vulkan 1.3 pipeline creation cache control). A draw the game makes only once was skipped again after every restart; now only in the first session (NNshi: Conker's menu, PGR2's HUD).
 - Profiler (F10): DRAW, the draw calls the game's frame takes (average of 20 frames, without clears and the frontend's own), and the run's average of it in the profile file (NNshi)
 
 ## November 2026

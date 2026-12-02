@@ -4744,7 +4744,9 @@ foreach target : target_dirs
         # Only retro_* are the core's interface (ui/libretro.map); everything
         # else stays inside, so the core does not bind to, or interpose on,
         # the frontend's own glib, SDL or GL symbols.
-        libretro_link_args += ['-Wl,-Bsymbolic', '-Wl,--exclude-libs,ALL',
+        # -z nodelete: the core stays loaded once it is (lr_pin_core in
+        # ui/libretro.c does it on Windows and macOS)
+        libretro_link_args += ['-Wl,-Bsymbolic', '-Wl,--exclude-libs,ALL', '-Wl,-z,nodelete',
           '-Wl,--version-script=' + meson.current_source_dir() / 'ui' / 'libretro.map']
         libretro_suffix = 'so'
       endif

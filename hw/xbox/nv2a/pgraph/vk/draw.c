@@ -2459,13 +2459,13 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
 static bool create_pipeline_skippable(PGRAPHState *pg);
 
 /* False: not built yet (asynchronous pipelines), the draw is skipped. Not
- * during the Xbox logo, the first 360 frames (6 s) [HEURISTIC]: its draws are
+ * during the Xbox logo, the first 120 frames (2 s, NNshi) [HEURISTIC]: its draws are
  * built in line, skipped ones left it wrong (NNshi). */
 static bool create_pipeline(PGRAPHState *pg)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
-    r->async_force_sync = pg->frame_time < 360;
+    r->async_force_sync = pg->frame_time < 120;
     bool ok = create_pipeline_skippable(pg);
     r->async_force_sync = false;
     return ok;

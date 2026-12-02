@@ -888,9 +888,28 @@ int ide_handle_rw_error(IDEState *s, int error, int op)
     return action != BLOCK_ERROR_ACTION_IGNORE;
 }
 
+/* libretro core: when the guest last wrote to its hard disk, the time
+ * a write was issued and the time it completed, in the machine's time
+ * (it stands still while the machine is paused) (ui/libretro.c refuses a
+ * savestate within a second of it, NNshi). Unit 0 only: a Chihiro's unit 1
+ * is its media board. */
+int64_t xemu_hdd_last_write_us;
+
+static void ide_note_hdd_write(IDEState *s)
+{
+    if (s->drive_kind == IDE_HD && s->unit == 0) {
+        qatomic_set(&xemu_hdd_last_write_us,
+                    qemu_clock_get_us(QEMU_CLOCK_VIRTUAL));
+    }
+}
+
 static void ide_dma_cb(void *opaque, int ret)
 {
     IDEState *s = opaque;
+
+    if (s->dma_cmd == IDE_DMA_WRITE || s->dma_cmd == IDE_DMA_TRIM) {
+        ide_note_hdd_write(s);
+    }
     int n;
     int64_t sector_num;
     uint64_t offset;
@@ -990,10 +1009,12 @@ static void ide_dma_cb(void *opaque, int ret)
                                           BDRV_SECTOR_SIZE, ide_dma_cb, s);
         break;
     case IDE_DMA_WRITE:
+        ide_note_hdd_write(s);
         s->bus->dma->aiocb = dma_blk_write(s->blk, &s->sg, offset,
                                            BDRV_SECTOR_SIZE, ide_dma_cb, s);
         break;
     case IDE_DMA_TRIM:
+        ide_note_hdd_write(s);
         s->bus->dma->aiocb = dma_blk_io(&s->sg, offset, BDRV_SECTOR_SIZE,
                                         ide_issue_trim, s, ide_dma_cb, s,
                                         DMA_DIRECTION_TO_DEVICE);
@@ -1053,6 +1074,8 @@ static void ide_sector_write_cb(void *opaque, int ret)
 {
     IDEState *s = opaque;
     int n;
+
+    ide_note_hdd_write(s);
 
     s->pio_aiocb = NULL;
     s->status &= ~BUSY_STAT;
@@ -1123,6 +1146,7 @@ static void ide_sector_write(IDEState *s)
 
     block_acct_start(blk_get_stats(s->blk), &s->acct,
                      n * BDRV_SECTOR_SIZE, BLOCK_ACCT_WRITE);
+    ide_note_hdd_write(s);
     s->pio_aiocb = blk_aio_pwritev(s->blk, sector_num << BDRV_SECTOR_BITS,
                                    &s->qiov, 0, ide_sector_write_cb, s);
 }

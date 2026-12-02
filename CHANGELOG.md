@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Savestates are neither saved nor loaded within a second (of the machine's time) of the game's last write to the hard disk, with a notification saying so: the HDD is not in a state, and one taken while a game writes its cache puts the game's view of the disk out of step with the disk (NNshi).
 - Asynchronous Pipelines: a draw the game makes only once whose state was compiled while it was skipped is drawn from the next start on (NNshi: PGR2's in-race minimap was missing on every start). Such states are listed as known too, and their pipeline libraries are built in line once in the next session; states that drew keep theirs asynchronous.
 - Asynchronous Pipelines (Vulkan) is on by default and moved from Debug to Video, after Graphics API (NNshi). Known on the first start of a game: the Xbox logo misdrawn, Conker's first loading screen missing and objects in its main menu mistextured, PGR2's map in the main menu missing and its in-race minimap.
 - Asynchronous Pipelines: what an earlier session built is built in line, not skipped: shaders whose SPIR-V is in the disk cache (vk_known_states.bin lists them) and pipeline libraries the pipeline cache holds (Vulkan 1.3 pipeline creation cache control). A draw the game makes only once was skipped again after every restart; now only in the first session (NNshi: Conker's menu, PGR2's HUD).

@@ -4820,8 +4820,16 @@ static void libretro_vblank_bh(void *opaque)
     }
 }
 
+/* the HDD write guard (below, at the savestates) */
+static bool hdd_save_refused;
+static void hdd_guard_notify(const char *what);
+
 RETRO_API void retro_run(void)
 {
+    if (hdd_save_refused) {
+        hdd_save_refused = false;
+        hdd_guard_notify("saved");
+    }
     static int run_count = 0;
     pace_cur_entry = g_get_monotonic_time();
     pace_cur_vwait = pace_cur_sync = 0;
@@ -5330,28 +5338,42 @@ RETRO_API size_t retro_serialize_size(void)
 #define HDD_WRITE_GUARD_US 1000000
 extern int64_t xemu_hdd_last_write_us;
 
-static bool hdd_recently_written(const char *what)
+static bool hdd_recently_written(void)
 {
     const int64_t last = qatomic_read(&xemu_hdd_last_write_us);
-    if (!last ||
-        qemu_clock_get_us(QEMU_CLOCK_VIRTUAL) - last >= HDD_WRITE_GUARD_US) {
-        return false;
+    return last &&
+           qemu_clock_get_us(QEMU_CLOCK_VIRTUAL) - last < HDD_WRITE_GUARD_US;
+}
+
+/* The refusal's notification. A save is told about only at the next
+ * retro_run: RetroArch's Load State first saves a state of its own (for Undo
+ * Load State), and that refusal is not the user's (NNshi saw both messages).
+ * At most one every 3 s, as rewind saves every frame. */
+
+static void hdd_guard_notify(const char *what)
+{
+    static int64_t last_us;
+    const int64_t now = g_get_monotonic_time();
+    if (last_us && now - last_us < 3000000) {
+        return;
     }
+    last_us = now;
     char text[128];
     snprintf(text, sizeof(text),
              "State not %s: the game wrote to the hard disk less than "
              "a second ago", what);
     lr_notify(text, 3000);
     LRLOG_INFO("[xemu] %s\n", text);
-    return true;
 }
 
 RETRO_API bool retro_serialize(void *data, size_t size)
 {
     if (!emu_initialized || !data)
         return false;
-    if (hdd_recently_written("saved"))
+    if (hdd_recently_written()) {
+        hdd_save_refused = true;
         return false;
+    }
     if (!snapshot_dispatch(SNAPSHOT_SAVE, data, size, 30000)) {
         LRLOG_INFO("[xemu] retro_serialize: save failed\n");
         return false;
@@ -5403,8 +5425,11 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
         LRLOG_INFO("[xemu] retro_unserialize: kept until the machine is up\n");
         return true;
     }
-    if (hdd_recently_written("loaded"))
+    if (hdd_recently_written()) {
+        hdd_save_refused = false;
+        hdd_guard_notify("loaded");
         return false;
+    }
     if (!snapshot_dispatch(SNAPSHOT_LOAD, (void *)data, size, 30000)) {
         LRLOG_INFO("[xemu] retro_unserialize: load failed\n");
         return false;

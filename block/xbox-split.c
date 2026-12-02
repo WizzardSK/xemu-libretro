@@ -369,6 +369,18 @@ static char *xbox_split_dirname(BlockDriverState *bs, Error **errp)
     return NULL;
 }
 
+/* The game's cache image under an xbox-split disk, or NULL: another format,
+ * or no game image (the dashboard). Savestates snapshot it
+ * (ui/libretro-state.c). */
+BlockDriverState *xbox_split_game_bs(BlockDriverState *bs)
+{
+    if (!bs || !bs->drv || strcmp(bs->drv->format_name, "xbox-split")) {
+        return NULL;
+    }
+    BDRVXboxSplitState *s = bs->opaque;
+    return s->cache ? s->cache->bs : NULL;
+}
+
 static BlockDriver bdrv_xbox_split = {
     .format_name                = "xbox-split",
     .instance_size              = sizeof(BDRVXboxSplitState),

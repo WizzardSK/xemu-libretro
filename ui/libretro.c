@@ -1316,6 +1316,7 @@ static bool xemu_vk_create_device(struct retro_vulkan_context *context,
         p_vkGetPhysicalDeviceFeatures2(gpu, &features2_q);
     }
     const bool shader_demote = query_v13 && v13_q.shaderDemoteToHelperInvocation;
+    const bool cache_control = query_v13 && v13_q.pipelineCreationCacheControl;
     const bool host_query_reset = api >= VK_API_VERSION_1_2 && hqr_q.hostQueryReset;
     /* Vulkan Fast Paths Auto: None on AMD, where they draw garbage (issue
      * 2, Tovarichtch/xemu#47), All elsewhere; an AMD user can still pick
@@ -1407,9 +1408,10 @@ static bool xemu_vk_create_device(struct retro_vulkan_context *context,
     }
     VkPhysicalDeviceVulkan13Features v13_features = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-        .shaderDemoteToHelperInvocation = VK_TRUE,
+        .shaderDemoteToHelperInvocation = shader_demote,
+        .pipelineCreationCacheControl = cache_control,
     };
-    if (shader_demote) {
+    if (shader_demote || cache_control) {
         v13_features.pNext = next;
         next = &v13_features;
     }
@@ -1491,6 +1493,7 @@ static bool xemu_vk_create_device(struct retro_vulkan_context *context,
     xemu_libretro_vk.pipeline_library = pipeline_library;
     xemu_libretro_vk.host_query_reset = host_query_reset;
     xemu_libretro_vk.shader_demote = shader_demote;
+    xemu_libretro_vk.cache_control = cache_control;
     xemu_libretro_vk.lost_report = opt_vk_lost_report && system_dir[0];
     if (xemu_libretro_vk.lost_report) {
         snprintf(xemu_libretro_vk.lost_report_path,

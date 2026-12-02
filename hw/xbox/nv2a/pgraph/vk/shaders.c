@@ -473,8 +473,77 @@ static bool vk_seen_contains(uint64_t h)
     return false;
 }
 
+/* The states whose modules an earlier session made (their .spv is in the
+ * disk cache), by hash, from vk_known_states.bin: with Asynchronous
+ * Pipelines such a state is built in line, a disk hit, so a draw the game
+ * makes only once is skipped in the first session only, not in every one
+ * (NNshi: Conker's menu, PGR2's HUD back after each restart). A state the
+ * text of whose shaders changed since only costs one compile in line. */
+#define VK_KNOWN_SLOTS 65536
+static uint64_t vk_known[VK_KNOWN_SLOTS];
+static FILE *vk_known_file;
+
+static bool vk_known_insert(uint64_t h)
+{
+    unsigned i = h % VK_KNOWN_SLOTS;
+    for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_KNOWN_SLOTS) {
+        if (vk_known[i] == h) {
+            return false;
+        }
+        if (!vk_known[i]) {
+            vk_known[i] = h;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool vk_known_contains(uint64_t h)
+{
+    unsigned i = h % VK_KNOWN_SLOTS;
+    for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_KNOWN_SLOTS) {
+        if (vk_known[i] == h) {
+            return true;
+        }
+        if (!vk_known[i]) {
+            return false;
+        }
+    }
+    return false;
+}
+
+static void vk_known_load(void)
+{
+    if (vk_known_file) {
+        return;
+    }
+    char *path = g_strdup_printf("%s/vk_shader_cache/vk_known_states.bin",
+                                 xemu_settings_get_cache_path(true));
+    char *dir = g_path_get_dirname(path);
+    g_mkdir_with_parents(dir, 0755);
+    g_free(dir);
+    gchar *blob = NULL;
+    gsize len = 0;
+    if (g_file_get_contents(path, &blob, &len, NULL)) {
+        for (gsize o = 0; o + sizeof(uint64_t) <= len; o += sizeof(uint64_t)) {
+            uint64_t h;
+            memcpy(&h, blob + o, sizeof(h));
+            if (h) {
+                vk_known_insert(h);
+            }
+        }
+        g_free(blob);
+    }
+    vk_known_file = qemu_fopen(path, "ab");
+    g_free(path);
+}
+
 static void vk_seen_add(uint64_t h)
 {
+    if (h && vk_known_insert(h) && vk_known_file) {
+        fwrite(&h, sizeof(h), 1, vk_known_file);
+        fflush(vk_known_file);
+    }
     unsigned i = h % VK_SEEN_SLOTS;
     for (unsigned p = 0; p < 8; p++, i = (i + 1) % VK_SEEN_SLOTS) {
         if (vk_seen[i] == h) {
@@ -922,7 +991,11 @@ bool pgraph_vk_bind_shaders(PGRAPHState *pg)
                                          sizeof(ShaderState))) {
             uint64_t h =
                 fast_hash((const uint8_t *)&new_state, sizeof(new_state));
-            if (!vk_seen_contains(h)) {
+            /* Known from an earlier session: in line, a disk hit (the
+             * first-meet worker has nothing to do for it). */
+            bool known = pgraph_vk_async_pipelines(r) &&
+                         vk_known_contains(h) && !vk_spec_phase(h);
+            if (!known && !vk_seen_contains(h)) {
                 int phase = vk_spec_phase(h);
                 if (phase == VK_SPEC_ADOPTED) {
                     /* Worker landed the .spv on disk: the normal path
@@ -1016,6 +1089,7 @@ void pgraph_vk_init_shaders(PGRAPHState *pg)
     create_descriptor_set_layout(pg);
     create_descriptor_sets(pg);
     shader_cache_init(pg);
+    vk_known_load();
 
     r->use_push_constants_for_uniform_attrs =
         (r->device_props.limits.maxPushConstantsSize >=

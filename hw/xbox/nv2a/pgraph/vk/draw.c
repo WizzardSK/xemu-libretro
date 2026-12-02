@@ -1490,8 +1490,7 @@ static int xemu_libretro_async_pipelines;
 
 bool pgraph_vk_async_pipelines(PGRAPHVkState *r)
 {
-    return r->pipeline_library && !r->async_force_sync &&
-           qatomic_read(&xemu_libretro_async_pipelines);
+    return r->pipeline_library && qatomic_read(&xemu_libretro_async_pipelines);
 }
 
 static void *async_worker_fn(void *opaque)
@@ -1695,6 +1694,28 @@ static VkPipeline async_get_lib(PGRAPHState *pg, bool frag,
     memcpy(job->dyn_states, full->pDynamicState->pDynamicStates,
            job->dyn.dynamicStateCount * sizeof(job->dyn_states[0]));
     lib_job_link(job); /* slots never move */
+
+    /* What the pipeline cache holds (an earlier session built it) comes
+     * back at once: built here, the draw is not skipped. */
+    if (r->cache_control) {
+        job->ci.flags |= VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+        VkPipeline quick = VK_NULL_HANDLE;
+        VkResult res = vkCreateGraphicsPipelines(
+            r->device, r->vk_pipeline_cache, 1, &job->ci, NULL, &quick);
+        job->ci.flags &= ~VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+        if (res == VK_SUCCESS && quick) {
+            nv2a_profile_inc_counter(NV2A_PROF_PIPELINE_CACHED);
+            gpl_store(r, frag, hash, quick);
+            vkDestroyPipelineLayout(r->device, job->layout, NULL);
+            for (int m = 0; m < job->nmods; m++) {
+                pgraph_vk_unref_shader_module(r, job->mods[m]);
+            }
+            return quick; /* the slot was never taken */
+        }
+        if (quick) {
+            vkDestroyPipeline(r->device, quick, NULL);
+        }
+    }
 
     qemu_mutex_lock(&async_lock);
     async_jobs[slot].seq = async_seq++;
@@ -2456,22 +2477,8 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
 }
 
 
-static bool create_pipeline_skippable(PGRAPHState *pg);
-
-/* False: not built yet (asynchronous pipelines), the draw is skipped. Not
- * during the Xbox logo, the first 120 frames (2 s, NNshi) [HEURISTIC]: its draws are
- * built in line, skipped ones left it wrong (NNshi). */
+/* False: not built yet (asynchronous pipelines), the draw is skipped. */
 static bool create_pipeline(PGRAPHState *pg)
-{
-    PGRAPHVkState *r = pg->vk_renderer_state;
-
-    r->async_force_sync = pg->frame_time < 120;
-    bool ok = create_pipeline_skippable(pg);
-    r->async_force_sync = false;
-    return ok;
-}
-
-static bool create_pipeline_skippable(PGRAPHState *pg)
 {
     NV2A_VK_DGROUP_BEGIN("Creating pipeline");
 

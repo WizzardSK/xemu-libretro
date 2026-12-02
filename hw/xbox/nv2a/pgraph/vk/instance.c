@@ -584,6 +584,9 @@ static bool create_logical_device(PGRAPHState *pg, Error **errp)
     };
     vkGetPhysicalDeviceFeatures2(r->physical_device, &features2_query);
     r->shader_demote = query_v13 && v13_query.shaderDemoteToHelperInvocation;
+    /* A pipeline asked to fail rather than compile: what the pipeline cache
+     * already holds is built in line (draw.c, async_get_lib). */
+    r->cache_control = query_v13 && v13_query.pipelineCreationCacheControl;
     pgraph_vk_spirv_1_6 = r->shader_demote;
     /* Host query reset (core 1.2): a reset recorded in a command buffer acts
      * only when the GPU runs it; a read before then gets the old result. */
@@ -652,10 +655,11 @@ static bool create_logical_device(PGRAPHState *pg, Error **errp)
     }
 
     VkPhysicalDeviceVulkan13Features v13_features;
-    if (r->shader_demote) {
+    if (r->shader_demote || r->cache_control) {
         v13_features = (VkPhysicalDeviceVulkan13Features){
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-            .shaderDemoteToHelperInvocation = VK_TRUE,
+            .shaderDemoteToHelperInvocation = r->shader_demote,
+            .pipelineCreationCacheControl = r->cache_control,
             .pNext = next_struct,
         };
         next_struct = &v13_features;
@@ -793,6 +797,7 @@ static bool adopt_frontend_device(PGRAPHState *pg, Error **errp)
         s->pipeline_library;
     r->host_query_reset = s->host_query_reset;
     r->shader_demote = s->shader_demote;
+    r->cache_control = s->cache_control;
     pgraph_vk_spirv_1_6 = r->shader_demote;
 
     fprintf(stderr,

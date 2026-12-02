@@ -4,7 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
-- Asynchronous Pipelines: no draw is skipped in the first 2 seconds, so the Xbox logo is drawn right; it waits for its pipelines as with the option off (NNshi).
+- Asynchronous Pipelines: what an earlier session built is built in line, not skipped: shaders whose SPIR-V is in the disk cache (vk_known_states.bin lists them) and pipeline libraries the pipeline cache holds (Vulkan 1.3 pipeline creation cache control). A draw the game makes only once was skipped again after every restart; now only in the first session (NNshi: Conker's menu, PGR2's HUD).
 - Profiler (F10): DRAW, the draw calls the game's frame takes (average of 20 frames, without clears and the frontend's own), and the run's average of it in the profile file (NNshi)
 
 ## November 2026

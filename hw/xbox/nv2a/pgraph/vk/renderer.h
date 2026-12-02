@@ -449,6 +449,7 @@ typedef struct PGRAPHVkState {
     /* Vulkan 1.3 shaderDemoteToHelperInvocation enabled: SPIR-V 1.6 may
      * lower discard to OpDemoteToHelperInvocation. Else SPIR-V 1.5. */
     bool shader_demote;
+    bool cache_control; /* pipelineCreationCacheControl on */
     bool eds_extension_enabled;
     bool eds3_extension_enabled;
     bool vertex_input_dynamic_extension_enabled;
@@ -721,8 +722,6 @@ typedef struct PGRAPHVkState {
     /* The last draw was skipped, or drew with the generic variant, because a
      * compile is in flight: the next one takes all its state anew. */
     bool async_pending;
-    /* This draw may not be skipped (create_pipeline): it is built in line */
-    bool async_force_sync;
     bool use_push_constants_for_uniform_attrs;
 
     Lru shader_module_cache;

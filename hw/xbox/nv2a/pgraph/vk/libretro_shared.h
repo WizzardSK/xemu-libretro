@@ -51,6 +51,7 @@ typedef struct XemuLibretroVk {
     bool pipeline_library;
     bool host_query_reset;
     bool shader_demote;
+    bool cache_control; /* pipelineCreationCacheControl on */
     /* Debug > Vulkan: Device Lost Report (pgraph/vk/crumbs.c): on, with the
      * file it writes, and which of its extensions the device has */
     bool lost_report;

@@ -4053,6 +4053,36 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
     info->timing.sample_rate    = 48000.0;
 }
 
+/* The core stays in memory once loaded. retro_unload_game joins only the
+ * emulation thread; QEMU's other threads (RCU, vCPU, nv2a) keep running -
+ * upstream never joins them either, its exit() ends them - and its atexit
+ * handlers stay registered, so when the frontend unloaded the core they ran
+ * on unmapped code and RetroArch crashed on close (and hung while the crash
+ * was dumped). Pinned, they end with the process, as in standalone.
+ * Pinned as soon as the core is loaded, not in retro_init: QEMU's RCU
+ * thread starts in a constructor (util/rcu.c), and RetroArch loads a core
+ * once just to read its system info, without retro_init. That load's RCU
+ * thread lived on, and when the core was loaded again at the same address
+ * it ran the new copy's code: two RCU threads on one queue, and QEMU
+ * aborted in try_dequeue while a state was saved (NNshi's crash dump). */
+static void __attribute__((__constructor__)) lr_pin_core(void)
+{
+#ifdef _WIN32
+    HMODULE self;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                       GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       (LPCWSTR)(void *)lr_pin_core, &self);
+#elif defined(__APPLE__)
+    Dl_info info;
+    /* A reference that is never dropped; RTLD_NODELETE keeps the
+     * object even past it */
+    if (dladdr((void *)lr_pin_core, &info) && info.dli_fname) {
+        dlopen(info.dli_fname, RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE);
+    }
+#endif
+    /* Linux and Android: linked with -z nodelete (meson.build) */
+}
+
 RETRO_API void retro_init(void)
 {
     LRLOG_INFO("[xemu] retro_init\n");
@@ -4061,33 +4091,6 @@ RETRO_API void retro_init(void)
      * scripts/xemu-version.py at configure time) */
     LRLOG_INFO("[xemu] xemu libretro core %s, built from commit %.9s\n",
                xemu_version, xemu_commit[0] ? xemu_commit : "unknown");
-
-    /* The core stays in memory once loaded. retro_unload_game joins only the
-     * emulation thread; QEMU's other threads (RCU, vCPU, nv2a) keep running
-     * - upstream never joins them either, its exit() ends them - and its
-     * atexit handlers stay registered, so when the frontend unloaded the
-     * core they ran on unmapped code and RetroArch crashed on close (and
-     * hung while the crash was dumped). Pinned, they end with the process,
-     * as in standalone. */
-    {
-#ifdef _WIN32
-        HMODULE self;
-        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                GET_MODULE_HANDLE_EX_FLAG_PIN,
-                                (LPCWSTR)(void *)retro_init, &self)) {
-            LRLOG_WARN("[xemu] could not keep the core loaded: error %lu\n",
-                       GetLastError());
-        }
-#else
-        Dl_info info;
-        /* A reference that is never dropped; RTLD_NODELETE keeps the
-         * object even past it */
-        if (!dladdr((void *)retro_init, &info) || !info.dli_fname ||
-            !dlopen(info.dli_fname, RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE)) {
-            LRLOG_WARN("[xemu] could not keep the core loaded\n");
-        }
-#endif
-    }
 
     /* Initialize Windows TLS keys for __thread replacements */
 #if defined(LIBRETRO) && defined(_WIN32)

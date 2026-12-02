@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Asynchronous Pipelines: a draw is skipped only when the game draws into its target every frame and the frame has at least 100 draws; others wait for their pipeline as with the option off. Textures rendered once (HUDs, menu pictures), depth and stencil passes, the Xbox logo and loading screens were missing or wrong, as their draws were never repeated (NNshi: Conker, Project Gotham Racing 2).
 - Profiler (F10): DRAW, the draw calls the game's frame takes (average of 20 frames, without clears and the frontend's own), and the run's average of it in the profile file (NNshi)
 
 ## November 2026

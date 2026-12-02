@@ -1490,7 +1490,8 @@ static int xemu_libretro_async_pipelines;
 
 bool pgraph_vk_async_pipelines(PGRAPHVkState *r)
 {
-    return r->pipeline_library && qatomic_read(&xemu_libretro_async_pipelines);
+    return r->pipeline_library && !r->async_force_sync &&
+           qatomic_read(&xemu_libretro_async_pipelines);
 }
 
 static void *async_worker_fn(void *opaque)
@@ -2455,8 +2456,39 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
 }
 
 
+/* A draw that asynchronous pipelines may skip: one into a colour target the
+ * game draws every frame, in a frame of many draws, so the next frame draws
+ * it again. Not: a texture rendered once (a HUD, a menu picture), a depth or
+ * stencil pass later draws depend on, a logo or a loading screen (few draws,
+ * often drawn once and shown for many frames); those wait for their
+ * pipeline. [HEURISTIC] 100 draws, 8 frames (triple buffering draws into a
+ * target every third frame). */
+static bool async_may_skip(PGRAPHState *pg)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    SurfaceBinding *s = r->color_binding;
+
+    return s && pgraph_color_write_enabled(pg) && pg->prev_frame_draws >= 100 &&
+           s->prev_draw_frame && pg->frame_time + 1 - s->prev_draw_frame <= 8;
+}
+
+static bool create_pipeline_skippable(PGRAPHState *pg);
+
 /* False: not built yet (asynchronous pipelines), the draw is skipped. */
 static bool create_pipeline(PGRAPHState *pg)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+
+    r->async_force_sync = false;
+    if (pgraph_vk_async_pipelines(r) && !async_may_skip(pg)) {
+        r->async_force_sync = true;
+    }
+    bool ok = create_pipeline_skippable(pg);
+    r->async_force_sync = false;
+    return ok;
+}
+
+static bool create_pipeline_skippable(PGRAPHState *pg)
 {
     NV2A_VK_DGROUP_BEGIN("Creating pipeline");
 
@@ -3743,7 +3775,12 @@ void pgraph_vk_draw_end(NV2AState *d)
 
     pg->draw_time++;
     if (r->color_binding && pgraph_color_write_enabled(pg)) {
-        r->color_binding->draw_time = pg->draw_time;
+        SurfaceBinding *cb = r->color_binding;
+        cb->draw_time = pg->draw_time;
+        if (cb->draw_frame != pg->frame_time + 1) {
+            cb->prev_draw_frame = cb->draw_frame;
+            cb->draw_frame = pg->frame_time + 1;
+        }
     }
     if (r->zeta_binding && pgraph_zeta_write_enabled(pg)) {
         r->zeta_binding->draw_time = pg->draw_time;

@@ -149,6 +149,10 @@ typedef struct SurfaceBinding {
     bool cleared;
     int frame_time;
     int draw_time;
+    /* frame_time + 1 of the last two frames that drew into it (0: none):
+     * asynchronous pipelines skip only draws into a target the game draws
+     * every frame, the next frame redraws what was skipped */
+    int draw_frame, prev_draw_frame;
     bool draw_dirty;
     bool download_pending;
     bool upload_pending;
@@ -721,6 +725,8 @@ typedef struct PGRAPHVkState {
     /* The last draw was skipped, or drew with the generic variant, because a
      * compile is in flight: the next one takes all its state anew. */
     bool async_pending;
+    /* This draw may not be skipped (create_pipeline): it is built in line */
+    bool async_force_sync;
     bool use_push_constants_for_uniform_attrs;
 
     Lru shader_module_cache;

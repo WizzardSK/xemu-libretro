@@ -1131,6 +1131,8 @@ DEF_METHOD(NV097, FLIP_INCREMENT_WRITE)
         PG_GET_MASK(NV_PGRAPH_SURFACE, NV_PGRAPH_SURFACE_WRITE_3D);
 
     trace_nv2a_pgraph_flip_increment_write(old, new);
+    pg->prev_frame_draws = nv2a_draw_calls - pg->frame_draws_start;
+    pg->frame_draws_start = nv2a_draw_calls;
     pg->frame_time++;
 }
 

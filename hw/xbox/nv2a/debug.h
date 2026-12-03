@@ -209,14 +209,15 @@ void nv2a_surf_handoff_note(uint32_t taddr, unsigned tw, unsigned th,
 void nv2a_s2t_miss_dump(FILE *f);
 /* Patch Debug (draw_origin.c): the pass to skip (0 none, from the core
  * option), a draw's END (its word in the pushbuffer; true to skip the draw),
- * each flip, and the status line for the screen and the log (true when it
- * changed since the last call) */
+ * each flip, and the chosen pass's .jmp line with the game's name, title
+ * ID, version and region (false while its code is not found) */
 extern int nv2a_dro_skip;
 struct NV2AState;
 bool nv2a_dro_draw(struct NV2AState *d, const uint32_t *word);
 void nv2a_dro_flip(void);
-bool nv2a_dro_status(char *line, size_t line_len, char *detail,
-                     size_t detail_len);
+bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
+                    size_t name_len, uint32_t *tid, uint32_t *version,
+                    uint32_t *region);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

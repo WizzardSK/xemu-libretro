@@ -4218,6 +4218,60 @@ void xemu_lr_renderdoc_flip(void)
     }
 }
 
+static void lr_notify(const char *text, int ms);
+
+/* Alt+F10: the pass Patch Debug skips, written as a Jay's Magic Patcher
+ * patch to system/xemu/patches/<game> {Pass N}.jmp, named so that the Patch
+ * Manager lists it for the game (the part in braces is free to rename); its
+ * line takes out the game's call that issues the pass (draw_origin.c) */
+static void patch_debug_write(void)
+{
+    char line[64], name[48];
+    int pass;
+    uint32_t tid, version, region;
+    if (qatomic_read(&nv2a_dro_skip) <= 0) {
+        lr_notify("Patch Debug: no pass is skipped", 2000);
+        return;
+    }
+    if (!nv2a_dro_patch(&pass, line, sizeof(line), name, sizeof(name), &tid,
+                        &version, &region) || !name[0] || !system_dir[0]) {
+        lr_notify("Patch Debug: the pass's code is not found yet", 2000);
+        return;
+    }
+    for (char *c = name; *c; c++) {
+        if (strchr("\\/:*?\"<>|", *c)) {
+            *c = '_';
+        }
+    }
+    GString *regions = g_string_new(NULL);
+    if (region & 1) {
+        g_string_append(regions, "NTSC");
+    }
+    if (region & 2) {
+        g_string_append(regions, regions->len ? "+JPN" : "JPN");
+    }
+    if (region & 4) {
+        g_string_append(regions, regions->len ? "+PAL" : "PAL");
+    }
+    g_autofree char *dir = g_build_filename(system_dir, "xemu", "patches", NULL);
+    g_mkdir_with_parents(dir, 0755);
+    g_autofree char *file = g_strdup_printf("%s {Pass %d}.jmp", name, pass);
+    g_autofree char *path = g_build_filename(dir, file, NULL);
+    g_autofree char *text = g_strdup_printf(
+        "system=Xbox\ngame-title=%s\nregion=%s\nversion=%08X (version %08X)\n"
+        "notes=Pass %d, written by Patch Debug\n#Pass %d\n%s\n",
+        name, regions->len ? regions->str : "All Regions", tid, version, pass,
+        pass, line);
+    g_string_free(regions, true);
+    g_autofree char *msg = NULL;
+    if (g_file_set_contents(path, text, -1, NULL)) {
+        msg = g_strdup_printf("Patch Debug: wrote %s", file);
+    } else {
+        msg = g_strdup_printf("Patch Debug: could not write %s", path);
+    }
+    lr_notify(msg, 3000);
+}
+
 static void lr_notify(const char *text, int ms)
 {
     struct retro_message_ext msg = {
@@ -5001,14 +5055,20 @@ RETRO_API void retro_run(void)
     }
 
     /* F10 turns Profiler (F10) on or off (NNshi); Shift+F10 captures one
-     * guest frame in RenderDoc (xemu_lr_renderdoc_flip) */
+     * guest frame in RenderDoc (xemu_lr_renderdoc_flip); Alt+F10 writes the
+     * pass Patch Debug skips as a patch (patch_debug_write) */
     if (input_state_cb) {
         static bool f10_down;
         const bool down = input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_F10) != 0;
         const bool shift =
             input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_LSHIFT) ||
             input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_RSHIFT);
-        if (down && !f10_down && shift) {
+        const bool alt =
+            input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_LALT) ||
+            input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_RALT);
+        if (down && !f10_down && alt) {
+            patch_debug_write();
+        } else if (down && !f10_down && shift) {
             if (!rdoc_lookup()) {
                 lr_notify("RenderDoc capture: RenderDoc is not attached", 3000);
             } else if (qatomic_read(&rdoc_state) == 0) {
@@ -5039,22 +5099,6 @@ RETRO_API void retro_run(void)
             }
         } else if (!on && prof_running) {
             prof_end();
-        }
-    }
-
-    /* Patch Debug: the skipped pass on screen, and its code in the log
-     * whenever that changes (draw_origin.c) */
-    if (qatomic_read(&nv2a_dro_skip) > 0) {
-        static unsigned runs;
-        static char last_detail[4000];
-        char line[200], detail[4000];
-        nv2a_dro_status(line, sizeof(line), detail, sizeof(detail));
-        if (++runs % 30 == 0 && line[0]) {
-            lr_notify(line, 1000);
-        }
-        if (detail[0] && strcmp(detail, last_detail)) {
-            g_strlcpy(last_detail, detail, sizeof(last_detail));
-            LRLOG_INFO("%s", detail);
         }
     }
 

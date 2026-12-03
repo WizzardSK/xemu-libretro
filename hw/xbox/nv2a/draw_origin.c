@@ -78,11 +78,9 @@ static int frames;
 /* the pass states, numbered from 1 in the order first seen */
 typedef struct DroPass {
     uint32_t key[12];
-    uint32_t last_frame;           /* the frame it was last drawn in */
 } DroPass;
 static DroPass passes[DRO_PASSES];
 static int npass;
-static uint32_t frame_no;
 static int skip_now;               /* the option as this frame took it */
 
 /* the chosen pass's writer, from the last watch that found it */
@@ -95,10 +93,10 @@ static unsigned found_verts, found_tw, found_th, found_cw, found_ch;
 static unsigned uses[DRO_RET], use_frames;
 static bool counting;
 
-/* the status, for the main thread */
+/* the chosen pass's .jmp line, for the main thread (Alt+F10) */
 static QemuMutex lock;
-static char status_line[200], status_detail[4000];
-static bool status_changed;
+static char patch_rec[64];
+static int patch_pass;
 
 static void lock_once(void)
 {
@@ -305,16 +303,6 @@ static int callee_pops(uint32_t f)
     return -1;
 }
 
-static int put_addr(char *buf, size_t len, uint32_t a)
-{
-    const DroSection *s = section_of(a);
-    if (s && a - s->va < s->rsize) {
-        return snprintf(buf, len, "%08x (%s, default.xbe offset %08x)", a,
-                        s->name, s->raw + (a - s->va));
-    }
-    return snprintf(buf, len, "%08x (%s)", a, s ? s->name : "?");
-}
-
 /* The .jmp line that takes out the call before return address r (E8 to
  * target): the 5 bytes become ADD ESP,n (what the callee would have popped)
  * and NOPs. 0 when it cannot be made. */
@@ -333,31 +321,20 @@ static int patch_line(char *buf, size_t len, uint32_t r, uint32_t target,
     return snprintf(buf, len, "0x%08X:9090909090", off);
 }
 
-/* PFIFO thread, at a flip: the status from what the watches found */
-static void make_status(void)
+/* PFIFO thread, at a flip: the patch for the chosen pass, from what the
+ * last watch found: the .jmp line that takes out the innermost call in the
+ * game's code that only this pass goes through (once a frame), else the
+ * innermost one in the game's code */
+static void make_patch(void)
 {
-    char line[sizeof(status_line)], detail[sizeof(status_detail)];
-    size_t n = 0;
-    line[0] = detail[0] = 0;
-
-    if (skip_now <= 0) {
-        return;
-    }
-    const bool drawn = skip_now <= npass &&
-                       frame_no - passes[skip_now - 1].last_frame <= 1;
-    if (!found) {
-        snprintf(line, sizeof(line), "Patch Debug: pass %d of %d skipped%s",
-                 skip_now, npass,
-                 !drawn ? " (not drawn now)" : ", looking for its code");
-    } else {
-        /* the call to patch: the innermost call in the game's code that
-         * only this pass goes through (once a frame); else the innermost
-         * one in the game's code */
+    char line[sizeof(patch_rec)] = "";
+    if (skip_now > 0 && found) {
         int best = -1, first = -1;
         uint32_t target;
         for (int i = 0; i < found_w.nret; i++) {
             const DroSection *s = section_of(found_w.ret[i]);
-            if (!s || library_section(s) || !after_call(found_w.ret[i], &target)) {
+            if (!s || library_section(s) || !after_call(found_w.ret[i], &target) ||
+                !target) {
                 continue;
             }
             if (first < 0) {
@@ -371,84 +348,33 @@ static void make_status(void)
         if (best < 0) {
             best = first;
         }
-        char where[96] = "not found";
+        int pops;
         if (best >= 0) {
-            uint32_t r = found_w.ret[best];
-            after_call(r, &target);
-            put_addr(where, sizeof(where), r - (target ? 5 : 0));
-        }
-        snprintf(line, sizeof(line),
-                 "Patch Debug: pass %d of %d skipped%s | title %08X version "
-                 "%08X | game call %s",
-                 skip_now, npass, drawn ? "" : " (not drawn now)", title_id,
-                 title_version, where);
-
-        n += snprintf(detail + n, sizeof(detail) - n,
-                      "[xemu] Patch Debug: pass %d: %u vertices, texture "
-                      "%ux%u, target %ux%u; %s, title %08X version %08X "
-                      "region %X\n[xemu]   written at ",
-                      skip_now, found_verts, found_tw, found_th, found_cw,
-                      found_ch, title_name, title_id, title_version,
-                      title_region);
-        n += put_addr(detail + n, sizeof(detail) - n, found_w.pc);
-        for (int i = 0; i < found_w.nret && n < sizeof(detail) - 200; i++) {
-            if (!after_call(found_w.ret[i], &target)) {
-                continue; /* a code address, not after a call */
-            }
-            n += snprintf(detail + n, sizeof(detail) - n,
-                          "\n[xemu]   %s ", i == best ? "*" : " ");
-            n += put_addr(detail + n, sizeof(detail) - n, found_w.ret[i] -
-                          (target ? 5 : 0));
-            if (target) {
-                n += snprintf(detail + n, sizeof(detail) - n,
-                              ": call %08x", target);
-            } else {
-                n += snprintf(detail + n, sizeof(detail) - n,
-                              ": indirect call");
-            }
-            if (use_frames) {
-                n += snprintf(detail + n, sizeof(detail) - n,
-                              ", %.1f draws a frame go through it",
-                              (double)uses[i] / use_frames);
-            }
-            char patch[64];
-            int pops;
-            if (patch_line(patch, sizeof(patch), found_w.ret[i], target,
-                           &pops)) {
-                n += snprintf(detail + n, sizeof(detail) - n,
-                              ", .jmp line %s (callee pops %d bytes)", patch,
-                              pops);
-            }
-        }
-        if (n < sizeof(detail) - 1) {
-            snprintf(detail + n, sizeof(detail) - n, "\n");
+            after_call(found_w.ret[best], &target);
+            patch_line(line, sizeof(line), found_w.ret[best], target, &pops);
         }
     }
-
     lock_once();
     qemu_mutex_lock(&lock);
-    if (strcmp(line, status_line)) {
-        pstrcpy(status_line, sizeof(status_line), line);
-        status_changed = true;
-    }
-    if (detail[0] && strcmp(detail, status_detail)) {
-        pstrcpy(status_detail, sizeof(status_detail), detail);
-        status_changed = true;
-    }
+    pstrcpy(patch_rec, sizeof(patch_rec), line);
+    patch_pass = skip_now;
     qemu_mutex_unlock(&lock);
 }
 
-bool nv2a_dro_status(char *line, size_t line_len, char *detail,
-                     size_t detail_len)
+bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
+                    size_t name_len, uint32_t *tid, uint32_t *version,
+                    uint32_t *region)
 {
     lock_once();
     qemu_mutex_lock(&lock);
-    bool changed = status_changed;
-    status_changed = false;
-    pstrcpy(line, line_len, status_line);
-    pstrcpy(detail, detail_len, status_detail);
+    *pass = patch_pass;
+    pstrcpy(line, line_len, patch_rec);
+    pstrcpy(name, name_len, title_name);
+    *tid = title_id;
+    *version = title_version;
+    *region = title_region;
     qemu_mutex_unlock(&lock);
-    return changed;
+    return line[0] != 0;
 }
 
 /* PFIFO thread, at each flip */
@@ -457,7 +383,6 @@ void nv2a_dro_flip(void)
     CPUState *cs = qemu_get_cpu(0);
     const int skip = qatomic_read(&nv2a_dro_skip);
 
-    frame_no++;
     if (counting) {
         use_frames++;
     }
@@ -466,11 +391,6 @@ void nv2a_dro_flip(void)
         found = false;
         counting = false;
         skip_now = skip;
-        lock_once();
-        qemu_mutex_lock(&lock);
-        status_line[0] = status_detail[0] = 0;
-        status_changed = true;
-        qemu_mutex_unlock(&lock);
     }
     if (!cs) {
         return;
@@ -514,7 +434,7 @@ void nv2a_dro_flip(void)
         /* the frame that found it is over: count the next ones' draws */
         counting = true;
     }
-    make_status();
+    make_patch();
 }
 
 static unsigned vertex_count(PGRAPHState *pg)
@@ -630,7 +550,6 @@ bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
     if (!num) {
         return false;
     }
-    passes[num - 1].last_frame = frame_no;
     if (num != skip_now) {
         return false;
     }

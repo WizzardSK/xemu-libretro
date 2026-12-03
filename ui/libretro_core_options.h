@@ -554,7 +554,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "xemu_patch_skip_pass",
         "Skip Pass",
         NULL,
-        "A pass is a draw of at most 6 vertices with a texture at least as large as the target it draws into (ghosting, glow and the like). Each pass gets a number the first time it is drawn and keeps it for the rest of the run; the one chosen here is not drawn. Choose them one by one until the effect is gone. The screen then shows the pass, the game's title ID and XBE version, and the address of the game's call that issues it with its offset in default.xbe. RetroArch's log gets the whole chain of calls, how many draws a frame go through each, and a .jmp line that takes each call out. To find the code, the core watches the game's writes to the GPU for 4 frames every 2 seconds, and the game stutters then. Takes effect right away.",
+        "A pass is a draw of at most 6 vertices with a texture at least as large as the target it draws into (ghosting, glow and the like). Each pass gets a number the first time it is drawn and keeps it for the rest of the run; the one chosen here is not drawn. Choose them one by one until the effect is gone, then press Alt+F10: the core writes a patch that takes out the game's call issuing the pass, as system/xemu/patches/<game> {Pass N}.jmp, which the Patch Manager lists for the game after a restart (rename the part in braces to say what it does; lines of several files can go into one). To find the call, the core watches the game's writes to the GPU for 4 frames every 2 seconds, and the game stutters then; Alt+F10 before the first watch has found it says so. Takes effect right away.",
         NULL,
         "patch",
         {

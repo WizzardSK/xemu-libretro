@@ -1975,6 +1975,8 @@ static void update_aspect(void)
     LRLOG_INFO("[xemu] Aspect ratio %s\n", widescreen ? "16:9" : "4:3");
 }
 
+static void lr_notify(const char *text, int ms);
+
 static void update_variables(void)
 {
     struct retro_variable var;
@@ -2064,14 +2066,30 @@ static void update_variables(void)
         opt_prof_hdd = on[6];
     }
 
-    /* Patch Debug: the full-screen pass not drawn (draw_origin.c) */
+    /* Patch Debug: the full-screen pass not drawn (draw_origin.c); each
+     * change says which of the passes found so far it is (NNshi) */
     var.key = "xemu_patch_skip_pass";
     var.value = NULL;
-    qatomic_set(&nv2a_dro_skip,
-                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                        var.value && strcmp(var.value, "off")
-                    ? atoi(var.value)
-                    : 0);
+    {
+        static int last_skip = -1;
+        const int skip =
+            environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                    var.value && strcmp(var.value, "off")
+                ? atoi(var.value)
+                : 0;
+        qatomic_set(&nv2a_dro_skip, skip);
+        if (skip != last_skip && last_skip >= 0 && skip > 0) {
+            const int found = qatomic_read(&nv2a_dro_count);
+            g_autofree char *msg =
+                skip <= found
+                    ? g_strdup_printf("Patch Debug: skipping pass %d of %d "
+                                      "detected", skip, found)
+                    : g_strdup_printf("Patch Debug: pass %d has not been "
+                                      "detected (%d so far)", skip, found);
+            lr_notify(msg, 2500);
+        }
+        last_skip = skip;
+    }
 
     var.key = "xemu_video_aspect";
     var.value = NULL;

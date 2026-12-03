@@ -208,12 +208,15 @@ void nv2a_surf_handoff_note(uint32_t taddr, unsigned tw, unsigned th,
                             bool newer);
 void nv2a_s2t_miss_dump(FILE *f);
 /* Patch Debug (draw_origin.c): the pass to skip (0 none, from the core
- * option), a draw's END (its word in the pushbuffer; true to skip the draw),
+ * option), a draw's END or a 2D blit's SIZE (its word in the pushbuffer; true
+ * to skip it), the passes numbered so far,
  * each flip, and the chosen pass's .jmp line with the game's name, title
  * ID, version and region (false while its code is not found) */
 extern int nv2a_dro_skip;
 struct NV2AState;
 bool nv2a_dro_draw(struct NV2AState *d, const uint32_t *word);
+bool nv2a_dro_blit(struct NV2AState *d, const uint32_t *word);
+extern int nv2a_dro_count;
 void nv2a_dro_flip(void);
 bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
                     size_t name_len, uint32_t *tid, uint32_t *version,

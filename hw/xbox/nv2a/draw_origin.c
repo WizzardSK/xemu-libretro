@@ -4,8 +4,9 @@
  * of default.xbe, the game code that issues it, and a patch for it.
  *
  * A pass is a draw of at most 6 vertices with a texture at least as large
- * as the target it draws into. Passes are told apart by their state (vertex
- * count, primitive, texture size and format, blend, depth, combiner), not by
+ * as the target it draws into, or a 2D image blit of at least 256x192.
+ * Passes are told apart by their state (vertex count, primitive, texture
+ * size and format, blend, depth, combiner; a blit's size and place), not by
  * the addresses, which change from frame to frame with the game's buffers;
  * each state gets a number when it is first seen, and keeps it for the rest
  * of the run. The pass the core option names is not drawn.
@@ -86,8 +87,8 @@ static int skip_now;               /* the option as this frame took it */
 /* the chosen pass's writer, from the last watch that found it */
 static bool found;
 static uint32_t found_gen;
+int nv2a_dro_count;                /* passes numbered, for the screen */
 static DroWrite found_w;
-static unsigned found_verts, found_tw, found_th, found_cw, found_ch;
 /* draws of that watch, after the frame that found it, through each of
  * found_w.ret, and the frames they were counted over */
 static unsigned uses[DRO_RET], use_frames;
@@ -464,15 +465,11 @@ static unsigned vertex_count(PGRAPHState *pg)
     return 0;
 }
 
-/* PFIFO thread: a draw's END, its word at `word` in the pushbuffer, before
- * the renderer draws it. True: the draw is the pass chosen, not drawn. */
-bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
+/* PFIFO thread: a draw's END or a blit's SIZE seen, its word at `word` in
+ * the pushbuffer: the pushbuffer range learnt, the watch's draws counted
+ * through each call of the chosen pass's chain; the record of the word */
+static const DroWrite *dro_word(NV2AState *d, const uint32_t *word)
 {
-    if (qatomic_read(&nv2a_dro_skip) <= 0) {
-        return false;
-    }
-    PGRAPHState *pg = &d->pgraph;
-
     bool in_ram = false;
     uint32_t phys = 0;
     if (word && (const uint8_t *)word >= d->vram_ptr &&
@@ -486,7 +483,6 @@ bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
         }
     }
 
-    /* the watch's draws through each call of the pass's chain */
     const DroWrite *rec = NULL;
     if (armed && in_ram && phys >= tab_lo) {
         const uint32_t i = (phys - tab_lo) / 4;
@@ -505,13 +501,58 @@ bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
             }
         }
     }
+    return rec;
+}
+
+/* A pass by its state: its number (first seen, kept for the run); true when
+ * it is the chosen one, whose writer is then taken from rec */
+static bool dro_pass(const uint32_t key[12], const DroWrite *rec)
+{
+    int num = 0;
+    for (int i = 0; i < npass && !num; i++) {
+        if (!memcmp(passes[i].key, key, sizeof(passes[i].key))) {
+            num = i + 1;
+        }
+    }
+    if (!num && npass < DRO_PASSES) {
+        memcpy(passes[npass].key, key, sizeof(passes[npass].key));
+        num = ++npass;
+        qatomic_set(&nv2a_dro_count, npass);
+    }
+    if (!num || num != skip_now) {
+        return false;
+    }
+    if (rec && found_gen != tab_gen) {
+        found = true;
+        found_gen = tab_gen;
+        found_w = *rec;
+        memset(uses, 0, sizeof(uses));
+        use_frames = 0;
+        counting = false;
+    }
+    return true;
+}
+
+/* PFIFO thread: a draw's END, its word at `word` in the pushbuffer, before
+ * the renderer draws it. True: the draw is the pass chosen, not drawn. A pass
+ * is a draw of at most 6 vertices with a texture at least as large as the
+ * target it draws into (its clip, in pixels before antialiasing). */
+bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
+{
+    if (qatomic_read(&nv2a_dro_skip) <= 0) {
+        return false;
+    }
+    PGRAPHState *pg = &d->pgraph;
+    const DroWrite *rec = dro_word(d, word);
 
     const unsigned verts = vertex_count(pg);
     if (!verts || verts > 6) {
         return false;
     }
-    const unsigned cw = pg->surface_shape.clip_width;
-    const unsigned ch = pg->surface_shape.clip_height;
+    unsigned ax = 1, ay = 1;
+    pgraph_apply_anti_aliasing_factor(pg, &ax, &ay);
+    const unsigned cw = pg->surface_shape.clip_width / ax;
+    const unsigned ch = pg->surface_shape.clip_height / ay;
     TextureShape ts = { 0 };
     int unit = -1;
     for (int i = 0; i < NV2A_MAX_TEXTURES && unit < 0; i++) {
@@ -526,7 +567,6 @@ bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
         return false;
     }
 
-    /* the pass's state, its number */
     const uint32_t key[12] = {
         verts, pg->primitive_mode, unit, ts.width << 16 | ts.height,
         ts.color_format, cw << 16 | ch,
@@ -537,35 +577,26 @@ bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
         pgraph_reg_r(pg, NV_PGRAPH_COMBINEALPHAI0),
         pgraph_reg_r(pg, NV_PGRAPH_COMBINESPECFOG0),
     };
-    int num = 0;
-    for (int i = 0; i < npass && !num; i++) {
-        if (!memcmp(passes[i].key, key, sizeof(key))) {
-            num = i + 1;
-        }
-    }
-    if (!num && npass < DRO_PASSES) {
-        memcpy(passes[npass].key, key, sizeof(key));
-        num = ++npass;
-    }
-    if (!num) {
-        return false;
-    }
-    if (num != skip_now) {
-        return false;
-    }
+    return dro_pass(key, rec);
+}
 
-    if (rec && found_gen != tab_gen) {
-        found = true;
-        found_gen = tab_gen;
-        found_w = *rec;
-        found_verts = verts;
-        found_tw = ts.width;
-        found_th = ts.height;
-        found_cw = cw;
-        found_ch = ch;
-        memset(uses, 0, sizeof(uses));
-        use_frames = 0;
-        counting = false;
+/* PFIFO thread: a 2D image blit's SIZE (NV09F), its word at `word`, before
+ * the renderer blits. True: the blit is the pass chosen, not done. A blit of
+ * at least 256x192 is a pass (NNshi: Breakdown, Onimusha and R: Racing
+ * Evolution copy their frame through one and lose the resolution scale). */
+bool nv2a_dro_blit(NV2AState *d, const uint32_t *word)
+{
+    if (qatomic_read(&nv2a_dro_skip) <= 0) {
+        return false;
     }
-    return true;
+    const ImageBlitState *ib = &d->pgraph.image_blit;
+    const DroWrite *rec = dro_word(d, word);
+    if (ib->width < 256 || ib->height < 192) {
+        return false;
+    }
+    const uint32_t key[12] = {
+        0xb1170000, ib->width << 16 | ib->height, ib->operation,
+        ib->in_x << 16 | ib->in_y, ib->out_x << 16 | ib->out_y,
+    };
+    return dro_pass(key, rec);
 }

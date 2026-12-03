@@ -994,7 +994,9 @@ int pgraph_method(NV2AState *d, unsigned int subchannel,
             image_blit->width = parameter & 0xFFFF;
             image_blit->height = parameter >> 16;
 
-            if (image_blit->width && image_blit->height) {
+            /* Patch Debug: the blit chosen to be skipped is not done */
+            if (image_blit->width && image_blit->height &&
+                !nv2a_dro_blit(d, parameters)) {
                 d->pgraph.renderer->ops.image_blit(d);
             }
             break;

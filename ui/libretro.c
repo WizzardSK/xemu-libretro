@@ -5053,7 +5053,7 @@ RETRO_API void retro_run(void)
             lr_notify(line, 1000);
         }
         if (detail[0] && strcmp(detail, last_detail)) {
-            pstrcpy(last_detail, sizeof(last_detail), detail);
+            g_strlcpy(last_detail, detail, sizeof(last_detail));
             LRLOG_INFO("%s", detail);
         }
     }

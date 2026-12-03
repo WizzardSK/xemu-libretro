@@ -5046,8 +5046,8 @@ RETRO_API void retro_run(void)
      * whenever that changes (draw_origin.c) */
     if (qatomic_read(&nv2a_dro_skip) > 0) {
         static unsigned runs;
-        static char last_detail[1500];
-        char line[200], detail[1500];
+        static char last_detail[4000];
+        char line[200], detail[4000];
         nv2a_dro_status(line, sizeof(line), detail, sizeof(detail));
         if (++runs % 30 == 0 && line[0]) {
             lr_notify(line, 1000);

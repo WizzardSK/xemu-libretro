@@ -217,8 +217,6 @@ bool nv2a_dro_draw(struct NV2AState *d, const uint32_t *word);
 void nv2a_dro_flip(void);
 bool nv2a_dro_status(char *line, size_t line_len, char *detail,
                      size_t detail_len);
-bool pgraph_vk_dro_texture_target(struct NV2AState *d, int unit,
-                                  uint32_t *addr, unsigned *w, unsigned *h);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- A render target sampled as a texture larger than itself at its start, with its pitch (R: Racing Evolution draws its frame at 512x448 and samples it as 640x480) is taken from the render target on the GPU at the internal resolution, what the target does not cover black. It was read down to RAM at 1x and uploaded, so the game's transitions lost the resolution scale (NNshi).
 - A render target sampled as a texture that starts inside it (Breakdown samples its 640x480 frame from the 16th row, with the frame's pitch) is taken from the render target on the GPU at the internal resolution. It was read down to RAM at 1x and uploaded, so Breakdown's transitions lost the resolution scale (NNshi).
 - A 2D blit (NV09F) of a whole render target into memory no render target covers is copied on the GPU at the internal resolution, into a render target made there of the source's shape (NNshi: Onimusha copies its frame so, and the CPU way read it down to 1x, so its transitions lost the resolution scale).
 - Debug > Profiler: Surface Downloads and Uploads also lists every 2D image blit (the GPU's blitter, NV09F): copied on the GPU at the internal resolution, or the CPU way at 1x and which condition sent it there (NNshi: the frame copies that lose the internal resolution in Breakdown, Onimusha and R: Racing Evolution).

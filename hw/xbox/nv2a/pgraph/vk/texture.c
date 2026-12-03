@@ -1105,7 +1105,7 @@ static void record_surface_copy(PGRAPHState *pg, VkCommandBuffer cmd,
     pgraph_vk_surface_left_shader_read(pg, surface);
 
     /* the texture, which may be a part of the surface (at its start, or
-     * whole rows or pixels into it) */
+     * whole rows or pixels into it) or reach past its end */
     unsigned int x0 = 0, y0 = 0;
     s2t_offset(surface, texture->key.texture_vram_offset, &x0, &y0);
     VkImageCopy region = {
@@ -1158,6 +1158,21 @@ static void copy_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surface,
                                       texture->current_layout,
                                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     texture->current_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+
+    /* A texture larger than the surface at its start (R: Racing Evolution
+     * draws 512x448 and samples it as a 640x480 texture of the same pitch):
+     * what the surface does not cover is black, as the game leaves it */
+    if (state->width > surface->width || state->height > surface->height) {
+        VkClearColorValue black = { 0 };
+        VkImageSubresourceRange range = {
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .levelCount = 1,
+            .layerCount = 1,
+        };
+        vkCmdClearColorImage(cmd, texture->image,
+                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1,
+                             &range);
+    }
 
     record_surface_copy(pg, cmd, surface, texture, 0);
 
@@ -1237,8 +1252,10 @@ static bool check_surface_to_texture_at(const SurfaceBinding *surface,
      * surface's pitch: its top-left corner (Forza's rear mirror is sampled
      * as the 179x64 corner of its 640x480 frame buffer), or a part that
      * starts whole rows or pixels into it (Breakdown samples rows 16 to 463
-     * of its 640x480 frame). The copy takes the rectangle on the GPU, and
-     * such a texture is never sampled in place. */
+     * of its 640x480 frame). It may also reach past the surface at its start
+     * (R: Racing Evolution samples its 512x448 frame as 640x480). The copy
+     * takes the rectangle on the GPU (the rest black), and such a texture is
+     * never sampled in place. */
     unsigned int x0 = 0, y0 = 0;
     bool linear_color = !surface->swizzle && surface->color;
     if (!s2t_offset(surface, tex_addr, &x0, &y0) ||
@@ -1247,8 +1264,11 @@ static bool check_surface_to_texture_at(const SurfaceBinding *surface,
     }
     bool subrect = linear_color && x0 + shape->width <= surface->width &&
                    y0 + shape->height <= surface->height;
+    bool superrect = linear_color && !x0 && !y0 &&
+                     shape->width >= surface->width &&
+                     shape->height >= surface->height;
     if ((!surface->swizzle && surface->pitch != shape->pitch) ||
-        (!subrect &&
+        (!subrect && !superrect &&
          (surface->width != shape->width ||
           surface->height != shape->height)) ||
         shape->cubemap ||

@@ -61,6 +61,7 @@
 #include "libretro_core_options.h"
 #include "xemu-settings.h"
 #include "xemu-version.h"
+#include "target/i386/direct/xd.h"
 
 /* ========================================================================= */
 /* Libretro callback storage                                                 */
@@ -2163,6 +2164,16 @@ static void update_variables(void)
     if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
         opt_cpu_boost = !strcmp(var.value, "enabled");
     }
+
+#if XD_AVAILABLE
+    /* CPU Core (Restart): read before the machine is made, as its RAM is
+     * allocated for the core chosen */
+    var.key = "xemu_cpu_core";
+    var.value = NULL;
+    if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
+        xd_request(!strcmp(var.value, "direct"));
+    }
+#endif
 
     var.key = "xemu_chihiro_freeplay";
     var.value = NULL;
@@ -4894,6 +4905,7 @@ RETRO_API void retro_unload_game(void)
         qemu_system_shutdown_request(SHUTDOWN_CAUSE_HOST_SIGNAL);
         qemu_thread_join(&emu_thread);
         LRLOG_INFO("[xemu] Emulation thread joined\n");
+        xd_stats_report();
     }
     qatomic_set(&last_run_us, 0);
     qatomic_set(&frontend_paused, false);

@@ -91,6 +91,7 @@
 #endif
 
 #include "memory-internal.h"
+#include "target/i386/direct/xd.h"
 
 //#define DEBUG_SUBPAGE
 
@@ -2338,6 +2339,11 @@ static void ram_block_add(RAMBlock *new_block, Error **errp)
                 return;
             }
         } else {
+#if XD_AVAILABLE
+            /* the direct CPU core maps RAM a second time: its own kind */
+            new_block->host = xd_ram_block_alloc(new_block->max_length);
+            if (!new_block->host)
+#endif
             new_block->host = qemu_anon_ram_alloc(new_block->max_length,
                                                   &new_block->mr->align,
                                                   shared, noreserve);
@@ -2459,6 +2465,9 @@ static void ram_block_add(RAMBlock *new_block, Error **errp)
 
 out_free:
     if (free_on_error) {
+#if XD_AVAILABLE
+        if (!xd_ram_block_free(new_block->host, new_block->max_length))
+#endif
         qemu_anon_ram_free(new_block->host, new_block->max_length);
         new_block->host = NULL;
     }
@@ -2748,6 +2757,9 @@ static void reclaim_ramblock(RAMBlock *block)
         close(block->fd);
 #endif
     } else {
+#if XD_AVAILABLE
+        if (!xd_ram_block_free(block->host, block->max_length))
+#endif
         qemu_anon_ram_free(block->host, block->max_length);
     }
 

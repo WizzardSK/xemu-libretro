@@ -30,6 +30,15 @@ if igvm.found()
   i386_system_ss.add(files('igvm.c'))
 endif
 
+# Direct x86 CPU core (target/i386/direct/xd.h): x86-64 Linux and Windows
+# hosts only; elsewhere its sources compile to nothing. xd-glue.c is TCG's
+# side of it, built here as it needs the x86 CPU state.
+i386_system_ss.add(files(
+  'direct/xd-host.c',
+  'direct/xd-translate.c',
+  '../../accel/tcg/xd-glue.c',
+))
+
 i386_user_ss = ss.source_set()
 
 subdir('kvm')

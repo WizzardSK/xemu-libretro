@@ -38,6 +38,8 @@
 #include "internal-common.h"
 #include "tcg/perf.h"
 #include "tcg/insn-start-words.h"
+#include "tb-code-hash.h"
+#include "xd-glue.h"
 
 #if defined(CONFIG_VTUNE_JITPROFILING)
 #include <jitprofiling.h>
@@ -262,6 +264,66 @@ static int setjmp_gen_code(CPUArchState *env, TranslationBlock *tb,
     return tcg_gen_code(tcg_ctx, tb, pc);
 }
 
+#if XD_AVAILABLE
+/*
+ * The block as the direct core's (xd-glue.c), when it takes it: the size
+ * of its code, 0 when the block is TCG's, -1 when the code buffer is full.
+ */
+static uint64_t xd_insn_data[XD_MAX_INSNS * INSN_START_WORDS];
+
+static int xd_gen_code(CPUState *cpu, TranslationBlock *tb, TCGTBCPUState s,
+                       tb_page_addr_t phys_pc, void *host_pc, int *max_insns)
+{
+    XDBlock b;
+    int i, n;
+
+    if (!xd_block_prepare(cpu, tb, s.pc, s.flags, s.cs_base, s.cflags, phys_pc,
+                          host_pc, *max_insns, &b)) {
+        return 0;
+    }
+    if ((uint8_t *)tcg_ctx->code_gen_ptr + XD_CODE_BOUND(b.max_insns) >
+        (uint8_t *)tcg_ctx->code_gen_highwater) {
+        return -1;
+    }
+    b.out = tcg_ctx->code_gen_ptr;
+    b.out_addr.lo = (uint32_t)(uintptr_t)b.out;
+    b.out_addr.hi = (uint32_t)((uint64_t)(uintptr_t)b.out >> 32);
+    n = xd_translate(xd_config(), &b);
+    if (n == 0) {
+        xd_block_done(tb, NULL);
+        return 0;
+    }
+
+    tb->size = b.guest_len;
+    tb->icount = n;
+    tb->ihash = tb_code_hash_func_host(cpu_env(cpu), s.pc, tb->size,
+                                       host_pc);
+    for (i = 0; i < 2; i++) {
+        if (b.jmp_insn[i] >= 0) {
+            tb->jmp_insn_offset[i] = b.jmp_insn[i];
+            tb->jmp_reset_offset[i] = b.jmp_reset[i];
+        } else {
+            tb->jmp_insn_offset[i] = TB_JMP_OFFSET_INVALID;
+            tb->jmp_reset_offset[i] = TB_JMP_OFFSET_INVALID;
+        }
+    }
+    /* what a fault in the block restores: the instruction's address, and
+     * the CC_OP left as it is (xd-glue.c takes the flags from the host) */
+    for (i = 0; i < n; i++) {
+        xd_insn_data[i * INSN_START_WORDS] =
+            s.cflags & CF_PCREL ? b.insn_pc[i] & ~TARGET_PAGE_MASK
+                                : b.insn_pc[i];
+        xd_insn_data[i * INSN_START_WORDS + 1] = xd_cc_op_dynamic();
+        xd_insn_data[i * INSN_START_WORDS + 2] = 0;
+        tcg_ctx->gen_insn_end_off[i] = b.insn_end[i];
+    }
+    tcg_ctx->gen_insn_data = xd_insn_data;
+    xd_block_done(tb, &b);
+    *max_insns = n;
+    return b.out_len;
+}
+#endif
+
 /* Called with mmap_lock held for user mode emulation.  */
 TranslationBlock *tb_gen_code(CPUState *cpu, TCGTBCPUState s)
 {
@@ -336,6 +398,7 @@ TranslationBlock *tb_gen_code(CPUState *cpu, TCGTBCPUState s)
     tb->cflags = s.cflags;
     tb_set_page_addr0(tb, phys_pc);
     tb_set_page_addr1(tb, -1);
+    tb->xd_entry = 0;
     if (phys_pc != -1) {
         tb_lock_page0(phys_pc);
     }
@@ -347,7 +410,16 @@ TranslationBlock *tb_gen_code(CPUState *cpu, TCGTBCPUState s)
  restart_translate:
     trace_translate_block(tb, s.pc, tb->tc.ptr);
 
-    gen_code_size = setjmp_gen_code(env, tb, s.pc, host_pc, &max_insns, &ti);
+    gen_code_size = 0;
+#if XD_AVAILABLE
+    if (xd_active) {
+        gen_code_size = xd_gen_code(cpu, tb, s, phys_pc, host_pc, &max_insns);
+    }
+#endif
+    if (gen_code_size == 0) {
+        gen_code_size = setjmp_gen_code(env, tb, s.pc, host_pc, &max_insns,
+                                        &ti);
+    }
     if (unlikely(gen_code_size < 0)) {
         switch (gen_code_size) {
         case -1:
@@ -672,6 +744,12 @@ void cpu_io_recompile(CPUState *cpu, uintptr_t retaddr)
 void tcg_flush_jmp_cache(CPUState *cpu)
 {
     CPUJumpCache *jc = cpu->tb_jmp_cache;
+
+#if XD_AVAILABLE
+    if (xd_active) {
+        xd_ret_cache_purge();
+    }
+#endif
 
     /* During early initialization, the cache may not yet be allocated. */
     if (unlikely(jc == NULL)) {

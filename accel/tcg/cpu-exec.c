@@ -40,6 +40,7 @@
 #include "exec/icount.h"
 #include "exec/replay-core.h"
 #include "system/tcg.h"
+#include "xd-glue.h"
 #include "exec/helper-proto-common.h"
 #include "tcg-accel-ops.h"
 #include "tb-jmp-cache.h"
@@ -619,6 +620,33 @@ static void __attribute__((noinline)) xemu_tbrate_tick(void)
     }
 }
 
+#if XD_AVAILABLE
+/* The same for a direct block's computed jump, whose target it remembers
+ * when that is a direct block too (xd-glue.c). */
+const void *xd_lookup_tb_ptr(CPUArchState *env)
+{
+    CPUState *cpu = env_cpu(env);
+    uint64_t generation = xd_ret_cache_generation();
+    TranslationBlock *tb;
+    TCGTBCPUState s;
+
+    cpu->neg.can_do_io = true;
+    s = xemu_get_tb_cpu_state(cpu);
+    s.cflags = xemu_lookup_cflags(cpu);
+    if (check_for_breakpoints(cpu, s.pc, &s.cflags)) {
+        cpu_loop_exit(cpu);
+    }
+    tb = tb_lookup(cpu, s);
+    if (tb == NULL) {
+        return tcg_code_gen_epilogue;
+    }
+    if (s.cflags == cpu->tcg_cflags && QTAILQ_EMPTY(&cpu->breakpoints)) {
+        xd_ret_cache_put(generation, s.pc, s.flags, tb);
+    }
+    return tb->tc.ptr;
+}
+#endif
+
 /* Execute a TB, and fix up the CPU state afterwards if necessary */
 /*
  * Disable CFI checks.
@@ -855,6 +883,11 @@ static inline void tb_add_jump(TranslationBlock *tb, int n,
 
     /* patch the native jump address */
     tb_set_jmp_target(tb, n, (uintptr_t)tb_next->tc.ptr);
+#if XD_AVAILABLE
+    if (tb->xd_entry) {
+        xd_chain(tb, n, tb_next);
+    }
+#endif
 
     /* add in TB jmp list */
     tb->jmp_list_next[n] = tb_next->jmp_list_head;

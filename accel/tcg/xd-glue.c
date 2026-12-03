@@ -1,0 +1,518 @@
+/*
+ * x86 direct CPU core: its place in the emulator (target/i386/direct).
+ *
+ * A direct block is a TranslationBlock like TCG's: found, chained,
+ * invalidated and counted the same way. What differs is inside: its
+ * instructions are the guest's own (xd-translate.c), and they reach guest
+ * memory through the mirror (xd-host.c) instead of the soft TLB. And
+ * between two of them the guest's registers and flags stay in the host's:
+ * a direct block's jump to another direct block is patched a second time,
+ * past the code that loads them (xd_chain), and a computed jump finds a
+ * direct block's code in a table of its own (xd_ret_cache).
+ *
+ * The mirror shows what the soft TLB would allow without a slow path: a
+ * page is mapped when an access faults on it and the soft TLB, asked
+ * without side effects on the guest, says the page is plain RAM for that
+ * access; it goes when the soft TLB drops its entries, and turns
+ * read-only when the soft TLB traps writes again. Every other access -
+ * devices, clean pages, watched RAM, the guest's own page faults - is
+ * given to TCG: the block is left at the instruction, which a TCG block
+ * of that one instruction runs. An instruction that keeps doing that
+ * ends its blocks, and TCG translates from there.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+#include "qemu/osdep.h"
+#include "qemu/error-report.h"
+#include "cpu.h"
+#include "exec/cpu-common.h"
+#include "exec/translation-block.h"
+#include "accel/tcg/cpu-ops.h"
+#include "tcg/tcg.h"
+#include "system/ram_addr.h"
+#include "internal-common.h"
+#include "tb-internal.h"
+#include "exec/tlb-flags.h"
+#include "exec/helper-proto-common.h"
+#include "accel/tcg/cpu-mmu-index.h"
+#include "tcg/tcg-internal.h"
+#include "libretro/dsp-ownership.h"
+#include "qemu/cpu-boost.h"
+#include "target/i386/direct/xd.h"
+
+#if XD_AVAILABLE
+
+#include "target/i386/direct/xd-translate.h"
+#include "target/i386/direct/xd-host.h"
+#include "xd-glue.h"
+
+int xd_active;
+static int xd_requested;
+static int xd_mmu_idx = -1;
+static XDConfig xd_cfg;
+static XDFault xd_fault;
+
+/* The direct blocks entered by a computed jump (XDConfig.ret_cache), for
+ * blocks of one kind: the TB flags of the first direct block made. The
+ * word before the table is the generation its keys carry: a new one
+ * forgets every entry, from any thread. */
+#define XD_RET_BITS 14
+static retro_atomic_64_t xd_ret_cache[1 + (2 << XD_RET_BITS)];
+static uint32_t xd_ret_flags;
+static bool xd_ret_flags_set;
+
+/* What the core did, for the tests (xd_stats_report): counted where a
+ * block is made or a fault is taken, never where a block runs. */
+static struct {
+    uint64_t blocks, insns, refused, maps, steps, sites;
+} xd_stats;
+
+/* Instructions that left their block for TCG: by address, how often.
+ * Direct-mapped; a collision only forgets a count. */
+#define XD_SITES     4096
+#define XD_SITE_TCG  0xFF   /* TCG's from now on */
+#define XD_SITE_MAX  3      /* faults a block's instruction may give TCG */
+static struct {
+    uint32_t pc;
+    uint8_t n;
+} xd_sites[XD_SITES];
+
+static unsigned xd_site_slot(uint32_t pc)
+{
+    return (pc ^ (pc >> 12)) & (XD_SITES - 1);
+}
+
+static int xd_site_stop(void *opaque, unsigned int pc)
+{
+    unsigned i = xd_site_slot(pc);
+
+    (void)opaque;
+    return (xd_sites[i].pc == pc && xd_sites[i].n == XD_SITE_TCG) ||
+           tb_io_insn_known(pc);
+}
+
+/* Returns whether the instruction at pc is TCG's from now on. */
+static bool xd_site_hit(uint32_t pc, bool always)
+{
+    unsigned i = xd_site_slot(pc);
+
+    if (xd_sites[i].pc != pc) {
+        xd_sites[i].pc = pc;
+        xd_sites[i].n = 0;
+    }
+    if (xd_sites[i].n == XD_SITE_TCG) {
+        return true;
+    }
+    if (always || ++xd_sites[i].n >= XD_SITE_MAX) {
+        xd_sites[i].n = XD_SITE_TCG;
+        xd_stats.sites++;
+        return true;
+    }
+    return false;
+}
+
+/* The option is taken as it is when the machine is first made: its RAM
+ * and the blocks' code are one or the other from then on. */
+static int xd_latched;
+
+void xd_request(int on)
+{
+    if (!xd_latched) {
+        xd_requested = on;
+    }
+}
+
+void *xd_ram_block_alloc(size_t size)
+{
+    const char *why;
+
+    xd_latched = 1;
+    if (!xd_requested) {
+        return NULL;
+    }
+    if (!xd_host_init(&why)) {
+        return NULL;
+    }
+    return xd_ram_alloc(size);
+}
+
+int xd_ram_block_free(void *host, size_t size)
+{
+    return xd_ram_free(host, size);
+}
+
+static void xd_flags_sync(CPUX86State *env)
+{
+    env->cc_src = cpu_cc_compute_all(env);
+    env->cc_op = CC_OP_EFLAGS;
+}
+
+/* A block entered at another address than the one it was made for (its
+ * page is mapped twice): that address's is TCG's. */
+static void xd_moved(CPUX86State *env)
+{
+    CPUState *cs = env_cpu(env);
+
+    cs->cflags_next_tb = curr_cflags(cs) | CF_XD_OFF;
+    cpu_loop_exit(cs);
+}
+
+static XDAddr xd_addr(const void *p)
+{
+    XDAddr a;
+
+    a.lo = (uint32_t)(uintptr_t)p;
+    a.hi = (uint32_t)((uint64_t)(uintptr_t)p >> 32);
+    return a;
+}
+
+/* The address a direct block was made for. A block belongs to a page of
+ * RAM, not to an address: its first way in checks the address it is
+ * entered at, its second one is only for jumps that know. */
+static uint32_t xd_block_pc(const TranslationBlock *tb)
+{
+    return ldl_le_p((const uint8_t *)tb->tc.ptr + tb->tc.size - 4);
+}
+
+static void xd_step_tcg(CPUX86State *env, bool always) G_NORETURN;
+
+/* Leaves the faulting block at its instruction, for TCG to run it. */
+static void xd_step_tcg(CPUX86State *env, bool always)
+{
+    CPUState *cs = env_cpu(env);
+    XDFault *f = &xd_fault;
+    uintptr_t pc = (uintptr_t)f->rip + GETPC_ADJ;
+    TranslationBlock *tb = tcg_tb_lookup(pc);
+    uint64_t data[INSN_START_WORDS];
+    uint32_t block_pc;
+    int r;
+
+    g_assert(tb && tb->xd_entry);
+    block_pc = xd_block_pc(tb);
+
+    /* the budget is the register's while a block runs */
+    if (tb_cflags(tb) & CF_USE_ICOUNT) {
+        retro_atomic_store_relaxed_u16(&cs->neg.icount_decr.u16.low,
+                                       (uint16_t)f->gpr[15]);
+    }
+    if (!cpu_unwind_state_data(cs, pc, data)) {
+        g_assert_not_reached();
+    }
+    /* (the budget's instructions not run; EIP is not the CPU state's
+     * between direct blocks, so not from that) */
+    cpu_restore_state_from_tb(cs, tb, pc);
+    env->eip = (block_pc & TARGET_PAGE_MASK) | (data[0] & ~TARGET_PAGE_MASK);
+    for (r = 0; r < 8; r++) {
+        env->regs[r] = (uint32_t)f->gpr[xd_host_reg[r]];
+    }
+    env->cc_src = f->rflags & (CC_O | CC_S | CC_Z | CC_A | CC_P | CC_C);
+    env->cc_op = CC_OP_EFLAGS;
+    xd_stats.steps++;
+    if (xd_site_hit(env->eip, always)) {
+        /* Its blocks end before it from now on. This one is not kept to
+         * be found again by its bytes (tb-maint.c): it would come back
+         * with the instruction in it. */
+        tb_phys_invalidate_recompile(tb);
+    }
+    cs->cflags_next_tb = (curr_cflags(cs) & ~CF_COUNT_MASK) | CF_XD_OFF | 1;
+    cpu_loop_exit(cs);
+}
+
+/* A fault of a direct block on the mirror (the stub calls it with the
+ * block's registers in xd_fault). Returns to run the access again, with
+ * its page mapped; or does not return. */
+static void xd_fault_enter(CPUX86State *env)
+{
+    CPUState *cs = env_cpu(env);
+    XDFault *f = &xd_fault;
+    int64_t guest = (int64_t)(f->addr - (uint64_t)(uintptr_t)xd_mirror_base());
+    void *host = NULL;
+    unsigned int epoch;
+    int flags;
+
+    if (guest < 0 || guest > UINT32_MAX) {
+        /* beside the mirror: the address wrapped at 4 GiB */
+        xd_step_tcg(env, false);
+    }
+    epoch = xd_mirror_epoch();
+    flags = xd_tlb_probe(cs, (vaddr)guest,
+                         f->write ? MMU_DATA_STORE : MMU_DATA_LOAD,
+                         xd_mmu_idx, &host);
+    if (flags == 0 && host &&
+        !lr_dsp_tlb_watched(qemu_ram_addr_from_host_nofail(host)) &&
+        xd_mirror_map((uint32_t)guest >> 12, host, f->write, epoch)) {
+        xd_stats.maps++;
+        return;
+    }
+    xd_step_tcg(env, (flags & TLB_MMIO) != 0);
+}
+
+void xd_ret_cache_purge(void)
+{
+    /* (the generation is the word's high half) */
+    if ((uint32_t)((uint64_t)retro_atomic_fetch_add_64(
+                       &xd_ret_cache[0], (int64_t)1 << 32) >> 32) ==
+        UINT32_MAX) {
+        /* every generation was used once: none of them is left in a key */
+        size_t i;
+
+        for (i = 0; i < (size_t)1 << XD_RET_BITS; i++) {
+            retro_atomic_store_relaxed_64(&xd_ret_cache[1 + 2 * i], 0);
+        }
+    }
+}
+
+uint64_t xd_ret_cache_generation(void)
+{
+    return (uint64_t)retro_atomic_load_acquire_64(&xd_ret_cache[0]);
+}
+
+void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
+                      const TranslationBlock *tb)
+{
+    retro_atomic_64_t *e;
+
+    if (!tb->xd_entry || pc != xd_block_pc(tb) || !xd_ret_flags_set ||
+        (flags & ~XEMU_TB_CF_ANY) != xd_ret_flags) {
+        return;
+    }
+    /* the code first: a key that matches has its code */
+    e = &xd_ret_cache[1 + 2 * (pc & ((1u << XD_RET_BITS) - 1))];
+    retro_atomic_store_relaxed_64(&e[0], 0);
+    retro_atomic_store_relaxed_64(&e[1], (int64_t)((uintptr_t)tb->tc.ptr +
+                                                   tb->xd_entry));
+    retro_atomic_store_release_64(&e[0], (int64_t)(pc | generation));
+}
+
+static uint8_t *xd_chain_at(TranslationBlock *tb, int n, uint8_t **stub)
+{
+    const uint8_t *meta = (const uint8_t *)tb->tc.ptr + tb->tc.size -
+                          XD_META_SIZE;
+    unsigned at = lduw_le_p(meta + 2 * n);
+
+    *stub = (uint8_t *)tb->tc.ptr + lduw_le_p(meta + 4 + 2 * n);
+    return at ? (uint8_t *)tb->tc.ptr + at : NULL;
+}
+
+void xd_chain(TranslationBlock *tb, int n, const TranslationBlock *next)
+{
+    uint8_t *stub, *at = xd_chain_at(tb, n, &stub);
+
+    if (at) {
+        /* a direct jump stays in its page: the next block is at the
+         * address jumped to when it was made for that page */
+        const uint8_t *to = next && next->xd_entry &&
+                            !((xd_block_pc(next) ^ xd_block_pc(tb)) &
+                              TARGET_PAGE_MASK)
+                            ? (const uint8_t *)next->tc.ptr + next->xd_entry
+                            : stub;
+
+        retro_atomic_store_relaxed_int((retro_atomic_int_t *)at,
+                                       (int)(to - (at + 4)));
+    }
+}
+
+size_t xd_prologue(void *buf, const void *tb_ret)
+{
+    const char *why = NULL;
+    size_t n;
+
+    xd_latched = 1;
+    if (!xd_requested) {
+        return 0;
+    }
+    if (!xd_host_init(&why)) {
+        warn_report("CPU Core: Direct x86 is not available (%s); "
+                    "using the recompiler", why ? why : "unknown");
+        return 0;
+    }
+    if (tcg_splitwx_diff) {
+        warn_report("CPU Core: Direct x86 needs a writable code buffer; "
+                    "using the recompiler");
+        return 0;
+    }
+    n = xd_fault_stub_emit(buf, &xd_fault, xd_fault_enter,
+#ifdef _WIN32
+                           1
+#else
+                           0
+#endif
+                           );
+
+    xd_cfg.off_regs = offsetof(CPUX86State, regs);
+    xd_cfg.off_eip = offsetof(CPUX86State, eip);
+    xd_cfg.off_cc_src = offsetof(CPUX86State, cc_src);
+    xd_cfg.off_cc_op = offsetof(CPUX86State, cc_op);
+    xd_cfg.off_df = offsetof(CPUX86State, df);
+    xd_cfg.off_fs_base = offsetof(CPUX86State, segs[R_FS].base);
+    xd_cfg.off_budget_low = (int)offsetof(CPUState, neg.icount_decr.u16.low) -
+                            (int)sizeof(CPUState);
+    xd_cfg.off_budget_high = (int)offsetof(CPUState, neg.icount_decr.u16.high) -
+                             (int)sizeof(CPUState);
+    xd_cfg.off_budget_all = (int)offsetof(CPUState, neg.icount_decr.u32) -
+                            (int)sizeof(CPUState);
+    xd_cfg.off_quiet = (int)offsetof(CPUState, neg.lr_quiet) -
+                       (int)sizeof(CPUState);
+    xd_cfg.cc_eflags = CC_OP_EFLAGS;
+    xd_cfg.quiet_reset = LR_QUIET_INSNS;
+#ifdef _WIN32
+    xd_cfg.win64 = 1;
+#endif
+    xd_cfg.mirror_base = xd_addr(xd_mirror_base());
+    xd_cfg.tb_ret = xd_addr(tb_ret);
+    xd_cfg.lookup = xd_addr(xd_lookup_tb_ptr);
+    xd_cfg.flags_sync = xd_addr(xd_flags_sync);
+    xd_cfg.moved = xd_addr(xd_moved);
+    retro_atomic_store_relaxed_64(&xd_ret_cache[0], (int64_t)1 << 32);
+    xd_cfg.ret_cache = xd_addr(&xd_ret_cache[1]);
+    xd_cfg.ret_cache_bits = XD_RET_BITS;
+    n += xd_emit_thunks(&xd_cfg, (uint8_t *)buf + n,
+                        xd_addr((uint8_t *)buf + n));
+    xd_fault_arm(tcg_init_ctx.code_gen_buffer,
+                 (const char *)tcg_init_ctx.code_gen_buffer +
+                 tcg_init_ctx.code_gen_buffer_size, buf, &xd_fault);
+    xd_active = 1;
+    info_report("CPU Core: Direct x86");
+    return n;
+}
+
+void xd_tlb_flushed(void)
+{
+    xd_mirror_flush();
+}
+
+void xd_tlb_page_flushed(unsigned long long vaddr)
+{
+    if (vaddr <= UINT32_MAX) {
+        xd_mirror_unmap((uint32_t)vaddr >> 12);
+    }
+}
+
+void xd_tlb_write_trapped(const void *host, size_t len)
+{
+    xd_mirror_protect(host, len);
+}
+
+/* The first instruction of a store-free run that may be a wait
+ * (translator.c lr_quiet_candidate_prefix: the same bytes). */
+static bool xd_quiet_candidate(const uint8_t *code, uint32_t pc)
+{
+    switch (code[0]) {
+    case 0xFB:
+    case 0x90:
+        return true;
+    case 0x3B:
+        if ((pc & ~TARGET_PAGE_MASK) > TARGET_PAGE_SIZE - 3) {
+            return true;
+        }
+        return code[1] == 0x6D && code[2] == 0;
+    case 0x8B:
+        if ((pc & ~TARGET_PAGE_MASK) == TARGET_PAGE_SIZE - 1) {
+            return true;
+        }
+        return code[1] == 0x0A;
+    default:
+        return false;
+    }
+}
+
+bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
+                      uint32_t flags, uint64_t cs_base, uint32_t cflags,
+                      tb_page_addr_t phys_pc, void *host_pc, int max_insns,
+                      XDBlock *b)
+{
+    const uint32_t need = HF_PE_MASK | HF_CS32_MASK | HF_SS32_MASK;
+    const uint32_t deny = HF_ADDSEG_MASK | HF_CPL_MASK | HF_INHIBIT_IRQ_MASK |
+                          HF_SMM_MASK | HF_LMA_MASK | HF_CS64_MASK |
+                          HF_IOBPT_MASK | TF_MASK | RF_MASK | VM_MASK |
+                          AC_MASK;
+    const uint32_t cdeny = CF_XD_OFF | CF_NO_GOTO_TB | CF_NO_GOTO_PTR |
+                           CF_SINGLE_STEP | CF_MEMI_ONLY | CF_NOIRQ |
+                           CF_BP_PAGE;
+    int idx;
+
+    if ((flags & need) != need || (flags & deny) || (cflags & cdeny) ||
+        cs_base != 0 || phys_pc == -1 || !host_pc) {
+        return false;
+    }
+    /* the mirror has one set of access rights: the first seen here */
+    idx = cpu_mmu_index(cpu, false);
+    if (xd_mmu_idx < 0) {
+        xd_mmu_idx = idx;
+    } else if (xd_mmu_idx != idx) {
+        return false;
+    }
+
+    memset(b, 0, sizeof(*b));
+    b->code = host_pc;
+    b->pc = (uint32_t)pc;
+    b->code_len = TARGET_PAGE_SIZE - (b->pc & ~TARGET_PAGE_MASK);
+    b->max_insns = MIN(max_insns, XD_MAX_INSNS);
+    b->use_budget = (cflags & CF_USE_ICOUNT) != 0;
+    b->irq_check = 1;
+    if (cflags & CF_USE_ICOUNT) {
+        b->quiet = xd_quiet_candidate(host_pc, b->pc) ? 2 : 1;
+    }
+    b->same_page_only = 1;
+    /* a block of a page, not of an address, knows its address from EIP */
+    b->pc_guard = (cflags & CF_PCREL) != 0;
+    if (!xd_ret_flags_set) {
+        xd_ret_flags = flags & ~XEMU_TB_CF_ANY;
+        xd_ret_flags_set = true;
+    }
+    b->ret_cache = (flags & ~XEMU_TB_CF_ANY) == xd_ret_flags;
+    b->tb = xd_addr(tb);
+    b->stop = xd_site_stop;
+    return true;
+}
+
+const XDConfig *xd_config(void)
+{
+    return &xd_cfg;
+}
+
+void xd_block_done(TranslationBlock *tb, const XDBlock *b)
+{
+    if (!b) {
+        xd_stats.refused++;
+        return;
+    }
+    xd_stats.blocks++;
+    xd_stats.insns += b->n_insns;
+    tb->xd_entry = b->n_entry;
+    /* A direct block takes the flags in any form and leaves them as
+     * CC_OP_EFLAGS: one block for every class of CC_OP (cpu-boost.h). */
+    if (xemu_cpu_boost) {
+        tb->flags |= XEMU_TB_CF_ANY;
+    }
+}
+
+int xd_cc_op_dynamic(void)
+{
+    return CC_OP_DYNAMIC;
+}
+
+void xd_stats_report(void)
+{
+    if (xd_active && getenv("XEMU_XD_STATS")) {
+        info_report("CPU Core: Direct x86: %" PRIu64 " blocks of %" PRIu64
+                    " instructions, %" PRIu64 " left to the recompiler; %"
+                    PRIu64 " pages mapped, %" PRIu64 " instructions run by "
+                    "the recompiler at %" PRIu64 " sites",
+                    xd_stats.blocks, xd_stats.insns, xd_stats.refused,
+                    xd_stats.maps, xd_stats.steps, xd_stats.sites);
+    }
+}
+
+#else /* !XD_AVAILABLE */
+
+void xd_request(int on)
+{
+    (void)on;
+}
+
+void xd_stats_report(void)
+{
+}
+
+#endif

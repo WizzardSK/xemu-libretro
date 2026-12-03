@@ -1072,6 +1072,28 @@ void pgraph_vk_texture_drop_borrowed(NV2AState *d, SurfaceBinding *surface)
 
 /* One surface into one layer of a texture in TRANSFER_DST: the surface
  * leaves its layout for the copy and returns as an attachment. */
+/* Where a linear texture inside a colour surface starts in it, in pixels;
+ * false when its address is not on a pixel of the surface */
+static bool s2t_offset(const SurfaceBinding *surface, hwaddr tex_addr,
+                       unsigned int *x0, unsigned int *y0)
+{
+    *x0 = *y0 = 0;
+    if (tex_addr == surface->vram_addr) {
+        return true;
+    }
+    if (tex_addr < surface->vram_addr || surface->swizzle || !surface->pitch ||
+        !surface->fmt.bytes_per_pixel) {
+        return false;
+    }
+    hwaddr off = tex_addr - surface->vram_addr;
+    if ((off % surface->pitch) % surface->fmt.bytes_per_pixel) {
+        return false;
+    }
+    *x0 = (off % surface->pitch) / surface->fmt.bytes_per_pixel;
+    *y0 = off / surface->pitch;
+    return *x0 < surface->width && *y0 < surface->height;
+}
+
 static void record_surface_copy(PGRAPHState *pg, VkCommandBuffer cmd,
                                 SurfaceBinding *surface,
                                 TextureBinding *texture, int layer)
@@ -1082,15 +1104,20 @@ static void record_surface_copy(PGRAPHState *pg, VkCommandBuffer cmd,
         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     pgraph_vk_surface_left_shader_read(pg, surface);
 
+    /* the texture, which may be a part of the surface (at its start, or
+     * whole rows or pixels into it) or reach past its end */
+    unsigned int x0 = 0, y0 = 0;
+    s2t_offset(surface, texture->key.texture_vram_offset, &x0, &y0);
     VkImageCopy region = {
         .srcSubresource.aspectMask = surface->host_fmt.aspect,
         .srcSubresource.layerCount = 1,
+        .srcOffset = { (int32_t)(x0 * surface->scale),
+                       (int32_t)(y0 * surface->scale), 0 },
         .dstSubresource.aspectMask = surface->host_fmt.aspect,
         .dstSubresource.baseArrayLayer = layer,
         .dstSubresource.layerCount = 1,
-        /* the texture, which may be the surface's top-left part */
-        .extent.width = MIN(surface->width, texture->key.state.width),
-        .extent.height = MIN(surface->height, texture->key.state.height),
+        .extent.width = MIN(surface->width - x0, texture->key.state.width),
+        .extent.height = MIN(surface->height - y0, texture->key.state.height),
         .extent.depth = 1,
     };
     region.extent.width *= surface->scale;
@@ -1131,6 +1158,21 @@ static void copy_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surface,
                                       texture->current_layout,
                                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     texture->current_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+
+    /* A texture larger than the surface at its start (R: Racing Evolution
+     * draws 512x448 and samples it as a 640x480 texture of the same pitch):
+     * what the surface does not cover is black, as the game leaves it */
+    if (state->width > surface->width || state->height > surface->height) {
+        VkClearColorValue black = { 0 };
+        VkImageSubresourceRange range = {
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .levelCount = 1,
+            .layerCount = 1,
+        };
+        vkCmdClearColorImage(cmd, texture->image,
+                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1,
+                             &range);
+    }
 
     record_surface_copy(pg, cmd, surface, texture, 0);
 
@@ -1202,19 +1244,33 @@ static unsigned int vk_format_texel_size(VkFormat format)
     }
 }
 
-static bool check_surface_to_texture_compatiblity(const SurfaceBinding *surface,
-                                                  const TextureShape *shape)
+static bool check_surface_to_texture_at(const SurfaceBinding *surface,
+                                        const TextureShape *shape,
+                                        hwaddr tex_addr)
 {
-    /* A linear color texture may also be the top-left part of a surface at
-     * its start, with the surface's pitch: Forza's rear mirror is sampled as
-     * the 179x64 corner of its 640x480 frame buffer. The copy takes that
-     * rectangle on the GPU, and such a texture is never sampled in place. */
-    bool subrect = !surface->swizzle && surface->color &&
-                   shape->width <= surface->width &&
-                   shape->height <= surface->height;
+    /* A linear color texture may also be a part of a surface with the
+     * surface's pitch: its top-left corner (Forza's rear mirror is sampled
+     * as the 179x64 corner of its 640x480 frame buffer), or a part that
+     * starts whole rows or pixels into it (Breakdown samples rows 16 to 463
+     * of its 640x480 frame). It may also reach past the surface at its start
+     * (R: Racing Evolution samples its 512x448 frame as 640x480). The copy
+     * takes the rectangle on the GPU (the rest black), and such a texture is
+     * never sampled in place. */
+    unsigned int x0 = 0, y0 = 0;
+    bool linear_color = !surface->swizzle && surface->color;
+    if (!s2t_offset(surface, tex_addr, &x0, &y0) ||
+        ((x0 || y0) && !linear_color)) {
+        return false;
+    }
+    bool subrect = linear_color && x0 + shape->width <= surface->width &&
+                   y0 + shape->height <= surface->height;
+    bool superrect = linear_color && !x0 && !y0 &&
+                     shape->width >= surface->width &&
+                     shape->height >= surface->height;
     if ((!surface->swizzle && surface->pitch != shape->pitch) ||
-        (!subrect && (surface->width != shape->width ||
-                      surface->height != shape->height)) ||
+        (!subrect && !superrect &&
+         (surface->width != shape->width ||
+          surface->height != shape->height)) ||
         shape->cubemap ||
         shape->levels > 1) {
         return false;
@@ -1227,6 +1283,12 @@ static bool check_surface_to_texture_compatiblity(const SurfaceBinding *surface,
     VkColorFormatInfo tex_vkf = kelvin_color_format_vk_map[shape->color_format];
     return tex_vkf.vk_format &&
            surface->host_fmt.host_bytes_per_pixel == vk_format_texel_size(tex_vkf.vk_format);
+}
+
+static bool check_surface_to_texture_compatiblity(const SurfaceBinding *surface,
+                                                  const TextureShape *shape)
+{
+    return check_surface_to_texture_at(surface, shape, surface->vram_addr);
 }
 
 /* Texture images retired by the CoW rule below or by cache eviction are
@@ -1896,6 +1958,21 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
         if (surface_to_texture && surface->upload_pending) {
             pgraph_vk_upload_surface_data(d, surface, false);
+        }
+    }
+
+    /* No target starts here: one the texture lies inside (Breakdown's frame,
+     * sampled from its 16th row), taken from on the GPU as well */
+    if (!surface && state.levels == 1 && !state.cubemap) {
+        SurfaceBinding *ws =
+            pgraph_vk_surface_get_within(d, texture_vram_offset);
+        if (ws && check_surface_to_texture_at(ws, &state,
+                                              texture_vram_offset)) {
+            surface = ws;
+            surface_to_texture = true;
+            if (surface->upload_pending) {
+                pgraph_vk_upload_surface_data(d, surface, false);
+            }
         }
     }
 

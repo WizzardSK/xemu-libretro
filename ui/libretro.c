@@ -245,6 +245,7 @@ static void nv2a_totals_reset(void)
     memset(nv2a_profile_totals, 0, sizeof(nv2a_profile_totals));
     nv2a_totals_start_us = g_get_monotonic_time();
     nv2a_s2t_miss_reset();
+    nv2a_dro_reset();
 }
 /* Frame pacing while the profiler is on (NNshi, Skip TLB microstutter): the
  * time of every guest flip (PFIFO thread) and, for every host frame
@@ -433,6 +434,7 @@ static void nv2a_totals_dump(const char *path)
         }
     }
     nv2a_s2t_miss_dump(f);
+    nv2a_dro_dump(f);
     fclose(f);
 }
 unsigned int xemu_libretro_osd_fps100;
@@ -2045,10 +2047,10 @@ static void update_variables(void)
         static const char *const keys[] = {
             "xemu_prof_pfifo", "xemu_prof_counters", "xemu_prof_s2t",
             "xemu_prof_surf", "xemu_prof_pacing", "xemu_prof_vcpu",
-            "xemu_prof_hdd",
+            "xemu_prof_hdd", "xemu_prof_passes",
         };
-        bool on[7];
-        for (int i = 0; i < 7; i++) {
+        bool on[8];
+        for (int i = 0; i < 8; i++) {
             var.key = keys[i];
             var.value = NULL;
             on[i] = environ_cb &&
@@ -2062,6 +2064,7 @@ static void update_variables(void)
         opt_prof_pacing = on[4];
         opt_prof_vcpu = on[5];
         opt_prof_hdd = on[6];
+        qatomic_set(&nv2a_prof_passes_on, on[7]);
     }
 
     var.key = "xemu_video_aspect";
@@ -4696,7 +4699,8 @@ static char *prof_file(char **header)
         "# run: %.1f s, average FPS %.2f, GPU (MSPF as a frame rate) %.2f, NV2A idle %u.%u%%, "
         "draws per frame %" PRId64 "\n"
         "# profiler: vCPU %s, PFIFO waits %s, renderer counters %s, missed render targets %s, "
-        "surface downloads and uploads %s, frame pacing %s, game cache disk %s\n",
+        "surface downloads and uploads %s, frame pacing %s, game cache disk %s, "
+        "full-screen passes %s\n",
         xemu_version, commit, base, (unsigned)qatomic_read(&guest_title_id),
         use_vulkan ? "Vulkan" : "OpenGL", opt_surface_scale, fast,
         qatomic_read(&xemu_min_anisotropy),
@@ -4716,7 +4720,8 @@ static char *prof_file(char **header)
         qatomic_read(&nv2a_prof_s2t_on) ? "on" : "off",
         qatomic_read(&nv2a_prof_surf_on) ? "on" : "off",
         opt_prof_pacing ? "on" : "off",
-        opt_prof_hdd ? "on" : "off");
+        opt_prof_hdd ? "on" : "off",
+        qatomic_read(&nv2a_prof_passes_on) ? "on" : "off");
     return g_build_filename(dir, name, NULL);
 }
 
@@ -4730,10 +4735,12 @@ static void prof_end(void)
                       opt_prof_hdd ||
                       qatomic_read(&xemu_lr_prof_pfifo_on) ||
                       qatomic_read(&nv2a_prof_s2t_on) ||
-                      qatomic_read(&nv2a_prof_surf_on);
+                      qatomic_read(&nv2a_prof_surf_on) ||
+                      qatomic_read(&nv2a_prof_passes_on);
     g_autofree char *header = NULL;
     g_autofree char *path = file ? prof_file(&header) : NULL;
     prof_running = false;
+    qatomic_set(&nv2a_dro_running, false);
     xemu_lr_prof_stop(prof_log, path, header);
     nv2a_totals_dump(path);
     pace_dump(path);
@@ -5023,6 +5030,7 @@ RETRO_API void retro_run(void)
             qatomic_set(&xemu_lr_prof_vcpu_on, opt_prof_vcpu);
             xemu_lr_prof_start();
             nv2a_totals_reset();
+            qatomic_set(&nv2a_dro_running, true);
             hdd_stats_start();
             __atomic_store_n(&pace_on, opt_prof_pacing, __ATOMIC_RELAXED);
             if (opt_prof_pacing) {

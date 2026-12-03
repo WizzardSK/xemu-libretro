@@ -1,4 +1,5 @@
 specific_ss.add(files(
+	'draw_origin.c',
 	'nv2a.c',
 	'pbus.c',
 	'pcrtc.c',

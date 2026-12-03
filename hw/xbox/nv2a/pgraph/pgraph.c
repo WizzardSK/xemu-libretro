@@ -2828,6 +2828,7 @@ DEF_METHOD(NV097, SET_BEGIN_END)
         }
         nv2a_profile_inc_counter(NV2A_PROF_BEGIN_ENDS);
         d->pgraph.renderer->ops.draw_end(d);
+        nv2a_dro_draw(d, parameters);
         pgraph_reset_inline_buffers(pg);
         pg->primitive_mode = PRIM_TYPE_INVALID;
     } else {

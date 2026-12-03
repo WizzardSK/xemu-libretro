@@ -207,6 +207,15 @@ void nv2a_surf_handoff_note(uint32_t taddr, unsigned tw, unsigned th,
                             unsigned cw, unsigned ch, bool color, int order,
                             bool newer);
 void nv2a_s2t_miss_dump(FILE *f);
+/* Debug > Profiler: Full-Screen Passes (draw_origin.c): the option, the
+ * profiler running, a draw's END (its word in the pushbuffer), each flip,
+ * and the profile file's section */
+extern bool nv2a_prof_passes_on, nv2a_dro_running;
+struct NV2AState;
+void nv2a_dro_draw(struct NV2AState *d, const uint32_t *word);
+void nv2a_dro_flip(void);
+void nv2a_dro_reset(void);
+void nv2a_dro_dump(FILE *f);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

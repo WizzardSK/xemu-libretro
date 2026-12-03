@@ -546,6 +546,20 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "disabled"
     },
     {
+        "xemu_prof_passes",
+        "Profiler: Full-Screen Passes",
+        NULL,
+        "Vulkan: finds the game code behind full-screen passes such as ghosting or glow, for patching them out of default.xbe. While the profiler is on, the pushbuffer is watched for 4 frames every 5 seconds (the game stutters then): every draw of at most 6 vertices that reads a render target is recorded with the instruction that wrote it and the calls that led there. The profile file lists each such pass once: its vertices, texture, render target, blend and depth state, vertex alpha, positions and texture coordinates, and the addresses with their offsets in default.xbe.",
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         "CPU Boost (Restart)",
         NULL,

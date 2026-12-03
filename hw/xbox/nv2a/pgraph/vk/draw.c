@@ -3780,6 +3780,11 @@ void pgraph_vk_draw_end(NV2AState *d)
     if (r->color_binding && pgraph_color_write_enabled(pg)) {
         r->color_binding->draw_time = pg->draw_time;
     }
+    /* Profiler: Full-Screen Passes (draw_origin.c) */
+    pg->dro_target_addr = r->color_binding ? r->color_binding->vram_addr : 0;
+    pg->dro_target_wh = r->color_binding ? r->color_binding->width << 16 |
+                                               r->color_binding->height
+                                         : 0;
     if (r->zeta_binding && pgraph_zeta_write_enabled(pg)) {
         r->zeta_binding->draw_time = pg->draw_time;
     }

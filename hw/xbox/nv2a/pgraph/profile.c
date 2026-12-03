@@ -116,6 +116,7 @@ void nv2a_profile_flip_stall(void)
     const unsigned int draws = nv2a_draw_calls - draws_before;
     draws_before = nv2a_draw_calls;
     xemu_libretro_osd_frame(now - g_nv2a_stats.last_flip_time, draws);
+    nv2a_dro_flip();
     g_nv2a_stats.frame_working.mspf = render_time;
     g_nv2a_stats.frame_history[g_nv2a_stats.frame_ptr] =
         g_nv2a_stats.frame_working;

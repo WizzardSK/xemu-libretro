@@ -4154,6 +4154,8 @@ if have_block
   })
   if host_os == 'darwin'
     libchdr_opts.add_cmake_defines({'CMAKE_OSX_ARCHITECTURES': cmake_macos_arch})
+    # macOS has fseeko/ftello with a 64-bit off_t, not the *64 names libchdr calls
+    libchdr_opts.append_compile_args('c', '-Dfseeko64=fseeko', '-Dftello64=ftello')
   endif
   # the core is a shared library: the static library that goes into it needs PIC
   if get_option('libretro') and host_os != 'windows'

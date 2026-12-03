@@ -130,6 +130,26 @@ void pgraph_vk_image_blit(NV2AState *d)
      * it (nv2a_blit_cpu_note, NNshi: the frame copies that lose the
      * internal resolution in Breakdown, Onimusha and R: Racing Evolution) */
     SurfaceBinding *gdst = pgraph_vk_surface_get(d, dest_addr);
+    /* A whole colour target copied into memory no target covers: one of its
+     * shape made there, so the copy below stays on the GPU at its scale */
+    bool made_dst = false;
+    if (!gdst && surf_src && surf_src->color && !surf_src->swizzle &&
+        image_blit->operation == NV09F_SET_OPERATION_SRCCOPY &&
+        image_blit->in_x == 0 && image_blit->in_y == 0 &&
+        image_blit->out_x == 0 && image_blit->out_y == 0 &&
+        image_blit->width == surf_src->width &&
+        image_blit->height == surf_src->height &&
+        bytes_per_pixel == surf_src->fmt.bytes_per_pixel &&
+        context_surfaces->dest_pitch == surf_src->pitch &&
+        dest_addr + (hwaddr)surf_src->pitch * surf_src->height <=
+            memory_region_size(d->vram) &&
+        (dest_addr + surf_src->size <= source_addr ||
+         source_addr + surf_src->size <= dest_addr)) {
+        gdst = pgraph_vk_surface_create_like(
+            d, surf_src, context_surfaces->dma_image_dest, dest_addr,
+            context_surfaces->dest_pitch);
+        made_dst = true;
+    }
     const int why =
         image_blit->operation != NV09F_SET_OPERATION_SRCCOPY ? 1 :
         surf_src == NULL ? 2 :
@@ -146,7 +166,8 @@ void pgraph_vk_image_blit(NV2AState *d)
                               surf_src->height, surf_src->pitch, gdst->width,
                               gdst->height, gdst->pitch) ? 11 :
         0;
-    nv2a_blit_cpu_note(why, image_blit->operation, source_addr,
+    nv2a_blit_cpu_note(why == 0 && made_dst ? 12 : why, image_blit->operation,
+                       source_addr,
                        surf_src ? surf_src->width : 0,
                        surf_src ? surf_src->height : 0,
                        surf_src ? surf_src->swizzle : false, dest_addr,

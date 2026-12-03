@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "libretro.h"
+#include "target/i386/direct/xd.h"
 
 #ifndef HAVE_NO_LANGEXTRA
 #include "libretro_core_options_intl.h"
@@ -100,6 +101,22 @@ struct retro_core_option_v2_category option_cats_us[] = {
 };
 
 struct retro_core_option_v2_definition option_defs_us[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        "CPU Core (Restart)",
+        NULL,
+        "How the game's x86 code is run. \"Recompiler\" translates it, on every host. \"Direct x86\" (experimental) runs the game's code as its own instructions on x86-64 hosts, floating point included, with the game's memory mapped by the host's MMU, and leaves the rest to the recompiler. Its floating point is the processor's own, which the recompiler's is with Hard FPU off. Needs Linux, or Windows 10 1803 or newer; otherwise the recompiler is used. Restart RetroArch after changing it.",
+        NULL,
+        "system",
+        {
+            { "recompiler", "Recompiler" },
+            { "direct",     "Direct x86 (Experimental)" },
+            { NULL, NULL },
+        },
+        "recompiler"
+    },
+#endif
     {
         "xemu_cpu_boost",
         "CPU Boost (Restart)",

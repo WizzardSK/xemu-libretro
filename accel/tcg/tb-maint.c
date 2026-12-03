@@ -33,6 +33,7 @@
 #include "tb-hash.h"
 #include "tb-context.h"
 #include "tb-internal.h"
+#include "xd-glue.h"
 #include "internal-common.h"
 #include "qemu/cpu-boost.h"
 #ifdef CONFIG_USER_ONLY
@@ -880,6 +881,11 @@ void tb_reset_jump(TranslationBlock *tb, int n)
 {
     uintptr_t addr = (uintptr_t)(tb->tc.ptr + tb->jmp_reset_offset[n]);
     tb_set_jmp_target(tb, n, addr);
+#if XD_AVAILABLE
+    if (tb->xd_entry) {
+        xd_chain(tb, n, NULL);
+    }
+#endif
 }
 
 /* remove any jumps to the TB */
@@ -946,6 +952,11 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
     qemu_spin_lock(&tb->jmp_lock);
     qatomic_set(&tb->cflags, tb->cflags | CF_INVALID);
     qemu_spin_unlock(&tb->jmp_lock);
+#if XD_AVAILABLE
+    if (tb->xd_entry) {
+        xd_ret_cache_purge();
+    }
+#endif
 
     /* remove the TB from the hash list */
     phys_pc = tb_page_addr0(tb);

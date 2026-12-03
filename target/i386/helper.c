@@ -33,6 +33,7 @@
 #include "qemu/log.h"
 #ifdef CONFIG_TCG
 #include "tcg/insn-start-words.h"
+#include "target/i386/direct/xd.h"
 #endif
 
 void cpu_sync_avx_hflag(CPUX86State *env)
@@ -140,7 +141,7 @@ void cpu_x86_update_cr0(CPUX86State *env, uint32_t new_cr0)
     qemu_log_mask(CPU_LOG_MMU, "CR0 update: CR0=0x%08x\n", new_cr0);
     if ((new_cr0 & (CR0_PG_MASK | CR0_WP_MASK | CR0_PE_MASK)) !=
         (env->cr[0] & (CR0_PG_MASK | CR0_WP_MASK | CR0_PE_MASK))) {
-        tlb_flush(CPU(cpu));
+        tlb_flush_guest(CPU(cpu));
     }
 
 #ifdef TARGET_X86_64
@@ -170,6 +171,9 @@ void cpu_x86_update_cr0(CPUX86State *env, uint32_t new_cr0)
     /* update FPU flags */
     env->hflags = (env->hflags & ~(HF_MP_MASK | HF_EM_MASK | HF_TS_MASK)) |
         ((new_cr0 << (HF_MP_SHIFT - 1)) & (HF_MP_MASK | HF_EM_MASK | HF_TS_MASK));
+#if XD_AVAILABLE
+    xd_tlb_revalidate(env_cpu(env));
+#endif
 }
 
 /* XXX: in legacy PAE mode, generate a GPF if reserved bits are set in
@@ -180,7 +184,10 @@ void cpu_x86_update_cr3(CPUX86State *env, target_ulong new_cr3)
     if (env->cr[0] & CR0_PG_MASK) {
         qemu_log_mask(CPU_LOG_MMU,
                         "CR3 update: CR3=" TARGET_FMT_lx "\n", new_cr3);
-        tlb_flush(env_cpu(env));
+        tlb_flush_guest(env_cpu(env));
+#if XD_AVAILABLE
+        xd_tlb_revalidate(env_cpu(env));
+#endif
     }
 }
 
@@ -194,7 +201,7 @@ void cpu_x86_update_cr4(CPUX86State *env, uint32_t new_cr4)
     if ((new_cr4 ^ env->cr[4]) &
         (CR4_PGE_MASK | CR4_PAE_MASK | CR4_PSE_MASK |
          CR4_SMEP_MASK | CR4_SMAP_MASK | CR4_LA57_MASK)) {
-        tlb_flush(env_cpu(env));
+        tlb_flush_guest(env_cpu(env));
     }
 
     /* Clear bits we're going to recompute.  */
@@ -237,6 +244,9 @@ void cpu_x86_update_cr4(CPUX86State *env, uint32_t new_cr4)
 
     cpu_sync_bndcs_hflags(env);
     cpu_sync_avx_hflag(env);
+#if XD_AVAILABLE
+    xd_tlb_revalidate(env_cpu(env));
+#endif
 }
 
 #if !defined(CONFIG_USER_ONLY)

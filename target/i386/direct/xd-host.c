@@ -275,6 +275,42 @@ void xd_mirror_unmap(unsigned int vpage)
     }
 }
 
+void xd_mirror_unmap_ram(const void *host, size_t len)
+{
+    const unsigned char *h = (const unsigned char *)host;
+    int i;
+    unsigned int k;
+
+    if (xd.state <= 0 || !xd.mcount || !len) {
+        return;
+    }
+    for (i = 0; i < xd.nram; i++) {
+        const XDRam *r = &xd.ram[i];
+        size_t lo, hi, p;
+
+        if (!r->size || h + len <= r->host || h >= r->host + r->size) {
+            continue;
+        }
+        lo = h > r->host ? (size_t)(h - r->host) : 0;
+        hi = (size_t)(h + len - r->host);
+        if (hi > r->size) {
+            hi = r->size;
+        }
+        for (p = lo >> 12; p < (hi + 0xFFF) >> 12; p++) {
+            volatile unsigned int *shown =
+                &xd.shown[(size_t)(r->first + p) * XD_SHOWN];
+
+            for (k = 0; k < XD_SHOWN; k++) {
+                unsigned int v = XD_GET(&shown[k]);
+
+                if (v) {
+                    xd_mirror_unmap(v - 1);
+                }
+            }
+        }
+    }
+}
+
 void xd_mirror_flush(void)
 {
     unsigned int i, k;

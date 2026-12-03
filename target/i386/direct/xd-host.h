@@ -54,6 +54,8 @@ unsigned int xd_mirror_epoch(void);
 int xd_mirror_map(unsigned int vpage, const void *host, int writable,
                   unsigned int epoch);
 void xd_mirror_unmap(unsigned int vpage);
+/* ... every guest page that shows RAM in [host, host + len) */
+void xd_mirror_unmap_ram(const void *host, size_t len);
 void xd_mirror_flush(void);
 /* The pages showing RAM in [host, host + len) become read-only. From any
  * thread. */

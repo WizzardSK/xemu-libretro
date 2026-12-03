@@ -623,7 +623,7 @@ static void __attribute__((noinline)) xemu_tbrate_tick(void)
 #if XD_AVAILABLE
 /* The same for a direct block's computed jump, whose target it remembers
  * when that is a direct block too (xd-glue.c). */
-const void *xd_lookup_tb_ptr(CPUArchState *env)
+const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from)
 {
     CPUState *cpu = env_cpu(env);
     uint64_t generation = xd_ret_cache_generation();
@@ -640,7 +640,10 @@ const void *xd_lookup_tb_ptr(CPUArchState *env)
     if (tb == NULL) {
         return tcg_code_gen_epilogue;
     }
-    if (s.cflags == cpu->tcg_cflags && QTAILQ_EMPTY(&cpu->breakpoints)) {
+    if (!tb->xd_entry) {
+        xd_left_by_lookup(env, from);
+    } else if (s.cflags == cpu->tcg_cflags &&
+               QTAILQ_EMPTY(&cpu->breakpoints)) {
         xd_ret_cache_put(generation, s.pc, s.flags, tb);
     }
     return tb->tc.ptr;

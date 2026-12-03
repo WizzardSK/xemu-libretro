@@ -144,6 +144,32 @@ void tlb_flush(CPUState *cpu);
 void tlb_flush_all_cpus_synced(CPUState *src_cpu);
 
 /**
+ * tlb_flush_watch_all_cpus_synced:
+ * @cpu: src CPU of the flush
+ *
+ * The same, for a caller that changed what RAM is watched
+ * (mem_access_callback_*) and nothing else: every entry is made again
+ * with its flags, and no address maps anything it did not map.
+ */
+void tlb_flush_watch_all_cpus_synced(CPUState *src_cpu);
+/* The same at once, for the CPU's own thread. */
+void tlb_flush_watch(CPUState *cpu);
+
+/**
+ * tlb_flush_guest:
+ * @cpu: CPU whose TLB should be flushed
+ *
+ * tlb_flush() for a flush the guest asked for (a control register it
+ * wrote): its page tables may map its addresses differently, nothing
+ * else changed. The caller ends with xd_tlb_revalidate() once the
+ * registers are as the guest set them.
+ */
+void tlb_flush_guest(CPUState *cpu);
+/* The direct CPU core's pages over RAM that is watched now are unmapped
+ * (system/physmem.c; the CPU owner's). */
+void mem_access_callback_xd_unmap(CPUState *cpu);
+
+/**
  * tlb_flush_page_by_mmuidx:
  * @cpu: CPU whose TLB should be flushed
  * @addr: virtual address of page to be flushed

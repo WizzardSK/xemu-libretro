@@ -97,6 +97,29 @@ typedef struct XDInsn {
     unsigned char opbyte;      /* ... it is a byte register */
 } XDInsn;
 
+/* Whether in is known never to fault: it has no memory operand, no use
+ * of the stack and is no division */
+static int xd_no_fault(const XDInsn *in)
+{
+    if (in->mem_read || in->mem_write) {
+        return 0;
+    }
+    switch (in->kind) {
+    case K_NONE:
+    case K_INCDEC:
+    case K_LEA:
+    case K_OPREG:
+    case K_XCHG_A:
+    case K_DF:
+        return 1;
+    case K_PASS:
+        return in->has_modrm && in->mod == 3 &&
+               !(in->map == 0 && (in->op == 0xF6 || in->op == 0xF7));
+    default:
+        return 0;
+    }
+}
+
 /* ------------------------------------------------------------ decoding */
 
 typedef struct XDDec {
@@ -817,6 +840,16 @@ static void e_call_env(XDEmit *e, XDAddr fn)
     e8(e, 0xD0);
 }
 
+/* The same with the block as the second argument */
+static void e_call_env_tb(XDEmit *e, XDAddr fn)
+{
+    /* mov rsi, tb / mov rdx, tb */
+    e8(e, 0x48);
+    e8(e, e->cfg->win64 ? 0xBA : 0xBE);
+    eaddr(e, e->b->tb);
+    e_call_env(e, fn);
+}
+
 /* jmp to an address near the code */
 static int e_jmp_abs(XDEmit *e, XDAddr to)
 {
@@ -1304,7 +1337,7 @@ ask:
     if (e->b->use_budget) {
         e_budget_publish(e);
     }
-    e_call_env(e, e->cfg->lookup);
+    e_call_env_tb(e, e->cfg->lookup);
     if (e->b->use_budget) {
         e_budget_reload(e);
     }
@@ -1374,7 +1407,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
     XDEmit *e = &em;
     unsigned int off = 0;
     unsigned int fix_budget[2], fix_quiet = 0, fix_moved = 0;
-    unsigned int stub[2];
+    unsigned int stub[2], count_fix[2];
     int n = 0, nfb = 0, nlv = 0, i, slot = 0;
     int ended = 0, stored = 0, flags_live = 1, flags_seen = 0, quiet_check;
     int max = b->max_insns;
@@ -1392,9 +1425,16 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             break;
         }
         b->insn_pc[n] = in->pc;
+        if (!flags_seen && !xd_no_fault(in)) {
+            /* an instruction that may fault before the flags are set
+             * anew: the fault is taken with the flags the block was
+             * entered with */
+            flags_seen = 1;
+        }
         if (in->fl && !flags_seen) {
             /* the flags the block is entered with are dead when its first
-             * instruction to touch them sets them all */
+             * instruction to touch them sets them all (and none could
+             * fault so far) */
             flags_seen = 1;
             flags_live = (in->fl & (F_R | F_A)) != F_A;
         }
@@ -1407,7 +1447,11 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             break;
         }
     }
-    if (n == 0) {
+    if (n == 0 || (!ended && n < max)) {
+        /* The block is taken whole or not at all: one that stopped at an
+         * instruction the translator leaves alone would hand the rest to
+         * the other translator every time it runs, and the guest's state
+         * with it, which costs more than the block saves. */
         return 0;
     }
     quiet_check = b->quiet == 2 && xd_quiet_checked(ins, n);
@@ -1422,6 +1466,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
     b->jmp_reset[0] = b->jmp_reset[1] = -1;
     b->chain[0] = b->chain[1] = -1;
     stub[0] = stub[1] = 0;
+    count_fix[0] = count_fix[1] = 0;
 
     /* From the code around: the CPU state to R14, the guest's to the
      * host's registers */
@@ -1652,12 +1697,28 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
     for (i = 0; i < nlv; i++) {
         e_patch32(e, lv[i].rel_at);
         if (lv[i].slot >= 0) {
+            unsigned int skip;
+
             stub[lv[i].slot] = e->n;
             b->chain[lv[i].slot] = (int)lv[i].rel_at;
             e_env_store_imm(e, cfg->off_eip, lv[i].pc);
             if (!e_call_abs(e, cfg->spill)) {
                 return 0;
             }
+            /* This way out is not to one of the translator's blocks. Now
+             * and then is fine; XD_LEAVES times, the block is better left
+             * to the other translator, with the blocks around it:
+             * sub dword [rip + count], 1; jnz over; left(env, tb) */
+            e8(e, 0x83);
+            e8(e, 0x2D);
+            count_fix[lv[i].slot] = e->n;
+            e32(e, 0);
+            e8(e, 0x01);
+            e8(e, 0x75);
+            skip = e->n;
+            e8(e, 0);
+            e_call_env_tb(e, cfg->left);
+            e->p[skip] = (unsigned char)(e->n - skip - 1);
             e8(e, 0xE9);
             b->jmp_insn[lv[i].slot] = (int)e->n;
             e32(e, 0);
@@ -1716,6 +1777,20 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             return 0;
         }
     }
+    /* the counts of the ways out, then of the computed jumps' */
+    for (i = 0; i < 2; i++) {
+        if (count_fix[i]) {
+            /* (the rel32 is followed by the instruction's immediate) */
+            unsigned int d = e->n - count_fix[i] - 5;
+
+            e->p[count_fix[i]] = (unsigned char)d;
+            e->p[count_fix[i] + 1] = (unsigned char)(d >> 8);
+        }
+        e32(e, XD_LEAVES);
+    }
+    e32(e, XD_LEAVES);
+    e32(e, 0);
+    e32(e, 0);
     e16(e, b->chain[0] > 0 ? (unsigned int)b->chain[0] : 0);
     e16(e, b->chain[1] > 0 ? (unsigned int)b->chain[1] : 0);
     e16(e, stub[0]);

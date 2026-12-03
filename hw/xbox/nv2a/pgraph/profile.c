@@ -323,6 +323,47 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color)
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
+/* With the surface list on: every 2D image blit (NV09F), by what it copies
+ * and the guard that sent it the CPU way at 1x instead of a GPU copy at the
+ * internal resolution (0: it was copied on the GPU) */
+typedef struct BlitNote {
+    int why;
+    unsigned op, bpp;
+    uint32_t src, dst;
+    unsigned sw, sh, dw, dh, w, h;
+    bool sswz, dswz;
+    uint64_t count;
+} BlitNote;
+static BlitNote blit_note[64];
+static int blit_note_n;
+
+void nv2a_blit_cpu_note(int why, unsigned op, uint32_t src, unsigned sw,
+                        unsigned sh, bool sswz, uint32_t dst, unsigned dw,
+                        unsigned dh, bool dswz, unsigned w, unsigned h,
+                        unsigned bpp)
+{
+    if (!qatomic_read(&nv2a_prof_surf_on)) {
+        return;
+    }
+    BlitNote n = { why, op, bpp, src, dst, sw, sh, dw, dh, w, h, sswz, dswz,
+                   1 };
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < blit_note_n; i++) {
+        BlitNote *e = &blit_note[i];
+        if (e->why == why && e->op == op && e->src == src && e->dst == dst &&
+            e->w == w && e->h == h && e->sw == sw && e->dw == dw) {
+            e->count++;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (blit_note_n < (int)ARRAY_SIZE(blit_note)) {
+        blit_note[blit_note_n++] = n;
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
 typedef struct SurfHandoff {
     uint32_t taddr, saddr;
     unsigned tw, th, taa, sw, sh, saa, cw, ch;
@@ -418,6 +459,7 @@ void nv2a_s2t_miss_reset(void)
     surf_cpu_n = 0;
     surf_1x_n = 0;
     surf_handoff_n = 0;
+    blit_note_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
@@ -459,6 +501,31 @@ void nv2a_s2t_miss_dump(FILE *f)
         fprintf(f, "# render targets evicted: none\n");
     }
     if (qatomic_read(&nv2a_prof_surf_on)) {
+        static const char *const blit_why[] = {
+            "copied on the GPU at the internal resolution",
+            "not a plain copy (operation)", "the source is no render target",
+            "the destination is no render target", "source and destination "
+            "are the same target", "a target is a depth one",
+            "the targets have different scales", "the source is swizzled",
+            "the destination is swizzled", "the targets have different formats",
+            "the blit's pixel size differs from a target's",
+            "the blit does not fit in the destination",
+        };
+        fprintf(f, "# 2D image blits (count over the run; how it was done; "
+                   "operation, source address and target size, destination "
+                   "address and target size, blit size, bytes per pixel)%s\n",
+                blit_note_n ? "" : ": none");
+        for (int i = 0; i < blit_note_n; i++) {
+            BlitNote *e = &blit_note[i];
+            fprintf(f, "blit %" PRIu64 " %s: op %u | src %08x %ux%u%s | dst "
+                       "%08x %ux%u%s | %ux%u, %u bpp\n",
+                    e->count,
+                    e->why >= 0 && e->why < (int)ARRAY_SIZE(blit_why)
+                        ? blit_why[e->why] : "?",
+                    e->op, e->src, e->sw, e->sh, e->sswz ? " swizzled" : "",
+                    e->dst, e->dw, e->dh, e->dswz ? " swizzled" : "", e->w,
+                    e->h, e->bpp);
+        }
         fprintf(f, "# render targets drawn at 1x by the Upscaling Threshold "
                    "(count of creations over the run; address, size, "
                    "color/zeta)%s\n", surf_1x_n ? "" : ": none");

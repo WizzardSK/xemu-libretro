@@ -125,23 +125,36 @@ void pgraph_vk_image_blit(NV2AState *d)
 
     /* An NV09F SRCCOPY between two cached surfaces is a GPU image copy,
      * VRAM to VRAM as on the hardware, not a download, memmove and upload;
-     * whatever the guards reject takes the CPU path below. */
+     * whatever the guards reject takes the CPU path below, at 1x, and with
+     * the profiler's surface list on is listed with the guard that rejected
+     * it (nv2a_blit_cpu_note, NNshi: the frame copies that lose the
+     * internal resolution in Breakdown, Onimusha and R: Racing Evolution) */
+    SurfaceBinding *gdst = pgraph_vk_surface_get(d, dest_addr);
+    const int why =
+        image_blit->operation != NV09F_SET_OPERATION_SRCCOPY ? 1 :
+        surf_src == NULL ? 2 :
+        gdst == NULL ? 3 :
+        gdst == surf_src ? 4 :
+        !surf_src->color || !gdst->color ? 5 :
+        surf_src->scale != gdst->scale ? 6 :
+        surf_src->swizzle ? 7 :
+        gdst->swizzle ? 8 :
+        surf_src->host_fmt.vk_format != gdst->host_fmt.vk_format ? 9 :
+        bytes_per_pixel != surf_src->fmt.bytes_per_pixel ||
+                bytes_per_pixel != gdst->fmt.bytes_per_pixel ? 10 :
+        !pgraph_blit_gpu_fits(d, dest_addr, bytes_per_pixel, surf_src->width,
+                              surf_src->height, surf_src->pitch, gdst->width,
+                              gdst->height, gdst->pitch) ? 11 :
+        0;
+    nv2a_blit_cpu_note(why, image_blit->operation, source_addr,
+                       surf_src ? surf_src->width : 0,
+                       surf_src ? surf_src->height : 0,
+                       surf_src ? surf_src->swizzle : false, dest_addr,
+                       gdst ? gdst->width : 0, gdst ? gdst->height : 0,
+                       gdst ? gdst->swizzle : false, image_blit->width,
+                       image_blit->height, bytes_per_pixel);
     {
-        SurfaceBinding *gdst;
-        if (image_blit->operation == NV09F_SET_OPERATION_SRCCOPY &&
-            surf_src != NULL &&
-            (gdst = pgraph_vk_surface_get(d, dest_addr)) != NULL &&
-            gdst != surf_src && surf_src->color && gdst->color &&
-            surf_src->scale == gdst->scale &&
-            !surf_src->swizzle && !gdst->swizzle &&
-            surf_src->host_fmt.vk_format == gdst->host_fmt.vk_format &&
-            bytes_per_pixel == surf_src->fmt.bytes_per_pixel &&
-            bytes_per_pixel == gdst->fmt.bytes_per_pixel &&
-            pgraph_blit_gpu_fits(d, dest_addr, bytes_per_pixel,
-                                 surf_src->width, surf_src->height,
-                                 surf_src->pitch, gdst->width, gdst->height,
-                                 gdst->pitch)) {
-
+        if (why == 0) {
             bool full_replace = image_blit->out_x == 0 &&
                                 image_blit->out_y == 0 &&
                                 image_blit->width == gdst->width &&

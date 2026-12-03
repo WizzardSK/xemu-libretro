@@ -78,6 +78,8 @@ extern "C" {
 #define XEMU_RENDERER_INFO_0_AR NULL
 #define OPTION_VAL_VULKAN_AR NULL
 #define OPTION_VAL_OPENGL_AR NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_AR NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_AR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_AR NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_AR NULL
 #define OPTION_VAL_4_3_AR NULL
@@ -101,6 +103,9 @@ extern "C" {
 #define OPTION_VAL_10_AR NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_AR NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_AR NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_AR NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_AR NULL
+#define OPTION_VAL_NEAREST_AR "أقرب جوار"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_AR NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_AR NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_AR "الأصل"
@@ -108,11 +113,6 @@ extern "C" {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_AR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_AR NULL
 #define OPTION_VAL_16_AR NULL
-#define OPTION_VAL_HDTV_AR NULL
-#define OPTION_VAL_COMPOSITE_AR NULL
-#define OPTION_VAL_SVIDEO_AR NULL
-#define OPTION_VAL_SCART_AR NULL
-#define OPTION_VAL_VGA_AR NULL
 #define XEMU_AUDIO_THREAD_LABEL_AR NULL
 #define XEMU_AUDIO_THREAD_INFO_0_AR NULL
 #define XEMU_USE_DSP_LABEL_AR NULL
@@ -137,6 +137,8 @@ extern "C" {
 #define XEMU_PROF_SURF_INFO_0_AR NULL
 #define XEMU_PROF_PACING_LABEL_AR NULL
 #define XEMU_PROF_PACING_INFO_0_AR NULL
+#define XEMU_PROF_HDD_LABEL_AR NULL
+#define XEMU_PROF_HDD_INFO_0_AR NULL
 #define XEMU_CPU_BOOST_LABEL_AR NULL
 #define XEMU_CPU_BOOST_INFO_0_AR NULL
 #define XEMU_HARD_FPU_LABEL_AR NULL
@@ -153,10 +155,14 @@ extern "C" {
 #define OPTION_VAL_FRONTEND_AR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_AR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_AR NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_AR NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_AR NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_AR NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_AR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_AR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_AR NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_AR NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_AR NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_AR NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_AR NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_AR NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_AR NULL
 #define XEMU_RUMBLE_P1_LABEL_AR NULL
 #define XEMU_RUMBLE_P1_INFO_0_AR NULL
 #define XEMU_RUMBLE_P2_LABEL_AR NULL
@@ -350,6 +356,20 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_AR,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_AR,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -449,6 +469,22 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_AR,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_AR,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_AR },
+            { "nearest", OPTION_VAL_NEAREST_AR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -651,6 +687,20 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_AR,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_AR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_AR,
         NULL,
@@ -728,33 +778,65 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_AR,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_AR,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_AR,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_AR,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_AR,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_AR,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_AR,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_AR,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_AR,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_AR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_AR,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_AR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -1032,6 +1114,8 @@ struct retro_core_options_v2 options_ar = {
 #define XEMU_RENDERER_INFO_0_AST NULL
 #define OPTION_VAL_VULKAN_AST NULL
 #define OPTION_VAL_OPENGL_AST NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_AST NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_AST NULL
 #define XEMU_VIDEO_ASPECT_LABEL_AST NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_AST NULL
 #define OPTION_VAL_4_3_AST NULL
@@ -1055,6 +1139,9 @@ struct retro_core_options_v2 options_ar = {
 #define OPTION_VAL_10_AST NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_AST NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_AST NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_AST NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_AST NULL
+#define OPTION_VAL_NEAREST_AST NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_AST "Filtru anisotrópicu"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_AST NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_AST NULL
@@ -1062,11 +1149,6 @@ struct retro_core_options_v2 options_ar = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_AST "x4"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_AST "x8"
 #define OPTION_VAL_16_AST "x16"
-#define OPTION_VAL_HDTV_AST NULL
-#define OPTION_VAL_COMPOSITE_AST NULL
-#define OPTION_VAL_SVIDEO_AST NULL
-#define OPTION_VAL_SCART_AST NULL
-#define OPTION_VAL_VGA_AST NULL
 #define XEMU_AUDIO_THREAD_LABEL_AST NULL
 #define XEMU_AUDIO_THREAD_INFO_0_AST NULL
 #define XEMU_USE_DSP_LABEL_AST NULL
@@ -1091,6 +1173,8 @@ struct retro_core_options_v2 options_ar = {
 #define XEMU_PROF_SURF_INFO_0_AST NULL
 #define XEMU_PROF_PACING_LABEL_AST NULL
 #define XEMU_PROF_PACING_INFO_0_AST NULL
+#define XEMU_PROF_HDD_LABEL_AST NULL
+#define XEMU_PROF_HDD_INFO_0_AST NULL
 #define XEMU_CPU_BOOST_LABEL_AST NULL
 #define XEMU_CPU_BOOST_INFO_0_AST NULL
 #define XEMU_HARD_FPU_LABEL_AST NULL
@@ -1107,10 +1191,14 @@ struct retro_core_options_v2 options_ar = {
 #define OPTION_VAL_FRONTEND_AST NULL
 #define XEMU_VK_LOST_REPORT_LABEL_AST NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_AST NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_AST NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_AST NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_AST NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_AST NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_AST NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_AST NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_AST NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_AST NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_AST NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_AST NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_AST NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_AST NULL
 #define XEMU_RUMBLE_P1_LABEL_AST NULL
 #define XEMU_RUMBLE_P1_INFO_0_AST NULL
 #define XEMU_RUMBLE_P2_LABEL_AST NULL
@@ -1304,6 +1392,20 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_AST,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_AST,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -1403,6 +1505,22 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_AST,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_AST,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_AST },
+            { "nearest", OPTION_VAL_NEAREST_AST },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -1605,6 +1723,20 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_AST,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_AST,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_AST,
         NULL,
@@ -1682,33 +1814,65 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_AST,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_AST,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_AST,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_AST,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_AST,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_AST,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_AST,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_AST,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_AST,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_AST,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_AST,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_AST,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -1986,6 +2150,8 @@ struct retro_core_options_v2 options_ast = {
 #define XEMU_RENDERER_INFO_0_BE NULL
 #define OPTION_VAL_VULKAN_BE NULL
 #define OPTION_VAL_OPENGL_BE NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_BE NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_BE NULL
 #define XEMU_VIDEO_ASPECT_LABEL_BE NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_BE NULL
 #define OPTION_VAL_4_3_BE NULL
@@ -2009,6 +2175,9 @@ struct retro_core_options_v2 options_ast = {
 #define OPTION_VAL_10_BE NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_BE NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_BE NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_BE "Згладжванне тэкстур"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_BE NULL
+#define OPTION_VAL_NEAREST_BE "Метад бліжэйшага суседа"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_BE "Анізатропнае фільтраванне"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_BE NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_BE "Родная"
@@ -2016,11 +2185,6 @@ struct retro_core_options_v2 options_ast = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_BE NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_BE NULL
 #define OPTION_VAL_16_BE NULL
-#define OPTION_VAL_HDTV_BE NULL
-#define OPTION_VAL_COMPOSITE_BE "Кампазітны"
-#define OPTION_VAL_SVIDEO_BE NULL
-#define OPTION_VAL_SCART_BE NULL
-#define OPTION_VAL_VGA_BE NULL
 #define XEMU_AUDIO_THREAD_LABEL_BE NULL
 #define XEMU_AUDIO_THREAD_INFO_0_BE NULL
 #define XEMU_USE_DSP_LABEL_BE NULL
@@ -2045,6 +2209,8 @@ struct retro_core_options_v2 options_ast = {
 #define XEMU_PROF_SURF_INFO_0_BE NULL
 #define XEMU_PROF_PACING_LABEL_BE NULL
 #define XEMU_PROF_PACING_INFO_0_BE NULL
+#define XEMU_PROF_HDD_LABEL_BE NULL
+#define XEMU_PROF_HDD_INFO_0_BE NULL
 #define XEMU_CPU_BOOST_LABEL_BE NULL
 #define XEMU_CPU_BOOST_INFO_0_BE NULL
 #define XEMU_HARD_FPU_LABEL_BE NULL
@@ -2061,10 +2227,14 @@ struct retro_core_options_v2 options_ast = {
 #define OPTION_VAL_FRONTEND_BE NULL
 #define XEMU_VK_LOST_REPORT_LABEL_BE NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_BE NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_BE NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_BE NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_BE NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_BE NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_BE NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_BE NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_BE NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_BE NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_BE NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_BE NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_BE NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_BE NULL
 #define XEMU_RUMBLE_P1_LABEL_BE NULL
 #define XEMU_RUMBLE_P1_INFO_0_BE NULL
 #define XEMU_RUMBLE_P2_LABEL_BE NULL
@@ -2258,6 +2428,20 @@ struct retro_core_option_v2_definition option_defs_be[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_BE,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_BE,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -2357,6 +2541,22 @@ struct retro_core_option_v2_definition option_defs_be[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_BE,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_BE,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_BE },
+            { "nearest", OPTION_VAL_NEAREST_BE },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -2559,6 +2759,20 @@ struct retro_core_option_v2_definition option_defs_be[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_BE,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_BE,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_BE,
         NULL,
@@ -2636,33 +2850,65 @@ struct retro_core_option_v2_definition option_defs_be[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_BE,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_BE,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_BE,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_BE,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_BE,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_BE,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_BE,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_BE,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_BE,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_BE,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_BE,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_BE,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -2940,6 +3186,8 @@ struct retro_core_options_v2 options_be = {
 #define XEMU_RENDERER_INFO_0_BG NULL
 #define OPTION_VAL_VULKAN_BG NULL
 #define OPTION_VAL_OPENGL_BG NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_BG NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_BG NULL
 #define XEMU_VIDEO_ASPECT_LABEL_BG NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_BG NULL
 #define OPTION_VAL_4_3_BG NULL
@@ -2963,6 +3211,9 @@ struct retro_core_options_v2 options_be = {
 #define OPTION_VAL_10_BG NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_BG NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_BG NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_BG NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_BG NULL
+#define OPTION_VAL_NEAREST_BG NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_BG NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_BG NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_BG NULL
@@ -2970,11 +3221,6 @@ struct retro_core_options_v2 options_be = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_BG NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_BG NULL
 #define OPTION_VAL_16_BG NULL
-#define OPTION_VAL_HDTV_BG NULL
-#define OPTION_VAL_COMPOSITE_BG NULL
-#define OPTION_VAL_SVIDEO_BG NULL
-#define OPTION_VAL_SCART_BG NULL
-#define OPTION_VAL_VGA_BG NULL
 #define XEMU_AUDIO_THREAD_LABEL_BG NULL
 #define XEMU_AUDIO_THREAD_INFO_0_BG NULL
 #define XEMU_USE_DSP_LABEL_BG NULL
@@ -2999,6 +3245,8 @@ struct retro_core_options_v2 options_be = {
 #define XEMU_PROF_SURF_INFO_0_BG NULL
 #define XEMU_PROF_PACING_LABEL_BG NULL
 #define XEMU_PROF_PACING_INFO_0_BG NULL
+#define XEMU_PROF_HDD_LABEL_BG NULL
+#define XEMU_PROF_HDD_INFO_0_BG NULL
 #define XEMU_CPU_BOOST_LABEL_BG NULL
 #define XEMU_CPU_BOOST_INFO_0_BG NULL
 #define XEMU_HARD_FPU_LABEL_BG NULL
@@ -3015,10 +3263,14 @@ struct retro_core_options_v2 options_be = {
 #define OPTION_VAL_FRONTEND_BG NULL
 #define XEMU_VK_LOST_REPORT_LABEL_BG NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_BG NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_BG NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_BG NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_BG NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_BG NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_BG NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_BG NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_BG NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_BG NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_BG NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_BG NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_BG NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_BG NULL
 #define XEMU_RUMBLE_P1_LABEL_BG NULL
 #define XEMU_RUMBLE_P1_INFO_0_BG NULL
 #define XEMU_RUMBLE_P2_LABEL_BG NULL
@@ -3212,6 +3464,20 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_BG,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_BG,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -3311,6 +3577,22 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_BG,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_BG,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_BG },
+            { "nearest", OPTION_VAL_NEAREST_BG },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -3513,6 +3795,20 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_BG,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_BG,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_BG,
         NULL,
@@ -3590,33 +3886,65 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_BG,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_BG,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_BG,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_BG,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_BG,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_BG,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_BG,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_BG,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_BG,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_BG,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_BG,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_BG,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -3856,11 +4184,11 @@ struct retro_core_options_v2 options_bg = {
 /* RETRO_LANGUAGE_CA */
 
 #define CATEGORY_SYSTEM_LABEL_CA "Sistema (Cal reiniciar)"
-#define CATEGORY_SYSTEM_INFO_0_CA NULL
+#define CATEGORY_SYSTEM_INFO_0_CA "La màquina en si: memòria, xarxa, arrencada i CPU. Capturat en iniciar-se el contingut (executa «Trim» al disc dur en tancar-se)."
 #define CATEGORY_VIDEO_LABEL_CA "Vídeo"
 #define CATEGORY_VIDEO_INFO_0_CA "Configura el renderitzat de vídeo."
 #define CATEGORY_DEBUG_LABEL_CA "Depurador"
-#define CATEGORY_DEBUG_INFO_0_CA NULL
+#define CATEGORY_DEBUG_INFO_0_CA "El perfilador i els interruptors per trobar què alenteix o trenca un joc: els camins ràpids de la CPU i la GPU i els detalls del renderitzador. Millor deixar-los tal com estan si no."
 #define CATEGORY_AUDIO_LABEL_CA "Àudio"
 #define CATEGORY_AUDIO_INFO_0_CA "Configura l'emulació de vídeo."
 #define CATEGORY_CONTROLS_LABEL_CA NULL
@@ -3877,7 +4205,7 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_SKIP_BOOT_ANIM_LABEL_CA "Omet animació d'inici"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_CA "Omet l'animació inicial de Xbox."
 #define XEMU_LANGUAGE_LABEL_CA "Idioma del sistema"
-#define XEMU_LANGUAGE_INFO_0_CA NULL
+#define XEMU_LANGUAGE_INFO_0_CA "L'idioma que la configuració de la consola proporciona als jocs, en lloc de la configuració del tauler de control. El tauler de control manté l'idioma emmagatzemat a l'EEPROM. L'opció «Auto» correspon a l'idioma de RetroArch si la Xbox el té definit; en cas contrari, s'utilitza l'anglès."
 #define OPTION_VAL_AUTO_CA "Automàtic"
 #define OPTION_VAL_ENGLISH_CA "Anglès"
 #define OPTION_VAL_JAPANESE_CA "Japonès"
@@ -3889,13 +4217,15 @@ struct retro_core_options_v2 options_bg = {
 #define OPTION_VAL_CHINESE_CA "Xinès"
 #define OPTION_VAL_PORTUGUESE_CA "Portuguès"
 #define XEMU_HDD_TRIM_LABEL_CA "Executar TRIM al disc dur en tancar"
-#define XEMU_HDD_TRIM_INFO_0_CA "En tancar el joc, es buiden les particions de memòria cau X, Y i Z del disc dur (els jocs les tornen a formatar quan les necessiten) i es reescriu la imatge eliminant l'espai no utilitzat, de manera que el fitxer es redueix. Durant el procés, es requereix una quantitat d'espai lliure equivalent a la mida de les dades de la imatge. Aquesta operació s'omet si la imatge conté un estat desat (*savestate*). Es duu a terme en tancar el joc, no pas en iniciar-lo la vegada següent."
+#define XEMU_HDD_TRIM_INFO_0_CA "En tancar el contingut, es buiden les particions de memòria cau X, Y i Z de la imatge del disc dur comú (xbox_hdd.qcow2) i es reescriu sense l'espai no utilitzat, de manera que el fitxer es redueix. Els jocs emmagatzemen les seves memòries cau en imatges pròpies (system/xemu/cache) i ja no utilitzen aquestes particions; per tant, aquest procés no les afecta. La memòria cau d'un joc s'esborra eliminant el fitxer corresponent en aquesta ubicació. Les partides desades a E: i F: es mantenen. Durant el procés, es requereix una quantitat d'espai lliure equivalent a la mida de les dades contingudes a la imatge. Aquesta operació s'omet si la imatge conté un estat desat (*savestate*). Es duu a terme en tancar el contingut, no en iniciar-lo la propera vegada."
 #define XEMU_RENDERER_LABEL_CA "API de gràfics (Cal reiniciar)"
 #define XEMU_RENDERER_INFO_0_CA "El motor de renderització utilitzat per dibuixar la GPU emulada. Vulkan és l'opció predeterminada; OpenGL és l'alternativa per als controladors en què Vulkan no funciona correctament. Els canvis s'apliquen després de reiniciar RetroArch. Android utilitza sempre Vulkan, mentre que macOS utilitza sempre OpenGL."
 #define OPTION_VAL_VULKAN_CA NULL
 #define OPTION_VAL_OPENGL_CA NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_CA NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_CA NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CA "Relació d'aspecte del sistema (Cal reiniciar)"
-#define XEMU_VIDEO_ASPECT_INFO_0_CA NULL
+#define XEMU_VIDEO_ASPECT_INFO_0_CA "La configuració de la forma de la pantalla determina què comuniquen els paràmetres de vídeo de la consola als jocs, en lloc d'utilitzar la configuració del tauler. En format 16:9, els jocs compatibles amb pantalla panoràmica s'executen en format panoràmic; en 4:3, s'executen en 4:3. Tria l'opció que correspongui a la forma de la teva pantalla. L'opció «Letterbox» aplica el format 4:3 del tauler, però mostra els jocs panoràmics amb bandes negres a la part superior i inferior. L'opció «Tauler» manté la configuració pròpia del tauler."
 #define OPTION_VAL_4_3_CA NULL
 #define OPTION_VAL_16_9_CA NULL
 #define OPTION_VAL_LETTERBOX_CA "Format bústia"
@@ -3916,25 +4246,23 @@ struct retro_core_options_v2 options_bg = {
 #define OPTION_VAL_9_CA NULL
 #define OPTION_VAL_10_CA NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_CA "Llindar d'escalat"
-#define XEMU_SCALE_THRESHOLD_INFO_0_CA NULL
+#define XEMU_SCALE_THRESHOLD_INFO_0_CA "Amb una Escala de Resolució Interna superior a 1x, els objectius de renderització el costat més gran dels quals és igual o inferior a aquesta mida es dibuixen a 1x. Els buffers petits, com ara les passades de floració, glow o reflexió, coincideixen amb l'aspecte original en lloc de convertir-se en artefactes nítids i en blocs. Només Vulkan. Canviar-la reconstrueix els objectius de renderització."
+#define XEMU_TEXTURE_UPSCALING_LABEL_CA "Filtratge de textures"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_CA "Com es filtren les textures, independentment de l'escala de resolució interna. L'opció «Auto» utilitza el filtre que sol·licita el joc. L'opció «Veí més proper» (Nearest Neighbor) llegeix cada textura sense filtrar —tant si està ampliada com reduïda (es mantenen els *mipmaps*)—, a excepció dels objectius de renderització propis del joc (efectes *bloom*, desenfocament, la imatge 3D); es tracta d'una opció de prova per distingir els artefactes causats pel mostreig bilineal —com ara els que apareixen a les vores de les textures— de la resta. Només per a Vulkan."
+#define OPTION_VAL_NEAREST_CA "Veí més proper"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_CA "Filtre anisotròpic"
-#define XEMU_ANISOTROPIC_FILTERING_INFO_0_CA NULL
+#define XEMU_ANISOTROPIC_FILTERING_INFO_0_CA "El filtratge menys anisotròpic que obtenen les textures filtrades suaument del joc, cosa que manté les textures amb una inclinació nítida. El natiu deixa les textures pròpies del joc, que per a la majoria de jocs d'Xbox no n'hi ha."
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_CA "Nativa"
 #define OPTION_VAL_2_XEMU_ANISOTROPIC_FILTERING_CA NULL
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CA NULL
 #define OPTION_VAL_16_CA NULL
-#define OPTION_VAL_HDTV_CA NULL
-#define OPTION_VAL_COMPOSITE_CA "Composició"
-#define OPTION_VAL_SVIDEO_CA NULL
-#define OPTION_VAL_SCART_CA NULL
-#define OPTION_VAL_VGA_CA NULL
 #define XEMU_AUDIO_THREAD_LABEL_CA "Fil d'àudio (Cal reiniciar)"
 #define XEMU_AUDIO_THREAD_INFO_0_CA "Passa el so al fil d'àudio de RetroArch mentre l'APU el mescla, mentre el reprodueix de manera independent, en comptes de fer-ho amb un fotograma per fotograma: el so continua mentre els fotogrames s'aturen, com mentre els shaders compilen. Les compilacions de RetroArch anteriors al novembre del 2026 alenteixen el seu menú amb aquest valor quan la velocitat de fotogrames del menú (limitació de fotogrames) és la velocitat de visualització; allà, configureu-la a la velocitat de contingut."
 #define XEMU_USE_DSP_LABEL_CA "Emulació de APU DSP"
-#define XEMU_USE_DSP_INFO_0_CA NULL
+#define XEMU_USE_DSP_INFO_0_CA "Emula el DSP de l'APU, que reprodueix els efectes dels jocs, la reverberació i gran part de la música: sense això, el so resulta pla. Té efecte immediatament."
 #define XEMU_DSP_JIT_LABEL_CA NULL
-#define XEMU_DSP_JIT_INFO_0_CA NULL
+#define XEMU_DSP_JIT_INFO_0_CA "Executa els programes de l'emulació del DSP de l'APU com a codi compilat en lloc d'interpretar-los; és més ràpid, com el JIT del DSP en la versió autònoma. Només té efecte si l'emulació del DSP de l'APU està activada. S'aplica en iniciar el contingut."
 #define XEMU_HRTF_LABEL_CA NULL
 #define XEMU_HRTF_INFO_0_CA "Situa les veus 3D dels jocs que les utilitzen mitjançant funcions de transferència relacionades amb el cap —tal com es fa a la consola—, tant per a auriculars com per a altaveus estèreo."
 #define XEMU_VP_WORKERS_LABEL_CA "Fils del processador de veu (Cal reiniciar)"
@@ -3942,37 +4270,43 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_MSPF_OVERLAY_LABEL_CA "Perfil (F10)"
 #define XEMU_MSPF_OVERLAY_INFO_0_CA NULL
 #define XEMU_PROF_VCPU_LABEL_CA "Perfil: vCPU"
-#define XEMU_PROF_VCPU_INFO_0_CA NULL
+#define XEMU_PROF_VCPU_INFO_0_CA "Windows: amb el perfilador activat, es prenen mostres dels punts on l'emulació de la CPU inverteix el temps (fet que alenteix lleugerament l'execució); en desactivar-lo, es registren les proporcions al registre (log) de RetroArch i cada mostra individual al fitxer de perfilat. Consulteu la informació sobre l'activació del perfilador."
 #define XEMU_PROF_PFIFO_LABEL_CA "Perfil: PFIFO/PGRAPH"
-#define XEMU_PROF_PFIFO_INFO_0_CA NULL
+#define XEMU_PROF_PFIFO_INFO_0_CA "Windows: amb el perfilador activat, el fil de la GPU (el *pushbuffer* i el renderitzador) es mostreja juntament amb l'emulació de la CPU; el fitxer de perfilatge inclou una secció específica per a la GPU —després de la de la CPU— que detalla on inverteix el temps i què espera. Consulteu la informació sobre l'activació del perfilador."
 #define XEMU_PROF_COUNTERS_LABEL_CA "Perfil: Comptador de renderitzador"
-#define XEMU_PROF_COUNTERS_INFO_0_CA NULL
+#define XEMU_PROF_COUNTERS_INFO_0_CA "El fitxer de perfil acaba amb els comptadors del renderitzador per segon durant l'execució: operacions de dibuix, vinculacions de *pipeline* i *shaders*, càrregues de textures, descàrregues de superfícies i sincronitzacions amb la GPU amfitriona, incloent-ne el motiu."
 #define XEMU_PROF_S2T_LABEL_CA "Perfil: Objectius de renderitzadors perduts"
-#define XEMU_PROF_S2T_INFO_0_CA NULL
-#define XEMU_PROF_SURF_LABEL_CA NULL
-#define XEMU_PROF_SURF_INFO_0_CA NULL
+#define XEMU_PROF_S2T_INFO_0_CA "Vulkan: el fitxer de perfil llista les textures que es troben a la memòria on el joc realitza el renderitzat, però que no s'obtenen d'aquest objectiu de renderitzat (sinó que passen per la memòria RAM, la qual cosa és lenta); per a cada cas, s'indica el recompte, així com l'adreça, el format, la mida i el *pitch* tant de la textura com de l'objectiu de renderitzat."
+#define XEMU_PROF_SURF_LABEL_CA "Perfil: Descàrregues i Pujades"
+#define XEMU_PROF_SURF_INFO_0_CA "Vulkan: el fitxer de perfil enumera els objectius de renderització llegits a la RAM i escrits a la GPU, per la part del renderitzador que ho va sol·licitar, amb l'adreça, la mida i el format de cada objectiu de renderització. També els objectius de renderització destituïts, amb el motiu i l'objectiu que els va substituir."
 #define XEMU_PROF_PACING_LABEL_CA "Perfil: Espaiat de fotogrames"
-#define XEMU_PROF_PACING_INFO_0_CA NULL
+#define XEMU_PROF_PACING_INFO_0_CA "Amb el perfilador activat, el nucli registra el moment de cada fotograma que el joc genera i de cada fotograma que lliura a RetroArch; també indica quants fotogrames nous del joc conté cadascun, quan va començar la seva execució i quant de temps va esperar el joc i el renderitzador. El fitxer de perfilat inclou els histogrames dels intervals, els intervals més llargs i el registre de cada fotograma. Consulteu la informació sobre el moment en què s'activa el perfilador."
+#define XEMU_PROF_HDD_LABEL_CA "Perfil: Memòria cau del joc"
+#define XEMU_PROF_HDD_INFO_0_CA "El fitxer de perfil acaba indicant què ha fet el joc amb les seves particions de memòria cau X, Y i Z durant l'execució (expressat en MB per a cadascuna): lectures, lectures en què la imatge de la memòria cau no conté res (mai no s'hi ha escrit, com passa quan un joc no troba la memòria cau que havia escrit anteriorment), escriptures i operacions de posada a zero."
 #define XEMU_CPU_BOOST_LABEL_CA "Accelerar el xip (Cal reiniciar)"
-#define XEMU_CPU_BOOST_INFO_0_CA NULL
-#define XEMU_HARD_FPU_LABEL_CA NULL
-#define XEMU_HARD_FPU_INFO_0_CA NULL
+#define XEMU_CPU_BOOST_INFO_0_CA "Camins més ràpids per a la CPU convidada i el processador d'àudio: SSE natiu i una memòria cau de salts més àmplia. Desactiveu-ho si un joc presenta problemes. S'aplica en iniciar el contingut."
+#define XEMU_HARD_FPU_LABEL_CA "Emulació del maquinari FPU (Cal reiniciar)"
+#define XEMU_HARD_FPU_INFO_0_CA "Fes servir l'emulació x87 per amfitrió FPU. Més ràpid però pot tenir imprecisions. Té efecte quan inicia el contingut."
 #define XEMU_VK_FAST_PATHS_LABEL_CA "Rutes ràpides de Vulkan (Cal reiniciar)"
 #define XEMU_VK_FAST_PATHS_INFO_0_CA "Actualment només s'ha confirmat que funciona amb targetes gràfiques Nvidia, però no funciona amb AMD. Afecta la velocitat de compilació de shaders a Vulkan. \"Tot\" és el més ràpid però pot fer que alguns jocs es facin fallar. \"Auto\" és Cap a les targetes gràfiques AMD i Tot a les altres."
 #define OPTION_VAL_ALL_CA "Tots"
 #define OPTION_VAL_NO_GPL_CA "No hi ha llibreries de pipeline"
 #define OPTION_VAL_NO_DYN_CA "Sense estats dinàmics"
 #define OPTION_VAL_NONE_CA "Cap"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_CA NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_CA NULL
+#define XEMU_VK_RENDERER_QUEUE_LABEL_CA "Vulkan: Cua de renderització (Cal reiniciar)"
+#define XEMU_VK_RENDERER_QUEUE_INFO_0_CA "Indica on envia la feina a la GPU el motor de renderització, en el cas que la GPU disposi d'una segona cua dins de la família de cues de RetroArch. L'opció «Own» utilitza aquesta segona cua, de manera que el motor de renderització no ha d'esperar mentre RetroArch realitza la presentació. L'opció «RetroArch's» comparteix la cua de RetroArch; s'utilitza per a eines de captura de fotogrames (com ara RenderDoc) que potser no admeten l'ús de dues cues. Aquesta configuració s'aplica en iniciar el contingut."
 #define OPTION_VAL_OWN_CA "Propi"
 #define OPTION_VAL_FRONTEND_CA NULL
-#define XEMU_VK_LOST_REPORT_LABEL_CA NULL
-#define XEMU_VK_LOST_REPORT_INFO_0_CA NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_CA "Escalat amb desplaçament subpíxel"
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_CA "Amb una escala de resolució interna superior a 1x, desplaça la imatge una fracció de píxel de manera que els píxels de la resolució més alta s'alineïn amb els originals. Soluciona l'efecte fantasma i les unions visibles en alguns jocs (Jade Empire, Blinx), però en fa fallar d'altres (Splinter Cell). L'opció desactivada manté el comportament anterior."
-#define XEMU_TLB_SKIP_IDLE_LABEL_CA "Omet els modes TLB inactius"
-#define XEMU_TLB_SKIP_IDLE_INFO_0_CA NULL
+#define XEMU_VK_LOST_REPORT_LABEL_CA "Vulkan: Informe de dispositiu perdut (Cal reiniciar)"
+#define XEMU_VK_LOST_REPORT_INFO_0_CA "Quan es perd la GPU (VK_ERROR_DEVICE_LOST), escriu a system/xemu/xemu_device_lost.txt: la crida que ha fallat, els darrers enviaments i la feina que estava fent la GPU quan es va perdre. El renderitzador marca cada pas de dibuix, esborrat, càrrega, conversió i renderització a la memòria de la GPU (marcadors de memòria intermèdia d'AMD, punts de control d'Nvidia) i afegeix la descripció de l'error del controlador on n'hi ha. Alenteix una mica la renderització. Es pren quan s'inicia el contingut."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CA "Omet les etapes de textura inactives"
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CA "Les textures de les etapes que el *pixel shader* del joc ha desactivat no es vinculen. Vincular-ne una pot fer que l'emulador copiï a la memòria convidada una textura que se superposa a un element acabat de renderitzar, i que després esperi la GPU —cosa que el Carve fa pràcticament en cada operació de dibuix—, fet que permet passar d'uns 20-30 fps a 50-65 fps (sense límit). L'efecte és immediat."
+#define XEMU_VK_REMAP_RANGE_LABEL_CA "Copia només els vèrtexs dibuixats"
+#define XEMU_VK_REMAP_RANGE_INFO_0_CA "Vulkan: atributs de vèrtex que la GPU no pot llegir, ja que es reempaqueten en un buffer per a cada operació de dibuix. Si està activat, només es copien i s'assigna espai als vèrtexs compresos entre l'índex més baix i el més alt de l'operació de dibuix; si està desactivat, es processen tots els vèrtexs des del primer, tal com es feia abans. En el cas de Driv3r, es va passar d'uns 22 a 52 fps. Els canvis s'apliquen a l'instant."
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_CA "Desplaçament de mig píxel"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_CA "Amb una escala de resolució interna superior a 1x, els vèrtexs de les primitives 2D planes (interfície d'usuari, menús, imatges a pantalla completa i passades) que el joc situa a mig píxel es desplacen de manera que les seves vores cobreixin els mateixos píxels que cobririen a 1x: així s'eviten juntures fines, buits o línies duplicades en barres, bandes negres i imatges alineades amb la pantalla. La textura es manté al seu lloc. Canviar aquest paràmetre comporta la compilació de nous *shaders*."
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_CA "Mostreig 2D nadiu"
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_CA "Amb una escala de resolució interna superior a 1x, els elements 2D plans i sense rotació (interfície d'usuari, menús, text, imatges a pantalla completa) llegeixen les seves textures al centre del píxel original 1x; d'aquesta manera, es mostren els mateixos tèxels que el joc presentaria a 1x: no hi ha text desplaçat mig píxel, ni es produeixen filtracions de vores provinents d'imatges veïnes en un atles de textures. Pel que fa als objectius de renderització propis del joc i als efectes amb fusió additiva (resplendors, llums), aquests es llegeixen tal com sol·licita el joc. Canviar aquest paràmetre comporta la compilació de nous *shaders*."
 #define XEMU_RUMBLE_P1_LABEL_CA "Vibració (Jugador 1)"
 #define XEMU_RUMBLE_P1_INFO_0_CA "El comandament del jugador 1 vibra, tant amb els jocs d'Xbox com gràcies a la retroalimentació de força d'un joc de curses per a Chihiro. Si està apagat, no vibra en cap dels dos casos."
 #define XEMU_RUMBLE_P2_LABEL_CA "Vibració (Jugador 2)"
@@ -4166,6 +4500,20 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_CA,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_CA,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -4265,6 +4613,22 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_CA,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_CA,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_CA },
+            { "nearest", OPTION_VAL_NEAREST_CA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -4467,6 +4831,20 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_CA,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_CA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_CA,
         NULL,
@@ -4544,33 +4922,65 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_CA,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_CA,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_CA,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_CA,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_CA,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CA,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_CA,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_CA,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_CA,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_CA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_CA,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_CA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -4848,6 +5258,8 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_RENDERER_INFO_0_CHS "用于绘制模拟 GPU 的渲染器。默认为 Vulkan；当驱动程序无法正常运行 Vulkan 时可回退使用 OpenGL。在重启 RetroArch 后生效。Android 始终使用 Vulkan，macOS 始终使用 OpenGL。"
 #define OPTION_VAL_VULKAN_CHS NULL
 #define OPTION_VAL_OPENGL_CHS NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_CHS NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_CHS NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CHS NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_CHS NULL
 #define OPTION_VAL_4_3_CHS NULL
@@ -4871,6 +5283,9 @@ struct retro_core_options_v2 options_ca = {
 #define OPTION_VAL_10_CHS NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_CHS NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_CHS NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_CHS "纹理过滤"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_CHS NULL
+#define OPTION_VAL_NEAREST_CHS "最近邻"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_CHS "各向异性过滤"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_CHS NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_CHS "原生"
@@ -4878,11 +5293,6 @@ struct retro_core_options_v2 options_ca = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CHS NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CHS NULL
 #define OPTION_VAL_16_CHS NULL
-#define OPTION_VAL_HDTV_CHS "高清电视 (HDTV)"
-#define OPTION_VAL_COMPOSITE_CHS "复合"
-#define OPTION_VAL_SVIDEO_CHS "S-端子"
-#define OPTION_VAL_SCART_CHS NULL
-#define OPTION_VAL_VGA_CHS NULL
 #define XEMU_AUDIO_THREAD_LABEL_CHS "独立音频线程 (需重启)"
 #define XEMU_AUDIO_THREAD_INFO_0_CHS NULL
 #define XEMU_USE_DSP_LABEL_CHS NULL
@@ -4907,6 +5317,8 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_PROF_SURF_INFO_0_CHS NULL
 #define XEMU_PROF_PACING_LABEL_CHS NULL
 #define XEMU_PROF_PACING_INFO_0_CHS NULL
+#define XEMU_PROF_HDD_LABEL_CHS NULL
+#define XEMU_PROF_HDD_INFO_0_CHS NULL
 #define XEMU_CPU_BOOST_LABEL_CHS NULL
 #define XEMU_CPU_BOOST_INFO_0_CHS NULL
 #define XEMU_HARD_FPU_LABEL_CHS NULL
@@ -4923,10 +5335,14 @@ struct retro_core_options_v2 options_ca = {
 #define OPTION_VAL_FRONTEND_CHS NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CHS NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CHS NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_CHS NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_CHS NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_CHS NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_CHS NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CHS NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHS NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_CHS NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_CHS NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_CHS "半像素偏移值"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_CHS NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_CHS NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_CHS NULL
 #define XEMU_RUMBLE_P1_LABEL_CHS NULL
 #define XEMU_RUMBLE_P1_INFO_0_CHS NULL
 #define XEMU_RUMBLE_P2_LABEL_CHS NULL
@@ -5120,6 +5536,20 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_CHS,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_CHS,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -5219,6 +5649,22 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_CHS,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_CHS,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_CHS },
+            { "nearest", OPTION_VAL_NEAREST_CHS },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -5421,6 +5867,20 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_CHS,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_CHS,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_CHS,
         NULL,
@@ -5498,33 +5958,65 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_CHS,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_CHS,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_CHS,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_CHS,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_CHS,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHS,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_CHS,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_CHS,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_CHS,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_CHS,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_CHS,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_CHS,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -5802,6 +6294,8 @@ struct retro_core_options_v2 options_chs = {
 #define XEMU_RENDERER_INFO_0_CHT NULL
 #define OPTION_VAL_VULKAN_CHT NULL
 #define OPTION_VAL_OPENGL_CHT NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_CHT NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_CHT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CHT NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_CHT NULL
 #define OPTION_VAL_4_3_CHT NULL
@@ -5825,6 +6319,9 @@ struct retro_core_options_v2 options_chs = {
 #define OPTION_VAL_10_CHT NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_CHT NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_CHT NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_CHT "材質過濾"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_CHT NULL
+#define OPTION_VAL_NEAREST_CHT "最近鄰法"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_CHT NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_CHT NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_CHT "原始"
@@ -5832,11 +6329,6 @@ struct retro_core_options_v2 options_chs = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CHT "4倍"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CHT "8倍"
 #define OPTION_VAL_16_CHT "16倍"
-#define OPTION_VAL_HDTV_CHT NULL
-#define OPTION_VAL_COMPOSITE_CHT "AV端子 (複合端子)"
-#define OPTION_VAL_SVIDEO_CHT "S-端子 (獨立視訊端子)"
-#define OPTION_VAL_SCART_CHT NULL
-#define OPTION_VAL_VGA_CHT NULL
 #define XEMU_AUDIO_THREAD_LABEL_CHT NULL
 #define XEMU_AUDIO_THREAD_INFO_0_CHT NULL
 #define XEMU_USE_DSP_LABEL_CHT NULL
@@ -5861,6 +6353,8 @@ struct retro_core_options_v2 options_chs = {
 #define XEMU_PROF_SURF_INFO_0_CHT NULL
 #define XEMU_PROF_PACING_LABEL_CHT NULL
 #define XEMU_PROF_PACING_INFO_0_CHT NULL
+#define XEMU_PROF_HDD_LABEL_CHT NULL
+#define XEMU_PROF_HDD_INFO_0_CHT NULL
 #define XEMU_CPU_BOOST_LABEL_CHT NULL
 #define XEMU_CPU_BOOST_INFO_0_CHT NULL
 #define XEMU_HARD_FPU_LABEL_CHT NULL
@@ -5877,10 +6371,14 @@ struct retro_core_options_v2 options_chs = {
 #define OPTION_VAL_FRONTEND_CHT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CHT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CHT NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_CHT NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_CHT NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_CHT NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_CHT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CHT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHT NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_CHT NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_CHT NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_CHT NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_CHT NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_CHT NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_CHT NULL
 #define XEMU_RUMBLE_P1_LABEL_CHT NULL
 #define XEMU_RUMBLE_P1_INFO_0_CHT NULL
 #define XEMU_RUMBLE_P2_LABEL_CHT NULL
@@ -6074,6 +6572,20 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_CHT,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_CHT,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -6173,6 +6685,22 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_CHT,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_CHT,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_CHT },
+            { "nearest", OPTION_VAL_NEAREST_CHT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -6375,6 +6903,20 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_CHT,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_CHT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_CHT,
         NULL,
@@ -6452,33 +6994,65 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_CHT,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_CHT,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_CHT,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_CHT,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_CHT,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHT,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_CHT,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_CHT,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_CHT,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_CHT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_CHT,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_CHT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -6756,6 +7330,8 @@ struct retro_core_options_v2 options_cht = {
 #define XEMU_RENDERER_INFO_0_CS NULL
 #define OPTION_VAL_VULKAN_CS NULL
 #define OPTION_VAL_OPENGL_CS NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_CS NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_CS NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CS NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_CS NULL
 #define OPTION_VAL_4_3_CS NULL
@@ -6779,6 +7355,9 @@ struct retro_core_options_v2 options_cht = {
 #define OPTION_VAL_10_CS NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_CS NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_CS NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_CS "Filtrování textur"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_CS NULL
+#define OPTION_VAL_NEAREST_CS "Nejbližší soused"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_CS "Anizotropní Filtrování"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_CS NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_CS "Nativní"
@@ -6786,11 +7365,6 @@ struct retro_core_options_v2 options_cht = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CS NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CS NULL
 #define OPTION_VAL_16_CS NULL
-#define OPTION_VAL_HDTV_CS NULL
-#define OPTION_VAL_COMPOSITE_CS "Kompozitní"
-#define OPTION_VAL_SVIDEO_CS NULL
-#define OPTION_VAL_SCART_CS NULL
-#define OPTION_VAL_VGA_CS NULL
 #define XEMU_AUDIO_THREAD_LABEL_CS NULL
 #define XEMU_AUDIO_THREAD_INFO_0_CS NULL
 #define XEMU_USE_DSP_LABEL_CS NULL
@@ -6815,6 +7389,8 @@ struct retro_core_options_v2 options_cht = {
 #define XEMU_PROF_SURF_INFO_0_CS NULL
 #define XEMU_PROF_PACING_LABEL_CS NULL
 #define XEMU_PROF_PACING_INFO_0_CS NULL
+#define XEMU_PROF_HDD_LABEL_CS NULL
+#define XEMU_PROF_HDD_INFO_0_CS NULL
 #define XEMU_CPU_BOOST_LABEL_CS NULL
 #define XEMU_CPU_BOOST_INFO_0_CS NULL
 #define XEMU_HARD_FPU_LABEL_CS NULL
@@ -6831,10 +7407,14 @@ struct retro_core_options_v2 options_cht = {
 #define OPTION_VAL_FRONTEND_CS NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CS NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CS NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_CS NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_CS NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_CS NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_CS NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CS NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CS NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_CS NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_CS NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_CS NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_CS NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_CS NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_CS NULL
 #define XEMU_RUMBLE_P1_LABEL_CS NULL
 #define XEMU_RUMBLE_P1_INFO_0_CS NULL
 #define XEMU_RUMBLE_P2_LABEL_CS NULL
@@ -7028,6 +7608,20 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_CS,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_CS,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -7127,6 +7721,22 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_CS,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_CS,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_CS },
+            { "nearest", OPTION_VAL_NEAREST_CS },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -7329,6 +7939,20 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_CS,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_CS,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_CS,
         NULL,
@@ -7406,33 +8030,65 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_CS,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_CS,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_CS,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_CS,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_CS,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CS,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_CS,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_CS,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_CS,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_CS,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_CS,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_CS,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -7710,6 +8366,8 @@ struct retro_core_options_v2 options_cs = {
 #define XEMU_RENDERER_INFO_0_CY NULL
 #define OPTION_VAL_VULKAN_CY NULL
 #define OPTION_VAL_OPENGL_CY NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_CY NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_CY NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CY NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_CY NULL
 #define OPTION_VAL_4_3_CY NULL
@@ -7733,6 +8391,9 @@ struct retro_core_options_v2 options_cs = {
 #define OPTION_VAL_10_CY NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_CY NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_CY NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_CY NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_CY NULL
+#define OPTION_VAL_NEAREST_CY NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_CY NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_CY NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_CY NULL
@@ -7740,11 +8401,6 @@ struct retro_core_options_v2 options_cs = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_CY NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_CY NULL
 #define OPTION_VAL_16_CY NULL
-#define OPTION_VAL_HDTV_CY NULL
-#define OPTION_VAL_COMPOSITE_CY NULL
-#define OPTION_VAL_SVIDEO_CY NULL
-#define OPTION_VAL_SCART_CY NULL
-#define OPTION_VAL_VGA_CY NULL
 #define XEMU_AUDIO_THREAD_LABEL_CY NULL
 #define XEMU_AUDIO_THREAD_INFO_0_CY NULL
 #define XEMU_USE_DSP_LABEL_CY NULL
@@ -7769,6 +8425,8 @@ struct retro_core_options_v2 options_cs = {
 #define XEMU_PROF_SURF_INFO_0_CY NULL
 #define XEMU_PROF_PACING_LABEL_CY NULL
 #define XEMU_PROF_PACING_INFO_0_CY NULL
+#define XEMU_PROF_HDD_LABEL_CY NULL
+#define XEMU_PROF_HDD_INFO_0_CY NULL
 #define XEMU_CPU_BOOST_LABEL_CY NULL
 #define XEMU_CPU_BOOST_INFO_0_CY NULL
 #define XEMU_HARD_FPU_LABEL_CY NULL
@@ -7785,10 +8443,14 @@ struct retro_core_options_v2 options_cs = {
 #define OPTION_VAL_FRONTEND_CY NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CY NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CY NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_CY NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_CY NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_CY NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_CY NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CY NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CY NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_CY NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_CY NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_CY NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_CY NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_CY NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_CY NULL
 #define XEMU_RUMBLE_P1_LABEL_CY NULL
 #define XEMU_RUMBLE_P1_INFO_0_CY NULL
 #define XEMU_RUMBLE_P2_LABEL_CY NULL
@@ -7982,6 +8644,20 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_CY,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_CY,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -8081,6 +8757,22 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_CY,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_CY,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_CY },
+            { "nearest", OPTION_VAL_NEAREST_CY },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -8283,6 +8975,20 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_CY,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_CY,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_CY,
         NULL,
@@ -8360,33 +9066,65 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_CY,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_CY,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_CY,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_CY,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_CY,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CY,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_CY,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_CY,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_CY,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_CY,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_CY,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_CY,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -8664,6 +9402,8 @@ struct retro_core_options_v2 options_cy = {
 #define XEMU_RENDERER_INFO_0_DA NULL
 #define OPTION_VAL_VULKAN_DA NULL
 #define OPTION_VAL_OPENGL_DA NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_DA NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_DA NULL
 #define XEMU_VIDEO_ASPECT_LABEL_DA NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_DA NULL
 #define OPTION_VAL_4_3_DA NULL
@@ -8687,6 +9427,9 @@ struct retro_core_options_v2 options_cy = {
 #define OPTION_VAL_10_DA NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_DA NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_DA NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_DA NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_DA NULL
+#define OPTION_VAL_NEAREST_DA NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_DA NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_DA NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_DA NULL
@@ -8694,11 +9437,6 @@ struct retro_core_options_v2 options_cy = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_DA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_DA NULL
 #define OPTION_VAL_16_DA NULL
-#define OPTION_VAL_HDTV_DA NULL
-#define OPTION_VAL_COMPOSITE_DA NULL
-#define OPTION_VAL_SVIDEO_DA NULL
-#define OPTION_VAL_SCART_DA NULL
-#define OPTION_VAL_VGA_DA NULL
 #define XEMU_AUDIO_THREAD_LABEL_DA NULL
 #define XEMU_AUDIO_THREAD_INFO_0_DA NULL
 #define XEMU_USE_DSP_LABEL_DA NULL
@@ -8723,6 +9461,8 @@ struct retro_core_options_v2 options_cy = {
 #define XEMU_PROF_SURF_INFO_0_DA NULL
 #define XEMU_PROF_PACING_LABEL_DA NULL
 #define XEMU_PROF_PACING_INFO_0_DA NULL
+#define XEMU_PROF_HDD_LABEL_DA NULL
+#define XEMU_PROF_HDD_INFO_0_DA NULL
 #define XEMU_CPU_BOOST_LABEL_DA NULL
 #define XEMU_CPU_BOOST_INFO_0_DA NULL
 #define XEMU_HARD_FPU_LABEL_DA NULL
@@ -8739,10 +9479,14 @@ struct retro_core_options_v2 options_cy = {
 #define OPTION_VAL_FRONTEND_DA NULL
 #define XEMU_VK_LOST_REPORT_LABEL_DA NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_DA NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_DA NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_DA NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_DA NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_DA NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_DA NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_DA NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_DA NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_DA NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_DA NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_DA NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_DA NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_DA NULL
 #define XEMU_RUMBLE_P1_LABEL_DA NULL
 #define XEMU_RUMBLE_P1_INFO_0_DA NULL
 #define XEMU_RUMBLE_P2_LABEL_DA NULL
@@ -8936,6 +9680,20 @@ struct retro_core_option_v2_definition option_defs_da[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_DA,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_DA,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -9035,6 +9793,22 @@ struct retro_core_option_v2_definition option_defs_da[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_DA,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_DA,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_DA },
+            { "nearest", OPTION_VAL_NEAREST_DA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -9237,6 +10011,20 @@ struct retro_core_option_v2_definition option_defs_da[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_DA,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_DA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_DA,
         NULL,
@@ -9314,33 +10102,65 @@ struct retro_core_option_v2_definition option_defs_da[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_DA,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_DA,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_DA,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_DA,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_DA,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_DA,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_DA,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_DA,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_DA,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_DA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_DA,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_DA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -9580,11 +10400,11 @@ struct retro_core_options_v2 options_da = {
 /* RETRO_LANGUAGE_DE */
 
 #define CATEGORY_SYSTEM_LABEL_DE "System (Neustart)"
-#define CATEGORY_SYSTEM_INFO_0_DE NULL
+#define CATEGORY_SYSTEM_INFO_0_DE "Die emulierte Maschine selbst: Speicher, Netzwerk, Startvorgang und Sprache. Wird beim Starten des Inhalts übernommen (Festplatte beim Schließen bereinigen, wenn der Inhalt geschlossen wird)."
 #define CATEGORY_VIDEO_LABEL_DE NULL
 #define CATEGORY_VIDEO_INFO_0_DE "Videorendering-Einstellungen konfigurieren."
 #define CATEGORY_DEBUG_LABEL_DE "Debuggen"
-#define CATEGORY_DEBUG_INFO_0_DE NULL
+#define CATEGORY_DEBUG_INFO_0_DE "Der Profiler und die Schalter zum Ermitteln von Ursachen für Leistungseinbußen oder Fehlern in Spielen: die schnellen CPU- und GPU-Pfade sowie Details des Renderers. Andernfalls sollten diese Einstellungen am besten unverändert bleiben."
 #define CATEGORY_AUDIO_LABEL_DE NULL
 #define CATEGORY_AUDIO_INFO_0_DE "Audioemulationseinstellungen konfigurieren."
 #define CATEGORY_CONTROLS_LABEL_DE "Steuerung"
@@ -9601,7 +10421,7 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_SKIP_BOOT_ANIM_LABEL_DE "Startanimation überspringen"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_DE "Die Xbox-Startanimation überspringen."
 #define XEMU_LANGUAGE_LABEL_DE "Systemsprache"
-#define XEMU_LANGUAGE_INFO_0_DE NULL
+#define XEMU_LANGUAGE_INFO_0_DE "Die Sprache, die die Konsoleneinstellungen den Spielen vorgeben, anstelle der Einstellung des Dashboards. Bei „Automatisch“ wird die Sprache von RetroArch verwendet, sofern sie von der Xbox unterstützt wird, andernfalls Englisch."
 #define OPTION_VAL_AUTO_DE NULL
 #define OPTION_VAL_ENGLISH_DE "Englisch"
 #define OPTION_VAL_JAPANESE_DE "Japanisch"
@@ -9613,18 +10433,20 @@ struct retro_core_options_v2 options_da = {
 #define OPTION_VAL_CHINESE_DE "Chinesisch"
 #define OPTION_VAL_PORTUGUESE_DE "Portugiesisch"
 #define XEMU_HDD_TRIM_LABEL_DE "Festplatte beim Schließen bereinigen"
-#define XEMU_HDD_TRIM_INFO_0_DE "Beim Schließen des Spiels werden die Cachepartitionen X, Y und Z der Festplatte geleert (Spiele formatieren sie bei Bedarf erneut). Außerdem wird das Abbild ohne ungenutzten Speicherplatz neu geschrieben, wodurch die Datei kleiner wird. Dafür wird vorübergehend genauso viel freier Speicherplatz benötigt, wie die Daten des Abbilds belegen. Wird übersprungen, solange das Abbild einen Speicherzustand enthält. Der Vorgang erfolgt beim Schließen des Spiels und nicht erst beim nächsten Start."
+#define XEMU_HDD_TRIM_INFO_0_DE NULL
 #define XEMU_RENDERER_LABEL_DE "Grafik-API (Neustart)"
 #define XEMU_RENDERER_INFO_0_DE "Renderer für die Darstellung der emulierten GPU. Vulkan ist die Standardeinstellung; OpenGL dient als Ausweichlösung bei Treibern, mit denen Vulkan Probleme verursacht. Änderung wird nach einem Neustart von RetroArch wirksam. Unter Android wird immer Vulkan verwendet, unter macOS immer OpenGL."
 #define OPTION_VAL_VULKAN_DE NULL
 #define OPTION_VAL_OPENGL_DE NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_DE NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_DE NULL
 #define XEMU_VIDEO_ASPECT_LABEL_DE "Systemseitenverhältnis (Neustart)"
-#define XEMU_VIDEO_ASPECT_INFO_0_DE NULL
+#define XEMU_VIDEO_ASPECT_INFO_0_DE "Das Anzeigeformat, das die Videoeinstellungen der Konsole den Spielen melden, anstelle der Einstellung des Dashboards. Bei 16:9 laufen Spiele, die Breitbild unterstützen, im Breitbildformat; bei 4:3 laufen sie im 4:3-Format. Auf das Format des Displays einstellen. „Letterbox“ entspricht dem 4:3-Format des Dashboards, wobei Breitbildspiele mit schwarzen Balken angezeigt werden."
 #define OPTION_VAL_4_3_DE NULL
 #define OPTION_VAL_16_9_DE NULL
 #define OPTION_VAL_LETTERBOX_DE NULL
 #define XEMU_ASPECT_RATIO_LABEL_DE "Core-Seitenverhältnis"
-#define XEMU_ASPECT_RATIO_INFO_0_DE NULL
+#define XEMU_ASPECT_RATIO_INFO_0_DE "Das Seitenverhältnis, in dem das Bild angezeigt wird. Am besten auf „Automatisch“ belassen, da sich die Einstellung nach dem Spiel richtet: 16:9, wenn die Konsole auf Breitbild eingestellt ist (System-Seitenverhältnis oder Dashboard) und das Spiel in 16:9 rendert oder wenn ein Breitbild-Patch (mit „Widescreen“ oder „16-9“ im Namen) aktiviert ist; andernfalls und bei einem Chihiro 4:3. Bei 16:9 wird ein Spiel im Format 4:3 auf Breitbild gestreckt."
 #define XEMU_OVERSCAN_CROP_LABEL_DE "Vertikalen Overscan zuschneiden"
 #define XEMU_OVERSCAN_CROP_INFO_0_DE "Einige Spiele geben ein 448 Zeilen hohes Bild innerhalb der 480 Zeilen der Xbox aus, mit schwarzen Balken oben und unten. Bei „Automatisch“ werden bei den in der entsprechenden Liste des Cores aufgeführten Spielen oben und unten jeweils 16 der 480 Zeilen abgeschnitten und der verbleibende Bildbereich auf die volle Höhe gestreckt, wobei das Seitenverhältnis erhalten bleibt."
 #define XEMU_SURFACE_SCALE_LABEL_DE "Interne Auflösungsskalierung (Neustart)"
@@ -9639,26 +10461,24 @@ struct retro_core_options_v2 options_da = {
 #define OPTION_VAL_8_DE "8× (5120 × 3840)"
 #define OPTION_VAL_9_DE "9× (5760 × 4320)"
 #define OPTION_VAL_10_DE "10× (6400 × 4800)"
-#define XEMU_SCALE_THRESHOLD_LABEL_DE NULL
-#define XEMU_SCALE_THRESHOLD_INFO_0_DE NULL
+#define XEMU_SCALE_THRESHOLD_LABEL_DE "Upscaling-Schwellenwert"
+#define XEMU_SCALE_THRESHOLD_INFO_0_DE "Bei einem internen Auflösungsskalierungsfaktor über 1× werden Renderziele, deren längere Seite höchstens diese Größe aufweist, mit 1× gerendert. Kleine Puffer, beispielsweise für Bloom-, Glow- oder Reflexionseffekte, behalten dadurch ihr ursprüngliches Aussehen, anstatt zu scharfen, blockartigen Artefakten zu werden. Nur Vulkan. Bei einer Änderung werden die Renderziele neu erstellt."
+#define XEMU_TEXTURE_UPSCALING_LABEL_DE "Texturfilterung"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_DE NULL
+#define OPTION_VAL_NEAREST_DE "Nächste-Nachbarn"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_DE "Anisotrope Filterung"
-#define XEMU_ANISOTROPIC_FILTERING_INFO_0_DE NULL
+#define XEMU_ANISOTROPIC_FILTERING_INFO_0_DE "Die geringste anisotrope Filterung, die auf die Texturen des Spiels mit weicher Filterung angewendet wird und dafür sorgt, dass schräg dargestellte Texturen scharf bleiben. „Nativ“ übernimmt die Einstellung des Spiels, die bei den meisten Xbox-Spielen keiner anisotropen Filterung entspricht."
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_DE "Nativ"
 #define OPTION_VAL_2_XEMU_ANISOTROPIC_FILTERING_DE NULL
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_DE NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_DE NULL
 #define OPTION_VAL_16_DE NULL
-#define OPTION_VAL_HDTV_DE NULL
-#define OPTION_VAL_COMPOSITE_DE NULL
-#define OPTION_VAL_SVIDEO_DE NULL
-#define OPTION_VAL_SCART_DE NULL
-#define OPTION_VAL_VGA_DE NULL
 #define XEMU_AUDIO_THREAD_LABEL_DE "Audiothread (Neustart)"
 #define XEMU_AUDIO_THREAD_INFO_0_DE "Übergibt den Ton an den Audiothread von RetroArch, während die APU ihn abmischt, statt ihn wie im Standalone-Betrieb frameweise auszugeben. Dadurch läuft der Ton weiter, wenn die Bildausgabe stockt, etwa während Shader kompiliert werden. RetroArch-Versionen vor November 2026 verlangsamen damit das Menü, wenn „Menü-Bildrate (Bildratenbegrenzung)“ auf „Bildwiederholrate“ eingestellt ist. In diesem Fall stattdessen „Inhaltsrate“ einstellen."
-#define XEMU_USE_DSP_LABEL_DE NULL
-#define XEMU_USE_DSP_INFO_0_DE NULL
-#define XEMU_DSP_JIT_LABEL_DE NULL
-#define XEMU_DSP_JIT_INFO_0_DE NULL
+#define XEMU_USE_DSP_LABEL_DE "APU-DSP-Emulation"
+#define XEMU_USE_DSP_INFO_0_DE "Emuliert den DSP der APU, der für Soundeffekte, Hall und einen Großteil der Musik in Spielen zuständig ist. Ohne ihn klingt der Ton flach. Die Änderung wird sofort übernommen."
+#define XEMU_DSP_JIT_LABEL_DE "DSP-JIT"
+#define XEMU_DSP_JIT_INFO_0_DE "Führt die Programme der APU-DSP-Emulation als kompilierten Code statt durch Interpretation aus. Dadurch wird die Ausführung beschleunigt, wie beim DSP-JIT der Standalone-Version. Hat nur bei aktivierter APU-DSP-Emulation eine Wirkung. Die Änderung wird sofort übernommen."
 #define XEMU_HRTF_LABEL_DE NULL
 #define XEMU_HRTF_INFO_0_DE "Positioniert die 3D-Klangquellen von Spielen, die diese Funktion verwenden, mithilfe kopfbezogener Übertragungsfunktionen (HRTF) wie auf der Konsole. Geeignet für Kopfhörer und Stereolautsprecher."
 #define XEMU_VP_WORKERS_LABEL_DE "Voice-Processor-Threads (Neustart)"
@@ -9666,21 +10486,23 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_MSPF_OVERLAY_LABEL_DE NULL
 #define XEMU_MSPF_OVERLAY_INFO_0_DE NULL
 #define XEMU_PROF_VCPU_LABEL_DE NULL
-#define XEMU_PROF_VCPU_INFO_0_DE NULL
+#define XEMU_PROF_VCPU_INFO_0_DE "Windows: Bei eingeschaltetem Profiler erfasst der Core, wofür die CPU-Emulation Rechenzeit aufwendet (dadurch wird sie etwas verlangsamt). Beim Ausschalten werden die Zeitanteile ins RetroArch-Protokoll und alle einzelnen Messwerte in die Profildatei geschrieben. Wird beim Einschalten des Profilers ausgelesen."
 #define XEMU_PROF_PFIFO_LABEL_DE NULL
-#define XEMU_PROF_PFIFO_INFO_0_DE NULL
-#define XEMU_PROF_COUNTERS_LABEL_DE NULL
-#define XEMU_PROF_COUNTERS_INFO_0_DE NULL
-#define XEMU_PROF_S2T_LABEL_DE NULL
-#define XEMU_PROF_S2T_INFO_0_DE NULL
-#define XEMU_PROF_SURF_LABEL_DE NULL
-#define XEMU_PROF_SURF_INFO_0_DE NULL
-#define XEMU_PROF_PACING_LABEL_DE NULL
-#define XEMU_PROF_PACING_INFO_0_DE NULL
-#define XEMU_CPU_BOOST_LABEL_DE NULL
-#define XEMU_CPU_BOOST_INFO_0_DE NULL
-#define XEMU_HARD_FPU_LABEL_DE NULL
-#define XEMU_HARD_FPU_INFO_0_DE NULL
+#define XEMU_PROF_PFIFO_INFO_0_DE "Windows: Bei eingeschaltetem Profiler wird zusätzlich zur CPU-Emulation auch der GPU-Thread (Pushbuffer und Renderer) erfasst. Der entsprechende Abschnitt in der Profildatei folgt auf den Abschnitt der CPU und zeigt, wofür der GPU-Thread Rechenzeit aufwendet und worauf er wartet. Wird beim Einschalten des Profilers ausgelesen."
+#define XEMU_PROF_COUNTERS_LABEL_DE "Profiler: Renderer-Zähler"
+#define XEMU_PROF_COUNTERS_INFO_0_DE "Die Profildatei endet mit den Zählern des Renderers pro Sekunde für den gesamten Durchlauf: Zeichenvorgänge, Bindungen von Pipelines und Shadern, Texturübertragungen, das Auslesen von Oberflächen, Synchronisierungen mit der Host-GPU und deren jeweilige Ursachen."
+#define XEMU_PROF_S2T_LABEL_DE "Profiler: Nicht erkannte Renderziele"
+#define XEMU_PROF_S2T_INFO_0_DE "Vulkan: Die Profildatei listet die Texturen auf, die sich im Speicherbereich befinden, in den das Spiel rendert, aber nicht direkt aus diesem Renderziel übernommen werden (stattdessen werden sie über den RAM übertragen, was langsam ist). Jeder Fall wird einmal mit seiner Häufigkeit sowie der Adresse, dem Format, der Größe und dem Zeilenabstand der Textur und des Renderziels aufgeführt."
+#define XEMU_PROF_SURF_LABEL_DE "Profiler: Oberflächenübertragungen zum und vom RAM"
+#define XEMU_PROF_SURF_INFO_0_DE "Vulkan: Die Profildatei listet die Renderziele auf, die vom Renderer angefordert und zurück in den RAM ausgelesen sowie anschließend wieder zur GPU übertragen wurden. Dabei wird angegeben, welcher Teil des Renderers die Übertragung angefordert hat, sowie die Adresse, Größe und das Format des jeweiligen Renderziels. Außerdem werden die aus dem Speicher entfernten Renderziele aufgeführt, einschließlich des Grundes und des Renderziels, das sie ersetzt hat."
+#define XEMU_PROF_PACING_LABEL_DE "Profiler: Frame-Taktung"
+#define XEMU_PROF_PACING_INFO_0_DE "Bei eingeschaltetem Profiler erfasst der Core den Zeitpunkt jedes Frames, den das Spiel ausgibt und den es an RetroArch übergibt, einschließlich der Anzahl neuer Spielframes, die jeweils angezeigt wurden, des Beginns des zugehörigen Durchlaufs und der Wartezeit auf das Spiel und den Renderer. Die Profildatei enthält Histogramme der Zeitintervalle, die längsten Intervalle und sämtliche Frames. Wird beim Einschalten des Profilers ausgelesen."
+#define XEMU_PROF_HDD_LABEL_DE NULL
+#define XEMU_PROF_HDD_INFO_0_DE NULL
+#define XEMU_CPU_BOOST_LABEL_DE "CPU-Boost (Neustart)"
+#define XEMU_CPU_BOOST_INFO_0_DE "Schnellere Ausführungspfade für die Gast-CPU und den Audioprozessor: native SSE-Befehle und ein größerer Sprung-Cache. Bei Problemen mit einem Spiel deaktivieren. Wird beim Starten des Inhalts übernommen."
+#define XEMU_HARD_FPU_LABEL_DE "Hardware-FPU-Emulation (Neustart)"
+#define XEMU_HARD_FPU_INFO_0_DE "Die FPU des Hostsystems für die x87-Emulation verwenden. Schneller, aber möglicherweise mit geringfügigen Ungenauigkeiten. Wird beim Starten des Inhalts übernommen."
 #define XEMU_VK_FAST_PATHS_LABEL_DE "Vulkan-Schnellpfade (Neustart)"
 #define XEMU_VK_FAST_PATHS_INFO_0_DE NULL
 #define OPTION_VAL_ALL_DE "Alle"
@@ -9693,10 +10515,14 @@ struct retro_core_options_v2 options_da = {
 #define OPTION_VAL_FRONTEND_DE NULL
 #define XEMU_VK_LOST_REPORT_LABEL_DE NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_DE NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_DE NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_DE NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_DE NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_DE NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_DE NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_DE NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_DE NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_DE NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_DE "Halbpixel-Offset"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_DE NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_DE NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_DE NULL
 #define XEMU_RUMBLE_P1_LABEL_DE "Vibration (Spieler 1)"
 #define XEMU_RUMBLE_P1_INFO_0_DE "Der Controller von Spieler 1 vibriert bei Xbox-Spielen und durch das Force Feedback von Chihiro-Rennspielen. Bei „Aus“ wird keine dieser Funktionen verwendet."
 #define XEMU_RUMBLE_P2_LABEL_DE "Vibration (Spieler 2)"
@@ -9890,6 +10716,20 @@ struct retro_core_option_v2_definition option_defs_de[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_DE,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_DE,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -9989,6 +10829,22 @@ struct retro_core_option_v2_definition option_defs_de[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_DE,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_DE,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_DE },
+            { "nearest", OPTION_VAL_NEAREST_DE },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -10191,6 +11047,20 @@ struct retro_core_option_v2_definition option_defs_de[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_DE,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_DE,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_DE,
         NULL,
@@ -10268,33 +11138,65 @@ struct retro_core_option_v2_definition option_defs_de[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_DE,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_DE,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_DE,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_DE,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_DE,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_DE,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_DE,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_DE,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_DE,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_DE,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_DE,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_DE,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -10572,6 +11474,8 @@ struct retro_core_options_v2 options_de = {
 #define XEMU_RENDERER_INFO_0_EL NULL
 #define OPTION_VAL_VULKAN_EL NULL
 #define OPTION_VAL_OPENGL_EL NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_EL NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_EL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_EL NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_EL NULL
 #define OPTION_VAL_4_3_EL NULL
@@ -10595,6 +11499,9 @@ struct retro_core_options_v2 options_de = {
 #define OPTION_VAL_10_EL NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_EL NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_EL NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_EL NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_EL NULL
+#define OPTION_VAL_NEAREST_EL NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_EL NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_EL NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_EL "Ντόπιος"
@@ -10602,11 +11509,6 @@ struct retro_core_options_v2 options_de = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_EL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_EL NULL
 #define OPTION_VAL_16_EL NULL
-#define OPTION_VAL_HDTV_EL NULL
-#define OPTION_VAL_COMPOSITE_EL NULL
-#define OPTION_VAL_SVIDEO_EL NULL
-#define OPTION_VAL_SCART_EL NULL
-#define OPTION_VAL_VGA_EL NULL
 #define XEMU_AUDIO_THREAD_LABEL_EL NULL
 #define XEMU_AUDIO_THREAD_INFO_0_EL NULL
 #define XEMU_USE_DSP_LABEL_EL NULL
@@ -10631,6 +11533,8 @@ struct retro_core_options_v2 options_de = {
 #define XEMU_PROF_SURF_INFO_0_EL NULL
 #define XEMU_PROF_PACING_LABEL_EL NULL
 #define XEMU_PROF_PACING_INFO_0_EL NULL
+#define XEMU_PROF_HDD_LABEL_EL NULL
+#define XEMU_PROF_HDD_INFO_0_EL NULL
 #define XEMU_CPU_BOOST_LABEL_EL NULL
 #define XEMU_CPU_BOOST_INFO_0_EL NULL
 #define XEMU_HARD_FPU_LABEL_EL NULL
@@ -10647,10 +11551,14 @@ struct retro_core_options_v2 options_de = {
 #define OPTION_VAL_FRONTEND_EL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_EL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_EL NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_EL NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_EL NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_EL NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_EL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_EL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EL NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_EL NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_EL NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_EL NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_EL NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_EL NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_EL NULL
 #define XEMU_RUMBLE_P1_LABEL_EL NULL
 #define XEMU_RUMBLE_P1_INFO_0_EL NULL
 #define XEMU_RUMBLE_P2_LABEL_EL NULL
@@ -10844,6 +11752,20 @@ struct retro_core_option_v2_definition option_defs_el[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_EL,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_EL,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -10943,6 +11865,22 @@ struct retro_core_option_v2_definition option_defs_el[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_EL,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_EL,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_EL },
+            { "nearest", OPTION_VAL_NEAREST_EL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -11145,6 +12083,20 @@ struct retro_core_option_v2_definition option_defs_el[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_EL,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_EL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_EL,
         NULL,
@@ -11222,33 +12174,65 @@ struct retro_core_option_v2_definition option_defs_el[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_EL,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_EL,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_EL,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_EL,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_EL,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_EL,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_EL,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_EL,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_EL,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_EL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_EL,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_EL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -11526,6 +12510,8 @@ struct retro_core_options_v2 options_el = {
 #define XEMU_RENDERER_INFO_0_EN NULL
 #define OPTION_VAL_VULKAN_EN NULL
 #define OPTION_VAL_OPENGL_EN NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_EN NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_EN NULL
 #define XEMU_VIDEO_ASPECT_LABEL_EN NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_EN NULL
 #define OPTION_VAL_4_3_EN NULL
@@ -11549,6 +12535,9 @@ struct retro_core_options_v2 options_el = {
 #define OPTION_VAL_10_EN NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_EN NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_EN NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_EN NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_EN NULL
+#define OPTION_VAL_NEAREST_EN "Nearest Neighbour"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_EN NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_EN NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_EN NULL
@@ -11556,11 +12545,6 @@ struct retro_core_options_v2 options_el = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_EN NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_EN NULL
 #define OPTION_VAL_16_EN NULL
-#define OPTION_VAL_HDTV_EN NULL
-#define OPTION_VAL_COMPOSITE_EN NULL
-#define OPTION_VAL_SVIDEO_EN NULL
-#define OPTION_VAL_SCART_EN NULL
-#define OPTION_VAL_VGA_EN NULL
 #define XEMU_AUDIO_THREAD_LABEL_EN NULL
 #define XEMU_AUDIO_THREAD_INFO_0_EN NULL
 #define XEMU_USE_DSP_LABEL_EN NULL
@@ -11585,6 +12569,8 @@ struct retro_core_options_v2 options_el = {
 #define XEMU_PROF_SURF_INFO_0_EN NULL
 #define XEMU_PROF_PACING_LABEL_EN NULL
 #define XEMU_PROF_PACING_INFO_0_EN NULL
+#define XEMU_PROF_HDD_LABEL_EN NULL
+#define XEMU_PROF_HDD_INFO_0_EN NULL
 #define XEMU_CPU_BOOST_LABEL_EN NULL
 #define XEMU_CPU_BOOST_INFO_0_EN NULL
 #define XEMU_HARD_FPU_LABEL_EN NULL
@@ -11601,10 +12587,14 @@ struct retro_core_options_v2 options_el = {
 #define OPTION_VAL_FRONTEND_EN NULL
 #define XEMU_VK_LOST_REPORT_LABEL_EN NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_EN NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_EN NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_EN NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_EN NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_EN NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_EN NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EN NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_EN NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_EN NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_EN NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_EN NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_EN NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_EN NULL
 #define XEMU_RUMBLE_P1_LABEL_EN NULL
 #define XEMU_RUMBLE_P1_INFO_0_EN NULL
 #define XEMU_RUMBLE_P2_LABEL_EN NULL
@@ -11798,6 +12788,20 @@ struct retro_core_option_v2_definition option_defs_en[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_EN,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_EN,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -11897,6 +12901,22 @@ struct retro_core_option_v2_definition option_defs_en[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_EN,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_EN,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_EN },
+            { "nearest", OPTION_VAL_NEAREST_EN },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -12099,6 +13119,20 @@ struct retro_core_option_v2_definition option_defs_en[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_EN,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_EN,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_EN,
         NULL,
@@ -12176,33 +13210,65 @@ struct retro_core_option_v2_definition option_defs_en[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_EN,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_EN,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_EN,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_EN,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_EN,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_EN,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_EN,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_EN,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_EN,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_EN,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_EN,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_EN,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -12480,6 +13546,8 @@ struct retro_core_options_v2 options_en = {
 #define XEMU_RENDERER_INFO_0_EO NULL
 #define OPTION_VAL_VULKAN_EO NULL
 #define OPTION_VAL_OPENGL_EO NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_EO NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_EO NULL
 #define XEMU_VIDEO_ASPECT_LABEL_EO NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_EO NULL
 #define OPTION_VAL_4_3_EO NULL
@@ -12503,6 +13571,9 @@ struct retro_core_options_v2 options_en = {
 #define OPTION_VAL_10_EO NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_EO NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_EO NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_EO "Tekstura filtrado"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_EO NULL
+#define OPTION_VAL_NEAREST_EO "Plej proksima najbaro"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_EO "Neizotropeca filtrado"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_EO NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_EO "Indiĝena"
@@ -12510,11 +13581,6 @@ struct retro_core_options_v2 options_en = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_EO NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_EO NULL
 #define OPTION_VAL_16_EO NULL
-#define OPTION_VAL_HDTV_EO NULL
-#define OPTION_VAL_COMPOSITE_EO "Kunmetita"
-#define OPTION_VAL_SVIDEO_EO NULL
-#define OPTION_VAL_SCART_EO NULL
-#define OPTION_VAL_VGA_EO NULL
 #define XEMU_AUDIO_THREAD_LABEL_EO NULL
 #define XEMU_AUDIO_THREAD_INFO_0_EO NULL
 #define XEMU_USE_DSP_LABEL_EO NULL
@@ -12539,6 +13605,8 @@ struct retro_core_options_v2 options_en = {
 #define XEMU_PROF_SURF_INFO_0_EO NULL
 #define XEMU_PROF_PACING_LABEL_EO NULL
 #define XEMU_PROF_PACING_INFO_0_EO NULL
+#define XEMU_PROF_HDD_LABEL_EO NULL
+#define XEMU_PROF_HDD_INFO_0_EO NULL
 #define XEMU_CPU_BOOST_LABEL_EO NULL
 #define XEMU_CPU_BOOST_INFO_0_EO NULL
 #define XEMU_HARD_FPU_LABEL_EO NULL
@@ -12555,10 +13623,14 @@ struct retro_core_options_v2 options_en = {
 #define OPTION_VAL_FRONTEND_EO NULL
 #define XEMU_VK_LOST_REPORT_LABEL_EO NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_EO NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_EO NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_EO NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_EO NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_EO NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_EO NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EO NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_EO NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_EO NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_EO NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_EO NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_EO NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_EO NULL
 #define XEMU_RUMBLE_P1_LABEL_EO NULL
 #define XEMU_RUMBLE_P1_INFO_0_EO NULL
 #define XEMU_RUMBLE_P2_LABEL_EO NULL
@@ -12752,6 +13824,20 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_EO,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_EO,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -12851,6 +13937,22 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_EO,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_EO,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_EO },
+            { "nearest", OPTION_VAL_NEAREST_EO },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -13053,6 +14155,20 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_EO,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_EO,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_EO,
         NULL,
@@ -13130,33 +14246,65 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_EO,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_EO,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_EO,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_EO,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_EO,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_EO,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_EO,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_EO,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_EO,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_EO,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_EO,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_EO,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -13429,11 +14577,13 @@ struct retro_core_options_v2 options_eo = {
 #define OPTION_VAL_CHINESE_ES "Chino"
 #define OPTION_VAL_PORTUGUESE_ES "Portugués"
 #define XEMU_HDD_TRIM_LABEL_ES "Optimizar disco duro al cerrar"
-#define XEMU_HDD_TRIM_INFO_0_ES "Vacía las particiones X, Y y Z de la caché del disco duro (los juegos las formatean según las vayan necesitando) al cerrar un juego y reescribe la imagen sin el espacio sin usar para reducir el tamaño del archivo. Necesitará la misma cantidad de espacio libre que ocuparán los datos de la imagen durante un momento. Esta opción se omitirá cuando haya guardados rápidos en la imagen. Se aplicará al cerrar al juego, no cuando se vuelva a arrancar."
+#define XEMU_HDD_TRIM_INFO_0_ES NULL
 #define XEMU_RENDERER_LABEL_ES "API de gráficos (es necesario reiniciar)"
 #define XEMU_RENDERER_INFO_0_ES "El renderizador con el que se dibujará la GPU emulada. Vulkan es el predeterminado, OpenGL es el de respaldo para aquellos controladores en los que Vulkan dé problemas. Es necesario reiniciar RetroArch. Android utilizará siempre Vulkan y macOS utilizará OpenGL."
 #define OPTION_VAL_VULKAN_ES NULL
 #define OPTION_VAL_OPENGL_ES NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_ES NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_ES NULL
 #define XEMU_VIDEO_ASPECT_LABEL_ES "Relación de aspecto del sistema (es necesario reiniciar)"
 #define XEMU_VIDEO_ASPECT_INFO_0_ES "La forma de la imagen que declara la configuración de vídeo de la consola a los juegos, ignorando la configuración de la Interfaz de Xbox. Si seleccionas 16:9, aquellos juegos compatibles con el formato panorámico se mostrarán así; seleccionando 4:3 se mostrarán en 4:3. Elige la relación de aspecto de tu pantalla. Con bandas mostrará la relación a 4:3 de la interfaz y mostrará los juegos panorámicos con bandas negras."
 #define OPTION_VAL_4_3_ES NULL
@@ -13457,6 +14607,9 @@ struct retro_core_options_v2 options_eo = {
 #define OPTION_VAL_10_ES "× 10 (6400 × 4800)"
 #define XEMU_SCALE_THRESHOLD_LABEL_ES "Umbral de reescalado"
 #define XEMU_SCALE_THRESHOLD_INFO_0_ES "Si la escala de resolución interna es superior a × 1, todo objetivo de renderizado cuyo lado más largo tenga este tamaño o superior se dibujará a × 1. De esta forma, los búferes más pequeños, que podrían contener pasadas de resplandores, brillos o reflejos; tendrán el aspecto original en vez de convertirse en artefactos con exceso de definición y cuadrados. Solo para Vulkan. Al cambiar esta opción se regenerarán los objetivos de renderizado."
+#define XEMU_TEXTURE_UPSCALING_LABEL_ES "Filtrado de texturas"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_ES "Indica cómo se filtrarán las texturas a cualquier escala de resolución interna. El valor automático utilizará el filtro que solicite el juego. Vecino más próximo leerá todas las texturas sin filtrar, las magnificará y minificará (salvo mipmaps) a excepción de los objetivos de renderizado del propio juego (resplandores, desenfoques, la imagen en 3D): es una opción de prueba para identificar artefactos visuales provocados por el muestreo bilineal, como puedan ser bordes innecesarios en texturas. Solo para Vulkan."
+#define OPTION_VAL_NEAREST_ES "Vecino más próximo"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_ES "Filtrado anisotrópico"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_ES "La cantidad mínima de filtro anisotrópico que se aplicará a las texturas suavizadas de los juegos, manteniéndolas nítidas cuando se muestren inclinadas. Nativo mantendrá el valor de cada juego, que está desactivado en la mayoría de juegos de Xbox."
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_ES "Nativa"
@@ -13464,11 +14617,6 @@ struct retro_core_options_v2 options_eo = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_ES "× 4"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_ES "× 8"
 #define OPTION_VAL_16_ES "× 16"
-#define OPTION_VAL_HDTV_ES NULL
-#define OPTION_VAL_COMPOSITE_ES "Vídeo compuesto"
-#define OPTION_VAL_SVIDEO_ES NULL
-#define OPTION_VAL_SCART_ES NULL
-#define OPTION_VAL_VGA_ES NULL
 #define XEMU_AUDIO_THREAD_LABEL_ES "Hilo para audio (es necesario reiniciar)"
 #define XEMU_AUDIO_THREAD_INFO_0_ES "Envía el sonido al hilo de audio de RetroArch a medida que lo vaya mezclando la APU, tal y como lo reproduciría la aplicación en vez de enviar solo la cantidad de sonido que tendría un fotograma: el sonido seguirá reproduciéndose cuando haya parones de vídeo, como ocurriría durante la compilación de shaders. Toda compilación de RetroArch previa a noviembre de 2026 ralentizará el menú con esta opción si el regulador de fotogramas del menú de RetroArch utiliza la frecuencia de la pantalla, en este caso debes configurar la frecuencia de fotogramas del menú a Frecuencia de contenido."
 #define XEMU_USE_DSP_LABEL_ES "Emulación del DSP de la APU"
@@ -13481,18 +14629,20 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_VP_WORKERS_INFO_0_ES "Los hilos usados por el procesador de voces de audio para mezclarlas. El valor automático utilizará un hilo por núcleo de la CPU."
 #define XEMU_MSPF_OVERLAY_LABEL_ES "Perfilador (F10)"
 #define XEMU_MSPF_OVERLAY_INFO_0_ES NULL
-#define XEMU_PROF_VCPU_LABEL_ES NULL
-#define XEMU_PROF_VCPU_INFO_0_ES NULL
+#define XEMU_PROF_VCPU_LABEL_ES "Perfilador: vCPU"
+#define XEMU_PROF_VCPU_INFO_0_ES "Windows: al activar el perfilador, el núcleo tomará muestras de a qué está dedicando su tiempo la emulación de la CPU (ralentizándola un poco), y al desactivarla escribirá los porcentajes en el registro de RetroArch y todas las muestras en el archivo del perfil. Esta opción hará efecto cuando se active el perfilador."
 #define XEMU_PROF_PFIFO_LABEL_ES "Perfilador: PFIFO/PGRAPH"
-#define XEMU_PROF_PFIFO_INFO_0_ES NULL
-#define XEMU_PROF_COUNTERS_LABEL_ES NULL
-#define XEMU_PROF_COUNTERS_INFO_0_ES NULL
-#define XEMU_PROF_S2T_LABEL_ES NULL
-#define XEMU_PROF_S2T_INFO_0_ES NULL
-#define XEMU_PROF_SURF_LABEL_ES NULL
-#define XEMU_PROF_SURF_INFO_0_ES NULL
-#define XEMU_PROF_PACING_LABEL_ES NULL
-#define XEMU_PROF_PACING_INFO_0_ES NULL
+#define XEMU_PROF_PFIFO_INFO_0_ES "Windows: al activar el perfilador, se tomarán muestras del hilo de la GPU (el \"pushbuffer\" y el renderizador) a la vez que de la emulación de la CPU y el archivo de perfil mostrará la sección correspondiente después de la de la CPU: a qué está dedicando su tiempo y a qué se queda esperando. Esta opción hará efecto cuando se active el perfilador."
+#define XEMU_PROF_COUNTERS_LABEL_ES "Perfilador: contadores del renderizador"
+#define XEMU_PROF_COUNTERS_INFO_0_ES "El archivo de perfil terminará con los valores tomados durante la ejecución de los contadores por segundo del renderizador: dibujados, asignaciones de canalización y de shaders, transmisiones de texturas, descargas de superficies, sincronizaciones con la GPU anfitriona, así como los motivos."
+#define XEMU_PROF_S2T_LABEL_ES "Perfilador: objetivos perdidos de renderizado"
+#define XEMU_PROF_S2T_INFO_0_ES "Vulkan: el archivo de perfil indicará todas las texturas almacenadas en memoria y a las que ha renderizado el juego, pero que no se han tomado de un objetivo de renderizado (en vez de eso, pasan por la RAM, lo cual es un proceso más lento), indicando en cada caso su número y los destinos, formatos, tamaño y pendiente de la textura y del objetivo de renderizado."
+#define XEMU_PROF_SURF_LABEL_ES "Perfilador: descargas y subidas de superficies"
+#define XEMU_PROF_SURF_INFO_0_ES "Vulkan: el archivoo de perfil mostrará una lista de los objetivos de renderizado que cotejan su información con la RAM para reescribirla a la GPU, indicando la parte del renderizador que ha hecho la petición, así como la dirección, tamaño y formato de cada objetivo de renderizado. También incluirá los objetivos de renderizado desalojados y el motivo por el que el objetivo los ha reemplazado."
+#define XEMU_PROF_PACING_LABEL_ES "Perfilador: ritmo de fotogramas"
+#define XEMU_PROF_PACING_INFO_0_ES "Al activar el perfilador, el núcleo registrará la duración de cada fotograma generado por el juego y la duración de cada fotograma entregado a RetroArch, incluyendo cuántos fotogramas nuevos han mostrado ambos, cuándo empezó su ejecución y cuánto tiempo han estado esperando al juego y al renderizador. El archivo de perfil incluirá los histogramas de los intervalos, los intervalos más largos y cada fotograma. Esta opción hará efecto cuando se active el perfilador."
+#define XEMU_PROF_HDD_LABEL_ES "Perfilador: caché del juego en disco"
+#define XEMU_PROF_HDD_INFO_0_ES NULL
 #define XEMU_CPU_BOOST_LABEL_ES "Acelerar CPU (es necesario reiniciar)"
 #define XEMU_CPU_BOOST_INFO_0_ES "Rutas más rápidas para la CPU invitada y para el procesador de audio: SSE nativo y una mayor caché de saltos. Desactiva esta opción si un juego empieza a dar problemas. Esta opción se aplicará al iniciar un contenido."
 #define XEMU_HARD_FPU_LABEL_ES "Emulación de FPU de hardware (es necesario reiniciar)"
@@ -13503,16 +14653,20 @@ struct retro_core_options_v2 options_eo = {
 #define OPTION_VAL_NO_GPL_ES "Sin bibliotecas de canalización"
 #define OPTION_VAL_NO_DYN_ES "Sin estados dinámicos"
 #define OPTION_VAL_NONE_ES "No compartir"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_ES NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_ES NULL
-#define OPTION_VAL_OWN_ES NULL
-#define OPTION_VAL_FRONTEND_ES NULL
-#define XEMU_VK_LOST_REPORT_LABEL_ES NULL
-#define XEMU_VK_LOST_REPORT_INFO_0_ES NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_ES "Compensación subpíxel de escalado"
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_ES "Si la escala de resolución interna es superior a × 1, se desplazará la imagen una fracción de píxel para que el resto de píxeles de la resolución original se mantengan alineados con los originales. Corrige el efecto fantasma (\"ghosting\") y los bordes en algunos juegos (Jade Empire, Blinx), pero hace que otros fallen (Splinter Cell). Desactiva esta opción para usar el comportamiento antiguo."
-#define XEMU_TLB_SKIP_IDLE_LABEL_ES "Omitir modos TLB inactivos"
-#define XEMU_TLB_SKIP_IDLE_INFO_0_ES NULL
+#define XEMU_VK_RENDERER_QUEUE_LABEL_ES "Vulkan: cola del renderizador (es necesario reiniciar)"
+#define XEMU_VK_RENDERER_QUEUE_INFO_0_ES "Indica a dónde enviará el renderizador su carga de GPU cuando esta tenga una segunda cola dentro de la familia de colas de RetroArch. Propia utilizará dicha segunda cola para que el renderizador no tenga que esperar a que RetroArch presente el fotograma. RetroArch compartirá la cola de RetroArch, ideal para aquellas herramientas que capturan fotogramas (RenderDoc) que no tengan por qué ser compatibles con dos colas. Esta opción hará efecto al ejecutar el contenido."
+#define OPTION_VAL_OWN_ES "Propia"
+#define OPTION_VAL_FRONTEND_ES "RetroArch"
+#define XEMU_VK_LOST_REPORT_LABEL_ES "Vulkan: informes de dispositivo perdido (es necesario reiniciar)"
+#define XEMU_VK_LOST_REPORT_INFO_0_ES "Cuando se pierda la GPU (VK_ERROR_DEVICE_LOST), se escribirá system/xemu/xemu_device_lost.txt: la llamada que ha fallado, las últimas transmisiones y el trabajo que estaba haciendo la GPU en el momento de perderse. El renderizador indicará cada dibujado, borrado, subida, conversión y pasada de renderizado que tuviese la memoria de la GPU (marcadores de búferes de AMD, puntos de control de Nvidia...) y añadirá la descripción de fallo del controlador si existe. Ralentizará un poco el renderizado. Esta opción hará efecto al ejecutar el contenido."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_ES NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_ES NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_ES NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_ES NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_ES "Compensación de medio píxel"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_ES "Si la escala de resolución interna es superior a × 1, se moverán las esquinas de los primitivos 2D planos (interfaces, menús, imágenes y pasadas a pantalla completa...) que el juego haya situado a mitad de un píxel para que sus bordes cubran los píxeles que cubrirían a una escala de × 1: evitará los vacíos, bordes o líneas dobles en barras, bandas negras y otras imágenes alineadas a la pantalla. La textura en sí no cambiará. Si cambias esta opción, se compilarán shaders nuevos."
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_ES "Muestreo 2D nativo"
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_ES "Si la escala de resolución interna es superior a × 1, los dibujados en 2D planos y sin rotación (interfaces, menús, textos, imágenes a pantalla completa...) leerán sus texturas a partir del píxel original en la escala × 1 para que muestren los texels que mostraría el juego a una escala × 1: así los textos no se mostrarán con medio píxel perdido ni se mostrarán las imágenes contiguas de un atlas de textura en los bordes. Los objetivos de renderizado del juego y los efectos con mezcla aditiva (reflejos, luces) se leerán tal y como lo pida el juego. Si cambias esta opción, se compilarán shaders nuevos."
 #define XEMU_RUMBLE_P1_LABEL_ES "Vibración (jugador 1)"
 #define XEMU_RUMBLE_P1_INFO_0_ES "La vibración del mando del jugador 1, ya sea para juegos de Xbox o para el force feedback de un juego de conducción de Chihiro. Desactiva esta opción para que no haya vibración en ninguno de estos casos."
 #define XEMU_RUMBLE_P2_LABEL_ES "Vibración (jugador 2)"
@@ -13706,6 +14860,20 @@ struct retro_core_option_v2_definition option_defs_es[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_ES,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_ES,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -13805,6 +14973,22 @@ struct retro_core_option_v2_definition option_defs_es[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_ES,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_ES,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_ES },
+            { "nearest", OPTION_VAL_NEAREST_ES },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -14007,6 +15191,20 @@ struct retro_core_option_v2_definition option_defs_es[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_ES,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_ES,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_ES,
         NULL,
@@ -14084,33 +15282,65 @@ struct retro_core_option_v2_definition option_defs_es[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_ES,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_ES,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_ES,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_ES,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_ES,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_ES,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_ES,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_ES,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_ES,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_ES,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_ES,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_ES,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -14388,6 +15618,8 @@ struct retro_core_options_v2 options_es = {
 #define XEMU_RENDERER_INFO_0_FA NULL
 #define OPTION_VAL_VULKAN_FA NULL
 #define OPTION_VAL_OPENGL_FA NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_FA NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_FA NULL
 #define XEMU_VIDEO_ASPECT_LABEL_FA NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_FA NULL
 #define OPTION_VAL_4_3_FA NULL
@@ -14411,6 +15643,9 @@ struct retro_core_options_v2 options_es = {
 #define OPTION_VAL_10_FA NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_FA NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_FA NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_FA NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_FA NULL
+#define OPTION_VAL_NEAREST_FA "نزدیک‌ترین همسایه"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_FA NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_FA NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_FA NULL
@@ -14418,11 +15653,6 @@ struct retro_core_options_v2 options_es = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_FA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_FA NULL
 #define OPTION_VAL_16_FA NULL
-#define OPTION_VAL_HDTV_FA NULL
-#define OPTION_VAL_COMPOSITE_FA NULL
-#define OPTION_VAL_SVIDEO_FA NULL
-#define OPTION_VAL_SCART_FA NULL
-#define OPTION_VAL_VGA_FA NULL
 #define XEMU_AUDIO_THREAD_LABEL_FA NULL
 #define XEMU_AUDIO_THREAD_INFO_0_FA NULL
 #define XEMU_USE_DSP_LABEL_FA NULL
@@ -14447,6 +15677,8 @@ struct retro_core_options_v2 options_es = {
 #define XEMU_PROF_SURF_INFO_0_FA NULL
 #define XEMU_PROF_PACING_LABEL_FA NULL
 #define XEMU_PROF_PACING_INFO_0_FA NULL
+#define XEMU_PROF_HDD_LABEL_FA NULL
+#define XEMU_PROF_HDD_INFO_0_FA NULL
 #define XEMU_CPU_BOOST_LABEL_FA NULL
 #define XEMU_CPU_BOOST_INFO_0_FA NULL
 #define XEMU_HARD_FPU_LABEL_FA NULL
@@ -14463,10 +15695,14 @@ struct retro_core_options_v2 options_es = {
 #define OPTION_VAL_FRONTEND_FA NULL
 #define XEMU_VK_LOST_REPORT_LABEL_FA NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_FA NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_FA NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_FA NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_FA NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_FA NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_FA NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FA NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_FA NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_FA NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_FA NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_FA NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_FA NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_FA NULL
 #define XEMU_RUMBLE_P1_LABEL_FA NULL
 #define XEMU_RUMBLE_P1_INFO_0_FA NULL
 #define XEMU_RUMBLE_P2_LABEL_FA NULL
@@ -14660,6 +15896,20 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_FA,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_FA,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -14759,6 +16009,22 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_FA,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_FA,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_FA },
+            { "nearest", OPTION_VAL_NEAREST_FA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -14961,6 +16227,20 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_FA,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_FA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_FA,
         NULL,
@@ -15038,33 +16318,65 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_FA,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_FA,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_FA,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_FA,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_FA,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_FA,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_FA,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_FA,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_FA,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_FA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_FA,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_FA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -15342,6 +16654,8 @@ struct retro_core_options_v2 options_fa = {
 #define XEMU_RENDERER_INFO_0_FI NULL
 #define OPTION_VAL_VULKAN_FI NULL
 #define OPTION_VAL_OPENGL_FI NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_FI NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_FI NULL
 #define XEMU_VIDEO_ASPECT_LABEL_FI NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_FI NULL
 #define OPTION_VAL_4_3_FI NULL
@@ -15365,6 +16679,9 @@ struct retro_core_options_v2 options_fa = {
 #define OPTION_VAL_10_FI NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_FI NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_FI NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_FI "Tekstuurisuodatus"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_FI NULL
+#define OPTION_VAL_NEAREST_FI "Lähin naapuri"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_FI "Anisotrooppinen suodatus"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_FI NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_FI "Natiivi"
@@ -15372,11 +16689,6 @@ struct retro_core_options_v2 options_fa = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_FI NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_FI NULL
 #define OPTION_VAL_16_FI NULL
-#define OPTION_VAL_HDTV_FI NULL
-#define OPTION_VAL_COMPOSITE_FI "Komposiitti"
-#define OPTION_VAL_SVIDEO_FI NULL
-#define OPTION_VAL_SCART_FI NULL
-#define OPTION_VAL_VGA_FI NULL
 #define XEMU_AUDIO_THREAD_LABEL_FI NULL
 #define XEMU_AUDIO_THREAD_INFO_0_FI NULL
 #define XEMU_USE_DSP_LABEL_FI NULL
@@ -15401,6 +16713,8 @@ struct retro_core_options_v2 options_fa = {
 #define XEMU_PROF_SURF_INFO_0_FI NULL
 #define XEMU_PROF_PACING_LABEL_FI NULL
 #define XEMU_PROF_PACING_INFO_0_FI NULL
+#define XEMU_PROF_HDD_LABEL_FI NULL
+#define XEMU_PROF_HDD_INFO_0_FI NULL
 #define XEMU_CPU_BOOST_LABEL_FI NULL
 #define XEMU_CPU_BOOST_INFO_0_FI NULL
 #define XEMU_HARD_FPU_LABEL_FI NULL
@@ -15417,10 +16731,14 @@ struct retro_core_options_v2 options_fa = {
 #define OPTION_VAL_FRONTEND_FI NULL
 #define XEMU_VK_LOST_REPORT_LABEL_FI NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_FI NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_FI NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_FI NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_FI NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_FI NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_FI NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FI NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_FI NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_FI NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_FI NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_FI NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_FI NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_FI NULL
 #define XEMU_RUMBLE_P1_LABEL_FI NULL
 #define XEMU_RUMBLE_P1_INFO_0_FI NULL
 #define XEMU_RUMBLE_P2_LABEL_FI NULL
@@ -15614,6 +16932,20 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_FI,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_FI,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -15713,6 +17045,22 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_FI,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_FI,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_FI },
+            { "nearest", OPTION_VAL_NEAREST_FI },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -15915,6 +17263,20 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_FI,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_FI,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_FI,
         NULL,
@@ -15992,33 +17354,65 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_FI,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_FI,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_FI,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_FI,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_FI,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_FI,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_FI,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_FI,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_FI,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_FI,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_FI,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_FI,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -16296,6 +17690,8 @@ struct retro_core_options_v2 options_fi = {
 #define XEMU_RENDERER_INFO_0_FR "Le moteur de rendu utilisé pour afficher le processeur graphique émulé. Vulkan est l'option par défaut ; OpenGL sert d'alternative lorsque Vulkan ne fonctionne pas correctement. La modification prend effet après le redémarrage de RetroArch. Android utilise toujours Vulkan, tandis que macOS utilise toujours OpenGL."
 #define OPTION_VAL_VULKAN_FR NULL
 #define OPTION_VAL_OPENGL_FR NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_FR NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_FR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_FR NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_FR NULL
 #define OPTION_VAL_4_3_FR NULL
@@ -16319,6 +17715,9 @@ struct retro_core_options_v2 options_fi = {
 #define OPTION_VAL_10_FR "x10 (6400 x 4800)"
 #define XEMU_SCALE_THRESHOLD_LABEL_FR NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_FR NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_FR "Filtrage des textures"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_FR NULL
+#define OPTION_VAL_NEAREST_FR "Au plus proche"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_FR "Filtrage anisotrope"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_FR NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_FR NULL
@@ -16326,11 +17725,6 @@ struct retro_core_options_v2 options_fi = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_FR "x4"
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_FR "x8"
 #define OPTION_VAL_16_FR "x16"
-#define OPTION_VAL_HDTV_FR "TVHD"
-#define OPTION_VAL_COMPOSITE_FR NULL
-#define OPTION_VAL_SVIDEO_FR NULL
-#define OPTION_VAL_SCART_FR "Péritel (SCART)"
-#define OPTION_VAL_VGA_FR NULL
 #define XEMU_AUDIO_THREAD_LABEL_FR NULL
 #define XEMU_AUDIO_THREAD_INFO_0_FR NULL
 #define XEMU_USE_DSP_LABEL_FR NULL
@@ -16355,6 +17749,8 @@ struct retro_core_options_v2 options_fi = {
 #define XEMU_PROF_SURF_INFO_0_FR NULL
 #define XEMU_PROF_PACING_LABEL_FR NULL
 #define XEMU_PROF_PACING_INFO_0_FR NULL
+#define XEMU_PROF_HDD_LABEL_FR NULL
+#define XEMU_PROF_HDD_INFO_0_FR NULL
 #define XEMU_CPU_BOOST_LABEL_FR NULL
 #define XEMU_CPU_BOOST_INFO_0_FR NULL
 #define XEMU_HARD_FPU_LABEL_FR NULL
@@ -16371,10 +17767,14 @@ struct retro_core_options_v2 options_fi = {
 #define OPTION_VAL_FRONTEND_FR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_FR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_FR NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_FR NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_FR NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_FR NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_FR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_FR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FR NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_FR NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_FR NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_FR "Décalage d'un demi-pixel"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_FR NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_FR NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_FR NULL
 #define XEMU_RUMBLE_P1_LABEL_FR NULL
 #define XEMU_RUMBLE_P1_INFO_0_FR NULL
 #define XEMU_RUMBLE_P2_LABEL_FR NULL
@@ -16568,6 +17968,20 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_FR,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_FR,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -16667,6 +18081,22 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_FR,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_FR,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_FR },
+            { "nearest", OPTION_VAL_NEAREST_FR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -16869,6 +18299,20 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_FR,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_FR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_FR,
         NULL,
@@ -16946,33 +18390,65 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_FR,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_FR,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_FR,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_FR,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_FR,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_FR,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_FR,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_FR,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_FR,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_FR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_FR,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_FR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -17245,11 +18721,13 @@ struct retro_core_options_v2 options_fr = {
 #define OPTION_VAL_CHINESE_GA "Sínis"
 #define OPTION_VAL_PORTUGUESE_GA "Portaingéilis"
 #define XEMU_HDD_TRIM_LABEL_GA "Trim an HDD agus é á dhúnadh"
-#define XEMU_HDD_TRIM_INFO_0_GA "Nuair a dhúntar an cluiche, glantar na deighiltí taisce X, Y agus Z ar an diosca crua (déanfaidh na cluichí iad a fhormáidiú arís nuair a bheidh siad ag teastáil uathu) agus athscríobhtar an íomhá gan an spás neamhúsáidte, rud a fhágann go laghdaítear méid an chomhaid. Teastaíonn méid spáis shaor atá comhionann le sonraí na híomhá, ar feadh tamaill. Ní dhéantar an próiseas seo má tá 'stát sábháilte' ag an íomhá. Déantar é seo nuair a dhúntar an cluiche, ní nuair a thosaítear arís é."
+#define XEMU_HDD_TRIM_INFO_0_GA "Nuair a dhúntar an t-ábhar, folmhaítear na deighiltí taisce X, Y agus Z den íomhá choiteann diosca crua (xbox_hdd.qcow2) agus athscríobhtar í gan spás neamhúsáidte, rud a fhágann go laghdaítear méid an chomhaid. Coinníonn cluichí a gcuid taiscí féin in íomhánna ar leith (system/xemu/cache) agus ní úsáideann siad na deighiltí sin a thuilleadh; ní dhéantar difear dóibh siúd: glantar taisce cluiche trí chomhad an chluiche sin a scriosadh ón áit sin. Fanann na sonraí sábhála ar E: agus F:. Teastaíonn méid spáis shaor atá comhionann le méid sonraí na híomhá ar feadh tamaill. Léimeadh thar an íomhá agus í i riocht sábhála. Déantar é nuair a dhúntar an t-ábhar, ní nuair a thosaítear arís é."
 #define XEMU_RENDERER_LABEL_GA "API Grafaice (Atosaigh)"
 #define XEMU_RENDERER_INFO_0_GA "An t-inneall rindreála a úsáidtear chun an GPU insamhlaithe a tharraingt. Is é Vulkan an rogha réamhshocraithe; úsáidtear OpenGL mar rogha chúltaca i gcás tiománaithe nach n-oibríonn i gceart le Vulkan. Tiocfaidh an t-athrú i bhfeidhm tar éis RetroArch a atosú. Úsáideann Android Vulkan i gcónaí, agus úsáideann macOS OpenGL i gcónaí."
 #define OPTION_VAL_VULKAN_GA NULL
 #define OPTION_VAL_OPENGL_GA NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_GA "Píblínte Asincrónacha (Vulkan)"
+#define XEMU_ASYNC_PIPELINES_INFO_0_GA "Déantar líníochtaí a bhfuil a scáthaithe nó a bpíblínte fós á dtiomsú a scipeáil in ionad fanacht orthu. Baintear an chuid is mó den bhac den chéad uair, feictear rudaí beagán níos déanaí. Ar an gcéad tús cluiche, féadfaidh rud nach dtarraingítear ach uair amháin fanacht mícheart nó ar iarraidh; ón gcéad tús eile ar aghaidh, úsáidtear an rud a tiomsaíodh roimhe sin láithreach. Teastaíonn leabharlanna píblíne Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_GA "Cóimheas Gné an Chórais (Atosaigh)"
 #define XEMU_VIDEO_ASPECT_INFO_0_GA "Cinneann an socrú seo an cruth taispeána a thuairiscíonn an consól do chluichí, in áit an tsocraithe atá sa deais. Má roghnaítear 16:9, rithfidh cluichí a thacaíonn le scáileán leathan i bhformáid scáileáin leathain; má roghnaítear 4:3, rithfidh siad i bhformáid 4:3. Socraigh é de réir chruth do scáileáin. Is é Letterbox cóimheas 4:3 an phainéil le cluichí leathanscáileáin i mbosca litreacha."
 #define OPTION_VAL_4_3_GA NULL
@@ -17273,6 +18751,9 @@ struct retro_core_options_v2 options_fr = {
 #define OPTION_VAL_10_GA NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_GA "Tairseach Méadaithe Scála"
 #define XEMU_SCALE_THRESHOLD_INFO_0_GA "Má tá an Scála Ta réitigh Inmheánaigh os cionn 1x, tarraingítear spriocanna rindreála, a bhfuil a dtaobh is faide cothrom leis an méid seo nó níos lú ná é, ag scála 1x. Ar an gcaoi sin, coinníonn maoláin bheaga — ar nós na cinn a úsáidtear le haghaidh éifeachtaí *bloom*, *glow*, nó machnaimh — an chuma bhunaidh, in áit a bheith ina n-eilimintí géara, blocacha. Vulkan amháin. Má dhéantar an socrú seo a athrú, atógfar na spriocanna rindreála."
+#define XEMU_TEXTURE_UPSCALING_LABEL_GA "Scagadh Uigeachta"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_GA "An chaoi a scagtar uigeachtaí, ag aon Scála Réitigh Inmheánaigh. Úsáideann an socrú \"Auto\" an scagaire a iarrann an cluiche. Léann \"Nearest Nearest\" gach uigeacht gan scagadh, formhéadaithe agus mionléirithe (fanann na mipmapaí), seachas spriocanna rindreála an chluiche féin (bláth, blur, an pictiúr 3T): lasc tástála chun idirdhealú a dhéanamh idir déantáin de bharr samplála délíneach, amhail ag imill uigeachta, agus an chuid eile. Do Vulkan amháin."
+#define OPTION_VAL_NEAREST_GA "Comharsa is Gaire"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_GA "Scagadh Ainiseatrópach"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_GA "An scagadh is lú ainisotrópach a fhaigheann uigeachtaí réidh scagtha an chluiche, rud a choinníonn uigeachtaí ag claonadh géar. Fágann dúchasach féin an chluiche, rud nach bhfuil ann i gcás fhormhór na gcluichí Xbox."
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_GA "Dúchasach"
@@ -17280,11 +18761,6 @@ struct retro_core_options_v2 options_fr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_GA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_GA NULL
 #define OPTION_VAL_16_GA NULL
-#define OPTION_VAL_HDTV_GA NULL
-#define OPTION_VAL_COMPOSITE_GA "Ilchodach"
-#define OPTION_VAL_SVIDEO_GA "S-Físeán"
-#define OPTION_VAL_SCART_GA NULL
-#define OPTION_VAL_VGA_GA NULL
 #define XEMU_AUDIO_THREAD_LABEL_GA "Snáithe Fuaime (Atosaigh)"
 #define XEMU_AUDIO_THREAD_INFO_0_GA "Tugann sé an fhuaim do shnáithe fuaime RetroArch agus an APU á mheascadh, agus é á sheinm go neamhspleách, seachas fráma amháin in aghaidh gach fráma: leanann an fhuaim ar aghaidh agus na frámaí ag stopadh, mar a tharlaíonn agus scáthaitheoirí á dtiomsú. Moillíonn tógálacha RetroArch ó roimh Shamhain 2026 a roghchlár leis nuair a bhíonn Ráta Fráma Roghchláir (Frame Throttle) de réir Ráta Taispeána; ansin, socraigh é go Ráta Ábhair."
 #define XEMU_USE_DSP_LABEL_GA "Aithris DSP APU"
@@ -17296,7 +18772,7 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_VP_WORKERS_LABEL_GA "Snáitheanna Próiseálaí Gutha (Atosaigh)"
 #define XEMU_VP_WORKERS_INFO_0_GA "Snáitheanna a mheascann an próiseálaí gutha fuaime na guthanna orthu. Úsáideann an socrú uathoibríoch ceann amháin in aghaidh an chroíleacáin LAP."
 #define XEMU_MSPF_OVERLAY_LABEL_GA "Próifíleoir (F10)"
-#define XEMU_MSPF_OVERLAY_INFO_0_GA "Taispeánann sé trí líne sa chúinne uachtarach ar chlé. FPS: na frámaí in aghaidh an tsoicind a thaispeánann an cluiche, mar atá i bhforleagan dífhabhtaithe físe xemu neamhspleách, thar a 60 fráma dheireanacha. GPU: an ráta fráma a d'fhéadfadh an cluiche a bhaint amach ón am a thógann sé fráma a tharraingt (MSPF an chluiche neamhspleách), meánaithe thar a 60 fráma dheireanacha agus nuashonraithe gach 20 fráma; bailí ach amháin nuair is é an GPU a chuireann teorainn leis an gcluiche. NV2A IDLE: an sciar ama ó casadh an próifíleoir air a d'fhan an snáithe GPU leis an gcluiche obair a sheoladh; ard agus an ráta fráma faoi bhun sprioc an chluiche ciallaíonn sé gurb é an LAP a chuireann teorainn leis. Casann F10 ar an méarchlár an próifíleoir air nó as, agus gach uair a thagann sé air, tosaíonn NV2A IDLE arís. Agus ceann de na roghanna Próifíleora thíos ar siúl, scríobhtar comhad chuig system/xemu/<commit> <game>.txt nuair a mhúchtar an próifíleoir (scríobhtar é arís leis an rith chéanna): leagan an chroíleacáin, an cluiche, na socruithe a bhfuil tábhacht leo maidir le luas agus meán-FPS, GPU agus NV2A IDLE an rithe, agus ansin cad a chuireann na roghanna sin leis. Mura bhfuil aon cheann acu ar siúl, níl ann ach an forleagan agus gan aon chomhad. Agus é ar siúl, scríobhann an croíleacán chuig log RetroArch gach 300 rith freisin maidir le conas a ailíníodh frámaí an aoi agus ritheanna an tosaigh. Tagann sé i bhfeidhm láithreach."
+#define XEMU_MSPF_OVERLAY_INFO_0_GA "Taispeánann sé a línte sa chúinne uachtarach ar chlé. FPS: na frámaí in aghaidh an tsoicind a thaispeánann an cluiche, mar atá i bhforleagan dífhabhtaithe físe xemu neamhspleách, thar a 60 fráma dheireanacha. GPU: an ráta fráma a d'fhéadfadh an cluiche a bhaint amach ón am a thógann sé fráma a tharraingt (MSPF an chluiche neamhspleách), meánaithe thar a 60 fráma dheireanacha agus nuashonraithe gach 20 fráma; bailí ach amháin nuair is é an GPU a chuireann teorainn leis an gcluiche. NV2A IDLE: an sciar ama ó casadh an próifíleoir air a d'fhan snáithe an GPU leis an gcluiche obair a sheoladh; ard agus an ráta fráma faoi bhun sprioc an chluiche ciallaíonn sé gurb é an LAP a chuireann teorainn leis. DRAW: glaonn an tarraingt ar thógálacha fráma an chluiche, meánaithe thar 20 fráma. Casann F10 ar an méarchlár an próifíleoir air nó as, agus gach uair a thagann sé air, tosaíonn NV2A IDLE arís. Agus ceann de na roghanna Próifíleora thíos ar siúl, scríobhtar comhad chuig system/xemu/<commit> <game>.txt nuair a mhúchtar an próifíleoir (scríobhtar é arís leis an rith chéanna): leagan an chroíleacáin, an cluiche, na socruithe a bhfuil tábhacht leo maidir le luas agus meán-FPS an rithe, GPU, NV2A IDLE agus tarraingtí in aghaidh an fhráma, agus ansin cad a chuireann na roghanna sin leis. Mura bhfuil aon cheann acu ar siúl, níl ann ach an forleagan agus gan aon chomhad. Agus é ar siúl, scríobhann an croíleacán chuig log RetroArch gach 300 rith freisin maidir le conas a ailíníodh frámaí an aoi agus ritheanna an tosaigh. Tagann sé i bhfeidhm láithreach."
 #define XEMU_PROF_VCPU_LABEL_GA "Próifíleoir: vCPU"
 #define XEMU_PROF_VCPU_INFO_0_GA "Windows: nuair a bhíonn an próifíleoir ar siúl, tógtar samplaí a léiríonn cá háit a gcaitheann an t-aithris CPU a chuid ama (rud a chuireann moill bheag air); nuair a mhúchtar é, scríobhtar na scaireanna chuig logchomhad RetroArch, agus scríobhtar gach sampla aonair chuig an gcomhad próifíle. Féach an cur síos ar an méid a tharlaíonn nuair a chuirtear an próifíleoir ar siúl."
 #define XEMU_PROF_PFIFO_LABEL_GA "Próifíleoir: PFIFO/PGRAPH"
@@ -17309,6 +18785,8 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_PROF_SURF_INFO_0_GA "Vulkan: liostaíonn an comhad próifíle na spriocanna rindreála a léadh ar ais isteach sa RAM agus a scríobhadh ar ais chuig an GPU — arna ndéanamh ag an gcuid den rindreálaí a d’iarr é sin — mar aon le seoladh, méid agus formáid gach sprioc rindreála. Áirítear ann freisin na spriocanna rindreála a baineadh amach, an chúis a baineadh amach iad, agus an sprioc a tháinig ina n-áit."
 #define XEMU_PROF_PACING_LABEL_GA "Próifíleoir: Luas na bhFrámaí"
 #define XEMU_PROF_PACING_INFO_0_GA "Nuair a bhíonn an próifíleoir gníomhach, déanann an croí taifead ar am gach fráma a ghineann an cluiche agus gach fráma a sheoltar chuig RetroArch; áirítear leis seo líon na bhfrámaí cluiche nua a bhí i gceist i ngach cás, an t-am ar cuireadh tús leis an rith, agus an fad ama a caitheadh ​​ag fanacht leis an gcluiche agus leis an rindreálaí. Cuimsíonn an comhad próifíle histogramaí na n-eatramh, na heatraimh is faide, agus sonraí faoi gach fráma. Déantar taifead nuair a chuirtear an próifíleoir ar siúl."
+#define XEMU_PROF_HDD_LABEL_GA "Próifíleoir: Diosca Taisce Cluiche"
+#define XEMU_PROF_HDD_INFO_0_GA "Críochnaíonn an comhad próifíle le cur síos ar an méid a rinne an cluiche lena dheighiltí taisce X, Y agus Z le linn an rith — léirithe i MB do gach ceann acu: léamha; léamha i gcás nach raibh aon rud iomlánaithe sa gcomhad íomhá taisce (níor scríobhadh aon rud ann riamh, mar shampla nuair nach n-aimsíonn cluiche an taisce a scríobh sé roimhe sin); sonraí a scríobhadh; agus sonraí a athshocraíodh go nialais."
 #define XEMU_CPU_BOOST_LABEL_GA "Treisiú LAP (Atosaigh)"
 #define XEMU_CPU_BOOST_INFO_0_GA "Bealaí níos tapúla don LAP aoi agus don phróiseálaí fuaime: SSE dúchasach agus taisce léimneach níos leithne. Múch é má bhíonn fadhbanna le cluiche. Socraítear é seo nuair a thosaíonn an t-ábhar."
 #define XEMU_HARD_FPU_LABEL_GA "Aithris Crua-earraí ar FPU (Atosaigh)"
@@ -17325,10 +18803,14 @@ struct retro_core_options_v2 options_fr = {
 #define OPTION_VAL_FRONTEND_GA NULL
 #define XEMU_VK_LOST_REPORT_LABEL_GA "Vulkan: Tuairisc ar Chaillteanas Gléis (Atosaigh)"
 #define XEMU_VK_LOST_REPORT_INFO_0_GA "Má chailltear an GPU (VK_ERROR_DEVICE_LOST), scríobhtar an comhad system/xemu/xemu_device_lost.txt: ina sonraítear an glao a theip, na seoltaí deireanacha, agus an obair a bhí ar siúl ag an GPU tráth a cailleadh é. Marcálann an rindreálaí gach oibríocht líníochta, glanta, uaslódála, tiontaithe agus pas rindreála i gcuimhne an GPU (trí úsáid a bhaint as marcóirí maoláin AMD nó pointí seiceála Nvidia), agus cuireann sé síos ar an earráid de réir mar a sholáthraíonn an tiománaí é. Cuireann sé moill bheag ar an rindreáil. Cruthaítear an comhad seo nuair a thosaíonn an t-ábhar."
-#define XEMU_SUBPIXEL_OFFSET_LABEL_GA "Scálú Fritháirimh Fho-phicteilín"
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_GA "Má shocraítear an Scála Taifigh Inmheánaigh (Internal Resolution Scale) os cionn 1x, bogfar an íomhá méid beag bídeach — codán de phicteilín — ionas go mbeidh picteilíní an taifigh níos airde ailínithe leis na cinn bhunaidh. Réitíonn sé seo fadhbanna ar nós íomhánna taibhseacha (ghosting) agus línte scoite i gcluichí áirithe (Jade Empire, Blinx), ach cruthaíonn sé fadhbanna i gcluichí eile (Splinter Cell). Má bhíonn an ghné múchta, fanann gach rud mar a bhí roimhe seo."
-#define XEMU_TLB_SKIP_IDLE_LABEL_GA "Scipeáil Módanna TLB Díomhaoine"
-#define XEMU_TLB_SKIP_IDLE_INFO_0_GA "Nuair a athshocraíonn an t-aithriseoir an stát 'salach' (dirty state) de chuimhne an aoi i dtaisce seoltaí an LAP (an TLB), ní bhreathnaíonn sé ach ar na modhanna aistrithe seoltaí a úsáideann an Xbox i ndáiríre (ceann amháin nó dhá cheann as 22). Déanann sé cluichí áirithe níos tapúla (Crimson Skies, Virtua Cop 3), ach cruthaíonn sé mion-stuttering i gcluichí eile (Burnout 3, Ollie King, Otogi, Ninja Gaiden Black, Conker). Tagann sé i bhfeidhm láithreach."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_GA "Scipeáil Céimeanna Uigeachta Neamhghníomhacha"
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_GA "Níl uigeachtaí na gcéimeanna a bhfuil scáthaitheoir picteilíní an chluiche múchta ceangailte. Trí cheann a cheangal, is féidir leis an aithriseoir uigeacht a chóipeáil a fhorluíonn rud éigin a rindreáladh díreach ar ais chuig cuimhne an aoi agus fanacht leis an GPU, rud a dhéanann Carve ar bheagnach gach tarraingt (ó thart ar 20-30 fps go 50-65 fps gan teorainn). Tagann sé i bhfeidhm láithreach."
+#define XEMU_VK_REMAP_RANGE_LABEL_GA "Cóipeáil Na Buaicphointí Tarraingthe Amháin"
+#define XEMU_VK_REMAP_RANGE_INFO_0_GA "Vulkan: tréithe veirteics nach féidir leis an GPU a léamh, ós rud é go ndéantar iad a athphacáil i maolán do gach oibríocht líníochta. Má bhíonn sé ar siúl, ní chóipeáiltear ach na veirteicseanna atá idir an t-innéacs is ísle agus an t-innéacs is airde den líníocht, agus leithdháiltear spás dóibh; má bhíonn sé múchta, cóipeáiltear gach veirteics ón gcéad cheann amach, mar a bhíodh roimhe seo. Chuaigh Driv3r ó thart ar 22 go 52 fps. Tagann an t-athrú i bhfeidhm láithreach."
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_GA "Fritháireamh Leathphixel"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_GA "Le Scála Rúin Inmheánaigh os cionn 1x, bogtar coirnéil na mbunphicteilíní cothroma 2T (UI, biachláir, íomhánna lánscáileáin agus pasanna) a chuireann an cluiche ar leathphicteil ionas go gclúdaíonn a n-imill na picteilíní a chlúdaíonn siad ag 1x: gan aon uaim tanaí, bearnaí ná línte dúbailte ag barraí, boscaí litreacha agus íomhánna ailínithe leis an scáileán. Fanann an uigeacht san áit chéanna. Má dhéantar athrú air, tiomsaítear scáthóirí nua."
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_GA "Sampláil 2T Dúchasach"
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_GA "Le Scála Rúin Inmheánaigh os cionn 1x, léann líníochtaí 2T cothroma neamhrothlaithe (UI, biachláir, téacs, íomhánna lánscáileáin) a n-uigeachtaí i lár an phicteilín 1x bunaidh, ionas go léiríonn siad na teicsil a thaispeánann an cluiche ag 1x: gan aon téacs leathphicteilín as, gan aon íomhánna comharsanacha d'atlas uigeachta ag sileadh isteach sna himill. Léitear spriocanna rindreála an chluiche féin agus éifeachtaí measctha go breise (dalladh, soilse) de réir mar a iarrann an cluiche. Trí é a athrú, tiomsaítear scáthaitheoirí nua."
 #define XEMU_RUMBLE_P1_LABEL_GA "Rumble (Imreoir 1)"
 #define XEMU_RUMBLE_P1_INFO_0_GA "Crithfidh rialtán Imreoir 1 — de bharr cluichí Xbox agus aiseolas fórsa ó chluiche rásaíochta Chihiro. Má bhíonn sé múchta, ní bheidh ceachtar acu i gceist."
 #define XEMU_RUMBLE_P2_LABEL_GA "Creathadh (Imreoir 2)"
@@ -17522,6 +19004,20 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_GA,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_GA,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -17621,6 +19117,22 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_GA,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_GA,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_GA },
+            { "nearest", OPTION_VAL_NEAREST_GA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -17823,6 +19335,20 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_GA,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_GA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_GA,
         NULL,
@@ -17900,33 +19426,65 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_GA,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_GA,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_GA,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_GA,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_GA,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_GA,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_GA,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_GA,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_GA,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_GA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_GA,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_GA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -18204,6 +19762,8 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_RENDERER_INFO_0_GL NULL
 #define OPTION_VAL_VULKAN_GL NULL
 #define OPTION_VAL_OPENGL_GL NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_GL NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_GL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_GL NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_GL NULL
 #define OPTION_VAL_4_3_GL NULL
@@ -18227,6 +19787,9 @@ struct retro_core_options_v2 options_ga = {
 #define OPTION_VAL_10_GL NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_GL NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_GL NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_GL "Filtrado de Texturas"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_GL NULL
+#define OPTION_VAL_NEAREST_GL "Veciño máis próximo"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_GL "Filtrado anisotrópico"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_GL NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_GL "Nativo"
@@ -18234,11 +19797,6 @@ struct retro_core_options_v2 options_ga = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_GL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_GL NULL
 #define OPTION_VAL_16_GL NULL
-#define OPTION_VAL_HDTV_GL NULL
-#define OPTION_VAL_COMPOSITE_GL "Composto"
-#define OPTION_VAL_SVIDEO_GL NULL
-#define OPTION_VAL_SCART_GL NULL
-#define OPTION_VAL_VGA_GL NULL
 #define XEMU_AUDIO_THREAD_LABEL_GL NULL
 #define XEMU_AUDIO_THREAD_INFO_0_GL NULL
 #define XEMU_USE_DSP_LABEL_GL NULL
@@ -18263,6 +19821,8 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_PROF_SURF_INFO_0_GL NULL
 #define XEMU_PROF_PACING_LABEL_GL NULL
 #define XEMU_PROF_PACING_INFO_0_GL NULL
+#define XEMU_PROF_HDD_LABEL_GL NULL
+#define XEMU_PROF_HDD_INFO_0_GL NULL
 #define XEMU_CPU_BOOST_LABEL_GL NULL
 #define XEMU_CPU_BOOST_INFO_0_GL NULL
 #define XEMU_HARD_FPU_LABEL_GL NULL
@@ -18279,22 +19839,26 @@ struct retro_core_options_v2 options_ga = {
 #define OPTION_VAL_FRONTEND_GL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_GL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_GL NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_GL NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_GL NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_GL NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_GL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_GL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_GL NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_GL NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_GL NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_GL NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_GL NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_GL NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_GL NULL
 #define XEMU_RUMBLE_P1_LABEL_GL NULL
 #define XEMU_RUMBLE_P1_INFO_0_GL NULL
 #define XEMU_RUMBLE_P2_LABEL_GL NULL
 #define XEMU_RUMBLE_P2_INFO_0_GL NULL
 #define XEMU_DEADZONE_P1_LABEL_GL NULL
 #define XEMU_DEADZONE_P1_INFO_0_GL NULL
-#define OPTION_VAL_0_GL NULL
-#define OPTION_VAL_5_XEMU_DEADZONE_P1_GL NULL
-#define OPTION_VAL_10_XEMU_DEADZONE_P1_GL NULL
+#define OPTION_VAL_0_GL "0 %"
+#define OPTION_VAL_5_XEMU_DEADZONE_P1_GL "5 %"
+#define OPTION_VAL_10_XEMU_DEADZONE_P1_GL "10 %"
 #define OPTION_VAL_15_GL NULL
 #define OPTION_VAL_20_GL NULL
-#define OPTION_VAL_25_GL NULL
+#define OPTION_VAL_25_GL "25 %"
 #define OPTION_VAL_30_GL NULL
 #define XEMU_DEADZONE_P2_LABEL_GL NULL
 #define XEMU_DEADZONE_P2_INFO_0_GL NULL
@@ -18336,7 +19900,7 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_CHIHIRO_STEERING_INNER_INFO_0_GL NULL
 #define OPTION_VAL_35_GL NULL
 #define OPTION_VAL_40_GL NULL
-#define OPTION_VAL_45_GL NULL
+#define OPTION_VAL_45_GL "45 %"
 #define XEMU_CHIHIRO_FFB_LABEL_GL NULL
 #define XEMU_CHIHIRO_FFB_INFO_0_GL NULL
 #define OPTION_VAL_75_GL NULL
@@ -18476,6 +20040,20 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_GL,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_GL,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -18575,6 +20153,22 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_GL,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_GL,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_GL },
+            { "nearest", OPTION_VAL_NEAREST_GL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -18777,6 +20371,20 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_GL,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_GL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_GL,
         NULL,
@@ -18854,33 +20462,65 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_GL,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_GL,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_GL,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_GL,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_GL,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_GL,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_GL,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_GL,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_GL,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_GL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_GL,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_GL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -19158,6 +20798,8 @@ struct retro_core_options_v2 options_gl = {
 #define XEMU_RENDERER_INFO_0_HE NULL
 #define OPTION_VAL_VULKAN_HE NULL
 #define OPTION_VAL_OPENGL_HE NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_HE NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_HE NULL
 #define XEMU_VIDEO_ASPECT_LABEL_HE NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_HE NULL
 #define OPTION_VAL_4_3_HE NULL
@@ -19181,6 +20823,9 @@ struct retro_core_options_v2 options_gl = {
 #define OPTION_VAL_10_HE NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_HE NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_HE NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_HE NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_HE NULL
+#define OPTION_VAL_NEAREST_HE "השכן הקרוב"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_HE NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_HE NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_HE "מקורי"
@@ -19188,11 +20833,6 @@ struct retro_core_options_v2 options_gl = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_HE NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_HE NULL
 #define OPTION_VAL_16_HE NULL
-#define OPTION_VAL_HDTV_HE NULL
-#define OPTION_VAL_COMPOSITE_HE NULL
-#define OPTION_VAL_SVIDEO_HE NULL
-#define OPTION_VAL_SCART_HE NULL
-#define OPTION_VAL_VGA_HE NULL
 #define XEMU_AUDIO_THREAD_LABEL_HE NULL
 #define XEMU_AUDIO_THREAD_INFO_0_HE NULL
 #define XEMU_USE_DSP_LABEL_HE NULL
@@ -19217,6 +20857,8 @@ struct retro_core_options_v2 options_gl = {
 #define XEMU_PROF_SURF_INFO_0_HE NULL
 #define XEMU_PROF_PACING_LABEL_HE NULL
 #define XEMU_PROF_PACING_INFO_0_HE NULL
+#define XEMU_PROF_HDD_LABEL_HE NULL
+#define XEMU_PROF_HDD_INFO_0_HE NULL
 #define XEMU_CPU_BOOST_LABEL_HE NULL
 #define XEMU_CPU_BOOST_INFO_0_HE NULL
 #define XEMU_HARD_FPU_LABEL_HE NULL
@@ -19233,10 +20875,14 @@ struct retro_core_options_v2 options_gl = {
 #define OPTION_VAL_FRONTEND_HE NULL
 #define XEMU_VK_LOST_REPORT_LABEL_HE NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_HE NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_HE NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_HE NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_HE NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_HE NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_HE NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HE NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_HE NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_HE NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_HE NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_HE NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_HE NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_HE NULL
 #define XEMU_RUMBLE_P1_LABEL_HE NULL
 #define XEMU_RUMBLE_P1_INFO_0_HE NULL
 #define XEMU_RUMBLE_P2_LABEL_HE NULL
@@ -19430,6 +21076,20 @@ struct retro_core_option_v2_definition option_defs_he[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_HE,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_HE,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -19529,6 +21189,22 @@ struct retro_core_option_v2_definition option_defs_he[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_HE,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_HE,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_HE },
+            { "nearest", OPTION_VAL_NEAREST_HE },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -19731,6 +21407,20 @@ struct retro_core_option_v2_definition option_defs_he[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_HE,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_HE,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_HE,
         NULL,
@@ -19808,33 +21498,65 @@ struct retro_core_option_v2_definition option_defs_he[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_HE,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_HE,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_HE,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_HE,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_HE,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_HE,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_HE,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_HE,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_HE,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_HE,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_HE,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_HE,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -20112,6 +21834,8 @@ struct retro_core_options_v2 options_he = {
 #define XEMU_RENDERER_INFO_0_HR NULL
 #define OPTION_VAL_VULKAN_HR NULL
 #define OPTION_VAL_OPENGL_HR NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_HR NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_HR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_HR NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_HR NULL
 #define OPTION_VAL_4_3_HR NULL
@@ -20135,6 +21859,9 @@ struct retro_core_options_v2 options_he = {
 #define OPTION_VAL_10_HR NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_HR NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_HR NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_HR NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_HR NULL
+#define OPTION_VAL_NEAREST_HR NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_HR "Anizotropno filtriranje"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_HR NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_HR NULL
@@ -20142,11 +21869,6 @@ struct retro_core_options_v2 options_he = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_HR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_HR NULL
 #define OPTION_VAL_16_HR NULL
-#define OPTION_VAL_HDTV_HR NULL
-#define OPTION_VAL_COMPOSITE_HR "Kompozitni"
-#define OPTION_VAL_SVIDEO_HR NULL
-#define OPTION_VAL_SCART_HR NULL
-#define OPTION_VAL_VGA_HR NULL
 #define XEMU_AUDIO_THREAD_LABEL_HR NULL
 #define XEMU_AUDIO_THREAD_INFO_0_HR NULL
 #define XEMU_USE_DSP_LABEL_HR NULL
@@ -20171,6 +21893,8 @@ struct retro_core_options_v2 options_he = {
 #define XEMU_PROF_SURF_INFO_0_HR NULL
 #define XEMU_PROF_PACING_LABEL_HR NULL
 #define XEMU_PROF_PACING_INFO_0_HR NULL
+#define XEMU_PROF_HDD_LABEL_HR NULL
+#define XEMU_PROF_HDD_INFO_0_HR NULL
 #define XEMU_CPU_BOOST_LABEL_HR NULL
 #define XEMU_CPU_BOOST_INFO_0_HR NULL
 #define XEMU_HARD_FPU_LABEL_HR NULL
@@ -20187,10 +21911,14 @@ struct retro_core_options_v2 options_he = {
 #define OPTION_VAL_FRONTEND_HR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_HR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_HR NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_HR NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_HR NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_HR NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_HR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_HR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HR NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_HR NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_HR NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_HR NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_HR NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_HR NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_HR NULL
 #define XEMU_RUMBLE_P1_LABEL_HR NULL
 #define XEMU_RUMBLE_P1_INFO_0_HR NULL
 #define XEMU_RUMBLE_P2_LABEL_HR NULL
@@ -20384,6 +22112,20 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_HR,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_HR,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -20483,6 +22225,22 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_HR,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_HR,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_HR },
+            { "nearest", OPTION_VAL_NEAREST_HR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -20685,6 +22443,20 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_HR,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_HR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_HR,
         NULL,
@@ -20762,33 +22534,65 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_HR,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_HR,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_HR,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_HR,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_HR,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_HR,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_HR,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_HR,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_HR,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_HR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_HR,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_HR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -21066,6 +22870,8 @@ struct retro_core_options_v2 options_hr = {
 #define XEMU_RENDERER_INFO_0_HU NULL
 #define OPTION_VAL_VULKAN_HU NULL
 #define OPTION_VAL_OPENGL_HU NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_HU NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_HU NULL
 #define XEMU_VIDEO_ASPECT_LABEL_HU NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_HU NULL
 #define OPTION_VAL_4_3_HU NULL
@@ -21089,6 +22895,9 @@ struct retro_core_options_v2 options_hr = {
 #define OPTION_VAL_10_HU NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_HU NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_HU NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_HU "Textúraszűrés"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_HU NULL
+#define OPTION_VAL_NEAREST_HU "Legközelebbi szomszéd"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_HU "Anizotróp szûrés"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_HU NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_HU "Eredeti"
@@ -21096,11 +22905,6 @@ struct retro_core_options_v2 options_hr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_HU NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_HU NULL
 #define OPTION_VAL_16_HU NULL
-#define OPTION_VAL_HDTV_HU NULL
-#define OPTION_VAL_COMPOSITE_HU "Kompozit"
-#define OPTION_VAL_SVIDEO_HU NULL
-#define OPTION_VAL_SCART_HU NULL
-#define OPTION_VAL_VGA_HU NULL
 #define XEMU_AUDIO_THREAD_LABEL_HU NULL
 #define XEMU_AUDIO_THREAD_INFO_0_HU NULL
 #define XEMU_USE_DSP_LABEL_HU NULL
@@ -21125,6 +22929,8 @@ struct retro_core_options_v2 options_hr = {
 #define XEMU_PROF_SURF_INFO_0_HU NULL
 #define XEMU_PROF_PACING_LABEL_HU NULL
 #define XEMU_PROF_PACING_INFO_0_HU NULL
+#define XEMU_PROF_HDD_LABEL_HU NULL
+#define XEMU_PROF_HDD_INFO_0_HU NULL
 #define XEMU_CPU_BOOST_LABEL_HU NULL
 #define XEMU_CPU_BOOST_INFO_0_HU NULL
 #define XEMU_HARD_FPU_LABEL_HU NULL
@@ -21141,10 +22947,14 @@ struct retro_core_options_v2 options_hr = {
 #define OPTION_VAL_FRONTEND_HU NULL
 #define XEMU_VK_LOST_REPORT_LABEL_HU NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_HU NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_HU NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_HU NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_HU NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_HU NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_HU NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HU NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_HU NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_HU NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_HU NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_HU NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_HU NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_HU NULL
 #define XEMU_RUMBLE_P1_LABEL_HU NULL
 #define XEMU_RUMBLE_P1_INFO_0_HU NULL
 #define XEMU_RUMBLE_P2_LABEL_HU NULL
@@ -21338,6 +23148,20 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_HU,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_HU,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -21437,6 +23261,22 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_HU,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_HU,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_HU },
+            { "nearest", OPTION_VAL_NEAREST_HU },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -21639,6 +23479,20 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_HU,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_HU,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_HU,
         NULL,
@@ -21716,33 +23570,65 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_HU,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_HU,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_HU,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_HU,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_HU,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_HU,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_HU,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_HU,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_HU,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_HU,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_HU,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_HU,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -22020,6 +23906,8 @@ struct retro_core_options_v2 options_hu = {
 #define XEMU_RENDERER_INFO_0_ID NULL
 #define OPTION_VAL_VULKAN_ID NULL
 #define OPTION_VAL_OPENGL_ID NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_ID NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_ID NULL
 #define XEMU_VIDEO_ASPECT_LABEL_ID NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_ID NULL
 #define OPTION_VAL_4_3_ID NULL
@@ -22043,6 +23931,9 @@ struct retro_core_options_v2 options_hu = {
 #define OPTION_VAL_10_ID NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_ID NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_ID NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_ID "Penyaringan Tekstur"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_ID NULL
+#define OPTION_VAL_NEAREST_ID NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_ID "Penyaringan Anisotropic"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_ID NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_ID "Lokal"
@@ -22050,11 +23941,6 @@ struct retro_core_options_v2 options_hu = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_ID NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_ID NULL
 #define OPTION_VAL_16_ID NULL
-#define OPTION_VAL_HDTV_ID NULL
-#define OPTION_VAL_COMPOSITE_ID NULL
-#define OPTION_VAL_SVIDEO_ID NULL
-#define OPTION_VAL_SCART_ID NULL
-#define OPTION_VAL_VGA_ID NULL
 #define XEMU_AUDIO_THREAD_LABEL_ID NULL
 #define XEMU_AUDIO_THREAD_INFO_0_ID NULL
 #define XEMU_USE_DSP_LABEL_ID NULL
@@ -22079,6 +23965,8 @@ struct retro_core_options_v2 options_hu = {
 #define XEMU_PROF_SURF_INFO_0_ID NULL
 #define XEMU_PROF_PACING_LABEL_ID NULL
 #define XEMU_PROF_PACING_INFO_0_ID NULL
+#define XEMU_PROF_HDD_LABEL_ID NULL
+#define XEMU_PROF_HDD_INFO_0_ID NULL
 #define XEMU_CPU_BOOST_LABEL_ID NULL
 #define XEMU_CPU_BOOST_INFO_0_ID NULL
 #define XEMU_HARD_FPU_LABEL_ID NULL
@@ -22095,10 +23983,14 @@ struct retro_core_options_v2 options_hu = {
 #define OPTION_VAL_FRONTEND_ID NULL
 #define XEMU_VK_LOST_REPORT_LABEL_ID NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_ID NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_ID NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_ID NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_ID NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_ID NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_ID NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_ID NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_ID NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_ID NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_ID NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_ID NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_ID NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_ID NULL
 #define XEMU_RUMBLE_P1_LABEL_ID NULL
 #define XEMU_RUMBLE_P1_INFO_0_ID NULL
 #define XEMU_RUMBLE_P2_LABEL_ID NULL
@@ -22292,6 +24184,20 @@ struct retro_core_option_v2_definition option_defs_id[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_ID,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_ID,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -22391,6 +24297,22 @@ struct retro_core_option_v2_definition option_defs_id[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_ID,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_ID,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_ID },
+            { "nearest", OPTION_VAL_NEAREST_ID },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -22593,6 +24515,20 @@ struct retro_core_option_v2_definition option_defs_id[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_ID,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_ID,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_ID,
         NULL,
@@ -22670,33 +24606,65 @@ struct retro_core_option_v2_definition option_defs_id[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_ID,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_ID,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_ID,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_ID,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_ID,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_ID,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_ID,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_ID,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_ID,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_ID,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_ID,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_ID,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -22974,6 +24942,8 @@ struct retro_core_options_v2 options_id = {
 #define XEMU_RENDERER_INFO_0_IT NULL
 #define OPTION_VAL_VULKAN_IT NULL
 #define OPTION_VAL_OPENGL_IT NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_IT NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_IT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_IT NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_IT NULL
 #define OPTION_VAL_4_3_IT NULL
@@ -22997,6 +24967,9 @@ struct retro_core_options_v2 options_id = {
 #define OPTION_VAL_10_IT NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_IT NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_IT NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_IT "Filtro Texture"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_IT NULL
+#define OPTION_VAL_NEAREST_IT "Vicino più prossimo"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_IT "Filtro Anisotropico"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_IT NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_IT "Nativo"
@@ -23004,11 +24977,6 @@ struct retro_core_options_v2 options_id = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_IT NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_IT NULL
 #define OPTION_VAL_16_IT NULL
-#define OPTION_VAL_HDTV_IT NULL
-#define OPTION_VAL_COMPOSITE_IT "Composito"
-#define OPTION_VAL_SVIDEO_IT NULL
-#define OPTION_VAL_SCART_IT NULL
-#define OPTION_VAL_VGA_IT NULL
 #define XEMU_AUDIO_THREAD_LABEL_IT NULL
 #define XEMU_AUDIO_THREAD_INFO_0_IT NULL
 #define XEMU_USE_DSP_LABEL_IT NULL
@@ -23033,6 +25001,8 @@ struct retro_core_options_v2 options_id = {
 #define XEMU_PROF_SURF_INFO_0_IT NULL
 #define XEMU_PROF_PACING_LABEL_IT NULL
 #define XEMU_PROF_PACING_INFO_0_IT NULL
+#define XEMU_PROF_HDD_LABEL_IT NULL
+#define XEMU_PROF_HDD_INFO_0_IT NULL
 #define XEMU_CPU_BOOST_LABEL_IT NULL
 #define XEMU_CPU_BOOST_INFO_0_IT NULL
 #define XEMU_HARD_FPU_LABEL_IT NULL
@@ -23049,10 +25019,14 @@ struct retro_core_options_v2 options_id = {
 #define OPTION_VAL_FRONTEND_IT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_IT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_IT NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_IT NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_IT NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_IT NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_IT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_IT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_IT NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_IT NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_IT NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_IT NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_IT NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_IT NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_IT NULL
 #define XEMU_RUMBLE_P1_LABEL_IT NULL
 #define XEMU_RUMBLE_P1_INFO_0_IT NULL
 #define XEMU_RUMBLE_P2_LABEL_IT NULL
@@ -23246,6 +25220,20 @@ struct retro_core_option_v2_definition option_defs_it[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_IT,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_IT,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -23345,6 +25333,22 @@ struct retro_core_option_v2_definition option_defs_it[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_IT,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_IT,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_IT },
+            { "nearest", OPTION_VAL_NEAREST_IT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -23547,6 +25551,20 @@ struct retro_core_option_v2_definition option_defs_it[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_IT,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_IT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_IT,
         NULL,
@@ -23624,33 +25642,65 @@ struct retro_core_option_v2_definition option_defs_it[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_IT,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_IT,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_IT,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_IT,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_IT,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_IT,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_IT,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_IT,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_IT,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_IT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_IT,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_IT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -23928,6 +25978,8 @@ struct retro_core_options_v2 options_it = {
 #define XEMU_RENDERER_INFO_0_JA NULL
 #define OPTION_VAL_VULKAN_JA NULL
 #define OPTION_VAL_OPENGL_JA NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_JA NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_JA NULL
 #define XEMU_VIDEO_ASPECT_LABEL_JA NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_JA NULL
 #define OPTION_VAL_4_3_JA NULL
@@ -23951,6 +26003,9 @@ struct retro_core_options_v2 options_it = {
 #define OPTION_VAL_10_JA NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_JA NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_JA NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_JA "テクスチャフィルタリング"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_JA NULL
+#define OPTION_VAL_NEAREST_JA "ニアレストネイバー"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_JA "異方性フィルタリング"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_JA NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_JA "ネイティブ"
@@ -23958,11 +26013,6 @@ struct retro_core_options_v2 options_it = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_JA NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_JA NULL
 #define OPTION_VAL_16_JA NULL
-#define OPTION_VAL_HDTV_JA NULL
-#define OPTION_VAL_COMPOSITE_JA "コンポジット"
-#define OPTION_VAL_SVIDEO_JA "S端子"
-#define OPTION_VAL_SCART_JA NULL
-#define OPTION_VAL_VGA_JA NULL
 #define XEMU_AUDIO_THREAD_LABEL_JA NULL
 #define XEMU_AUDIO_THREAD_INFO_0_JA NULL
 #define XEMU_USE_DSP_LABEL_JA NULL
@@ -23987,6 +26037,8 @@ struct retro_core_options_v2 options_it = {
 #define XEMU_PROF_SURF_INFO_0_JA NULL
 #define XEMU_PROF_PACING_LABEL_JA NULL
 #define XEMU_PROF_PACING_INFO_0_JA NULL
+#define XEMU_PROF_HDD_LABEL_JA NULL
+#define XEMU_PROF_HDD_INFO_0_JA NULL
 #define XEMU_CPU_BOOST_LABEL_JA NULL
 #define XEMU_CPU_BOOST_INFO_0_JA NULL
 #define XEMU_HARD_FPU_LABEL_JA NULL
@@ -24003,10 +26055,14 @@ struct retro_core_options_v2 options_it = {
 #define OPTION_VAL_FRONTEND_JA NULL
 #define XEMU_VK_LOST_REPORT_LABEL_JA NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_JA NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_JA NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_JA NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_JA NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_JA NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_JA NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_JA NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_JA NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_JA NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_JA NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_JA NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_JA NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_JA NULL
 #define XEMU_RUMBLE_P1_LABEL_JA NULL
 #define XEMU_RUMBLE_P1_INFO_0_JA NULL
 #define XEMU_RUMBLE_P2_LABEL_JA NULL
@@ -24200,6 +26256,20 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_JA,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_JA,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -24299,6 +26369,22 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_JA,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_JA,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_JA },
+            { "nearest", OPTION_VAL_NEAREST_JA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -24501,6 +26587,20 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_JA,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_JA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_JA,
         NULL,
@@ -24578,33 +26678,65 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_JA,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_JA,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_JA,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_JA,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_JA,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_JA,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_JA,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_JA,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_JA,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_JA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_JA,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_JA,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -24882,6 +27014,8 @@ struct retro_core_options_v2 options_ja = {
 #define XEMU_RENDERER_INFO_0_KO NULL
 #define OPTION_VAL_VULKAN_KO NULL
 #define OPTION_VAL_OPENGL_KO NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_KO NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_KO NULL
 #define XEMU_VIDEO_ASPECT_LABEL_KO NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_KO NULL
 #define OPTION_VAL_4_3_KO NULL
@@ -24905,6 +27039,9 @@ struct retro_core_options_v2 options_ja = {
 #define OPTION_VAL_10_KO NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_KO NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_KO NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_KO "텍스쳐 필터링"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_KO NULL
+#define OPTION_VAL_NEAREST_KO "최근접 이웃"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_KO "비등방성 필터링"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_KO NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_KO "기본"
@@ -24912,11 +27049,6 @@ struct retro_core_options_v2 options_ja = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_KO NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_KO NULL
 #define OPTION_VAL_16_KO NULL
-#define OPTION_VAL_HDTV_KO NULL
-#define OPTION_VAL_COMPOSITE_KO "컴포지트"
-#define OPTION_VAL_SVIDEO_KO "S-비디오"
-#define OPTION_VAL_SCART_KO NULL
-#define OPTION_VAL_VGA_KO NULL
 #define XEMU_AUDIO_THREAD_LABEL_KO NULL
 #define XEMU_AUDIO_THREAD_INFO_0_KO NULL
 #define XEMU_USE_DSP_LABEL_KO NULL
@@ -24941,6 +27073,8 @@ struct retro_core_options_v2 options_ja = {
 #define XEMU_PROF_SURF_INFO_0_KO NULL
 #define XEMU_PROF_PACING_LABEL_KO NULL
 #define XEMU_PROF_PACING_INFO_0_KO NULL
+#define XEMU_PROF_HDD_LABEL_KO NULL
+#define XEMU_PROF_HDD_INFO_0_KO NULL
 #define XEMU_CPU_BOOST_LABEL_KO NULL
 #define XEMU_CPU_BOOST_INFO_0_KO NULL
 #define XEMU_HARD_FPU_LABEL_KO NULL
@@ -24957,10 +27091,14 @@ struct retro_core_options_v2 options_ja = {
 #define OPTION_VAL_FRONTEND_KO NULL
 #define XEMU_VK_LOST_REPORT_LABEL_KO NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_KO NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_KO NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_KO NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_KO NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_KO NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_KO NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_KO NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_KO NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_KO NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_KO NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_KO NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_KO NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_KO NULL
 #define XEMU_RUMBLE_P1_LABEL_KO NULL
 #define XEMU_RUMBLE_P1_INFO_0_KO NULL
 #define XEMU_RUMBLE_P2_LABEL_KO NULL
@@ -25154,6 +27292,20 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_KO,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_KO,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -25253,6 +27405,22 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_KO,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_KO,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_KO },
+            { "nearest", OPTION_VAL_NEAREST_KO },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -25455,6 +27623,20 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_KO,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_KO,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_KO,
         NULL,
@@ -25532,33 +27714,65 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_KO,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_KO,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_KO,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_KO,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_KO,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_KO,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_KO,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_KO,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_KO,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_KO,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_KO,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_KO,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -25836,6 +28050,8 @@ struct retro_core_options_v2 options_ko = {
 #define XEMU_RENDERER_INFO_0_NL NULL
 #define OPTION_VAL_VULKAN_NL NULL
 #define OPTION_VAL_OPENGL_NL NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_NL NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_NL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_NL NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_NL NULL
 #define OPTION_VAL_4_3_NL NULL
@@ -25859,6 +28075,9 @@ struct retro_core_options_v2 options_ko = {
 #define OPTION_VAL_10_NL NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_NL NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_NL NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_NL NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_NL NULL
+#define OPTION_VAL_NEAREST_NL "Naaste-buur"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_NL NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_NL NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_NL "Standaard"
@@ -25866,11 +28085,6 @@ struct retro_core_options_v2 options_ko = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_NL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_NL NULL
 #define OPTION_VAL_16_NL NULL
-#define OPTION_VAL_HDTV_NL NULL
-#define OPTION_VAL_COMPOSITE_NL NULL
-#define OPTION_VAL_SVIDEO_NL NULL
-#define OPTION_VAL_SCART_NL NULL
-#define OPTION_VAL_VGA_NL NULL
 #define XEMU_AUDIO_THREAD_LABEL_NL NULL
 #define XEMU_AUDIO_THREAD_INFO_0_NL NULL
 #define XEMU_USE_DSP_LABEL_NL NULL
@@ -25895,6 +28109,8 @@ struct retro_core_options_v2 options_ko = {
 #define XEMU_PROF_SURF_INFO_0_NL NULL
 #define XEMU_PROF_PACING_LABEL_NL NULL
 #define XEMU_PROF_PACING_INFO_0_NL NULL
+#define XEMU_PROF_HDD_LABEL_NL NULL
+#define XEMU_PROF_HDD_INFO_0_NL NULL
 #define XEMU_CPU_BOOST_LABEL_NL NULL
 #define XEMU_CPU_BOOST_INFO_0_NL NULL
 #define XEMU_HARD_FPU_LABEL_NL NULL
@@ -25911,10 +28127,14 @@ struct retro_core_options_v2 options_ko = {
 #define OPTION_VAL_FRONTEND_NL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_NL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_NL NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_NL NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_NL NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_NL NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_NL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_NL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_NL NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_NL NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_NL NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_NL NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_NL NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_NL NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_NL NULL
 #define XEMU_RUMBLE_P1_LABEL_NL NULL
 #define XEMU_RUMBLE_P1_INFO_0_NL NULL
 #define XEMU_RUMBLE_P2_LABEL_NL NULL
@@ -26108,6 +28328,20 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_NL,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_NL,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -26207,6 +28441,22 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_NL,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_NL,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_NL },
+            { "nearest", OPTION_VAL_NEAREST_NL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -26409,6 +28659,20 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_NL,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_NL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_NL,
         NULL,
@@ -26486,33 +28750,65 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_NL,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_NL,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_NL,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_NL,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_NL,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_NL,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_NL,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_NL,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_NL,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_NL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_NL,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_NL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -26790,6 +29086,8 @@ struct retro_core_options_v2 options_nl = {
 #define XEMU_RENDERER_INFO_0_NO NULL
 #define OPTION_VAL_VULKAN_NO NULL
 #define OPTION_VAL_OPENGL_NO NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_NO NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_NO NULL
 #define XEMU_VIDEO_ASPECT_LABEL_NO NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_NO NULL
 #define OPTION_VAL_4_3_NO NULL
@@ -26813,6 +29111,9 @@ struct retro_core_options_v2 options_nl = {
 #define OPTION_VAL_10_NO NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_NO NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_NO NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_NO NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_NO NULL
+#define OPTION_VAL_NEAREST_NO "Nærmeste nabo"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_NO NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_NO NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_NO NULL
@@ -26820,11 +29121,6 @@ struct retro_core_options_v2 options_nl = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_NO NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_NO NULL
 #define OPTION_VAL_16_NO NULL
-#define OPTION_VAL_HDTV_NO NULL
-#define OPTION_VAL_COMPOSITE_NO NULL
-#define OPTION_VAL_SVIDEO_NO NULL
-#define OPTION_VAL_SCART_NO NULL
-#define OPTION_VAL_VGA_NO NULL
 #define XEMU_AUDIO_THREAD_LABEL_NO NULL
 #define XEMU_AUDIO_THREAD_INFO_0_NO NULL
 #define XEMU_USE_DSP_LABEL_NO NULL
@@ -26849,6 +29145,8 @@ struct retro_core_options_v2 options_nl = {
 #define XEMU_PROF_SURF_INFO_0_NO NULL
 #define XEMU_PROF_PACING_LABEL_NO NULL
 #define XEMU_PROF_PACING_INFO_0_NO NULL
+#define XEMU_PROF_HDD_LABEL_NO NULL
+#define XEMU_PROF_HDD_INFO_0_NO NULL
 #define XEMU_CPU_BOOST_LABEL_NO NULL
 #define XEMU_CPU_BOOST_INFO_0_NO NULL
 #define XEMU_HARD_FPU_LABEL_NO NULL
@@ -26865,10 +29163,14 @@ struct retro_core_options_v2 options_nl = {
 #define OPTION_VAL_FRONTEND_NO NULL
 #define XEMU_VK_LOST_REPORT_LABEL_NO NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_NO NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_NO NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_NO NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_NO NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_NO NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_NO NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_NO NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_NO NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_NO NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_NO NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_NO NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_NO NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_NO NULL
 #define XEMU_RUMBLE_P1_LABEL_NO NULL
 #define XEMU_RUMBLE_P1_INFO_0_NO NULL
 #define XEMU_RUMBLE_P2_LABEL_NO NULL
@@ -27062,6 +29364,20 @@ struct retro_core_option_v2_definition option_defs_no[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_NO,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_NO,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -27161,6 +29477,22 @@ struct retro_core_option_v2_definition option_defs_no[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_NO,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_NO,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_NO },
+            { "nearest", OPTION_VAL_NEAREST_NO },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -27363,6 +29695,20 @@ struct retro_core_option_v2_definition option_defs_no[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_NO,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_NO,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_NO,
         NULL,
@@ -27440,33 +29786,65 @@ struct retro_core_option_v2_definition option_defs_no[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_NO,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_NO,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_NO,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_NO,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_NO,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_NO,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_NO,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_NO,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_NO,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_NO,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_NO,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_NO,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -27744,6 +30122,8 @@ struct retro_core_options_v2 options_no = {
 #define XEMU_RENDERER_INFO_0_OR NULL
 #define OPTION_VAL_VULKAN_OR NULL
 #define OPTION_VAL_OPENGL_OR NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_OR NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_OR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_OR NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_OR NULL
 #define OPTION_VAL_4_3_OR NULL
@@ -27767,6 +30147,9 @@ struct retro_core_options_v2 options_no = {
 #define OPTION_VAL_10_OR NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_OR NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_OR NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_OR NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_OR NULL
+#define OPTION_VAL_NEAREST_OR NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_OR NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_OR NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_OR NULL
@@ -27774,11 +30157,6 @@ struct retro_core_options_v2 options_no = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_OR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_OR NULL
 #define OPTION_VAL_16_OR NULL
-#define OPTION_VAL_HDTV_OR NULL
-#define OPTION_VAL_COMPOSITE_OR NULL
-#define OPTION_VAL_SVIDEO_OR NULL
-#define OPTION_VAL_SCART_OR NULL
-#define OPTION_VAL_VGA_OR NULL
 #define XEMU_AUDIO_THREAD_LABEL_OR NULL
 #define XEMU_AUDIO_THREAD_INFO_0_OR NULL
 #define XEMU_USE_DSP_LABEL_OR NULL
@@ -27803,6 +30181,8 @@ struct retro_core_options_v2 options_no = {
 #define XEMU_PROF_SURF_INFO_0_OR NULL
 #define XEMU_PROF_PACING_LABEL_OR NULL
 #define XEMU_PROF_PACING_INFO_0_OR NULL
+#define XEMU_PROF_HDD_LABEL_OR NULL
+#define XEMU_PROF_HDD_INFO_0_OR NULL
 #define XEMU_CPU_BOOST_LABEL_OR NULL
 #define XEMU_CPU_BOOST_INFO_0_OR NULL
 #define XEMU_HARD_FPU_LABEL_OR NULL
@@ -27819,10 +30199,14 @@ struct retro_core_options_v2 options_no = {
 #define OPTION_VAL_FRONTEND_OR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_OR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_OR NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_OR NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_OR NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_OR NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_OR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_OR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_OR NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_OR NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_OR NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_OR NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_OR NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_OR NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_OR NULL
 #define XEMU_RUMBLE_P1_LABEL_OR NULL
 #define XEMU_RUMBLE_P1_INFO_0_OR NULL
 #define XEMU_RUMBLE_P2_LABEL_OR NULL
@@ -28016,6 +30400,20 @@ struct retro_core_option_v2_definition option_defs_or[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_OR,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_OR,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -28115,6 +30513,22 @@ struct retro_core_option_v2_definition option_defs_or[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_OR,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_OR,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_OR },
+            { "nearest", OPTION_VAL_NEAREST_OR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -28317,6 +30731,20 @@ struct retro_core_option_v2_definition option_defs_or[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_OR,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_OR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_OR,
         NULL,
@@ -28394,33 +30822,65 @@ struct retro_core_option_v2_definition option_defs_or[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_OR,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_OR,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_OR,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_OR,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_OR,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_OR,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_OR,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_OR,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_OR,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_OR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_OR,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_OR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -28698,6 +31158,8 @@ struct retro_core_options_v2 options_or = {
 #define XEMU_RENDERER_INFO_0_PL NULL
 #define OPTION_VAL_VULKAN_PL NULL
 #define OPTION_VAL_OPENGL_PL NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_PL NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_PL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_PL NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_PL NULL
 #define OPTION_VAL_4_3_PL NULL
@@ -28721,6 +31183,9 @@ struct retro_core_options_v2 options_or = {
 #define OPTION_VAL_10_PL NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_PL NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_PL NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_PL "Filtrowanie tekstur"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_PL NULL
+#define OPTION_VAL_NEAREST_PL "Najbliższy sąsiad"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_PL "Filtrowanie anizotropowe"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_PL NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_PL "Natywny"
@@ -28728,11 +31193,6 @@ struct retro_core_options_v2 options_or = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_PL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_PL NULL
 #define OPTION_VAL_16_PL NULL
-#define OPTION_VAL_HDTV_PL NULL
-#define OPTION_VAL_COMPOSITE_PL "Kompozytowy"
-#define OPTION_VAL_SVIDEO_PL NULL
-#define OPTION_VAL_SCART_PL NULL
-#define OPTION_VAL_VGA_PL NULL
 #define XEMU_AUDIO_THREAD_LABEL_PL NULL
 #define XEMU_AUDIO_THREAD_INFO_0_PL NULL
 #define XEMU_USE_DSP_LABEL_PL NULL
@@ -28757,6 +31217,8 @@ struct retro_core_options_v2 options_or = {
 #define XEMU_PROF_SURF_INFO_0_PL NULL
 #define XEMU_PROF_PACING_LABEL_PL NULL
 #define XEMU_PROF_PACING_INFO_0_PL NULL
+#define XEMU_PROF_HDD_LABEL_PL NULL
+#define XEMU_PROF_HDD_INFO_0_PL NULL
 #define XEMU_CPU_BOOST_LABEL_PL NULL
 #define XEMU_CPU_BOOST_INFO_0_PL NULL
 #define XEMU_HARD_FPU_LABEL_PL NULL
@@ -28773,10 +31235,14 @@ struct retro_core_options_v2 options_or = {
 #define OPTION_VAL_FRONTEND_PL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_PL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_PL NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_PL NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_PL NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_PL NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_PL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_PL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PL NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_PL NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_PL NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_PL NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_PL NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_PL NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_PL NULL
 #define XEMU_RUMBLE_P1_LABEL_PL NULL
 #define XEMU_RUMBLE_P1_INFO_0_PL NULL
 #define XEMU_RUMBLE_P2_LABEL_PL NULL
@@ -28970,6 +31436,20 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_PL,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_PL,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -29069,6 +31549,22 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_PL,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_PL,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_PL },
+            { "nearest", OPTION_VAL_NEAREST_PL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -29271,6 +31767,20 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_PL,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_PL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_PL,
         NULL,
@@ -29348,33 +31858,65 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_PL,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_PL,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_PL,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_PL,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_PL,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_PL,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_PL,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_PL,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_PL,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_PL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_PL,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_PL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -29652,6 +32194,8 @@ struct retro_core_options_v2 options_pl = {
 #define XEMU_RENDERER_INFO_0_PT_BR NULL
 #define OPTION_VAL_VULKAN_PT_BR NULL
 #define OPTION_VAL_OPENGL_PT_BR NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_PT_BR NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_PT_BR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_PT_BR NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_PT_BR NULL
 #define OPTION_VAL_4_3_PT_BR NULL
@@ -29675,6 +32219,9 @@ struct retro_core_options_v2 options_pl = {
 #define OPTION_VAL_10_PT_BR NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_PT_BR NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_PT_BR NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_PT_BR "Filtragem de textura"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_PT_BR NULL
+#define OPTION_VAL_NEAREST_PT_BR NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_PT_BR "Filtro anisotrópico"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_PT_BR NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_PT_BR "Nativo"
@@ -29682,11 +32229,6 @@ struct retro_core_options_v2 options_pl = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_PT_BR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_PT_BR NULL
 #define OPTION_VAL_16_PT_BR NULL
-#define OPTION_VAL_HDTV_PT_BR NULL
-#define OPTION_VAL_COMPOSITE_PT_BR "Composto"
-#define OPTION_VAL_SVIDEO_PT_BR NULL
-#define OPTION_VAL_SCART_PT_BR NULL
-#define OPTION_VAL_VGA_PT_BR NULL
 #define XEMU_AUDIO_THREAD_LABEL_PT_BR NULL
 #define XEMU_AUDIO_THREAD_INFO_0_PT_BR NULL
 #define XEMU_USE_DSP_LABEL_PT_BR NULL
@@ -29711,6 +32253,8 @@ struct retro_core_options_v2 options_pl = {
 #define XEMU_PROF_SURF_INFO_0_PT_BR NULL
 #define XEMU_PROF_PACING_LABEL_PT_BR NULL
 #define XEMU_PROF_PACING_INFO_0_PT_BR NULL
+#define XEMU_PROF_HDD_LABEL_PT_BR NULL
+#define XEMU_PROF_HDD_INFO_0_PT_BR NULL
 #define XEMU_CPU_BOOST_LABEL_PT_BR NULL
 #define XEMU_CPU_BOOST_INFO_0_PT_BR NULL
 #define XEMU_HARD_FPU_LABEL_PT_BR NULL
@@ -29727,10 +32271,14 @@ struct retro_core_options_v2 options_pl = {
 #define OPTION_VAL_FRONTEND_PT_BR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_PT_BR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_PT_BR NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_PT_BR NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_PT_BR NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_PT_BR NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_PT_BR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_BR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_BR NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_PT_BR NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_PT_BR NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_PT_BR NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_PT_BR NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_PT_BR NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_PT_BR NULL
 #define XEMU_RUMBLE_P1_LABEL_PT_BR NULL
 #define XEMU_RUMBLE_P1_INFO_0_PT_BR NULL
 #define XEMU_RUMBLE_P2_LABEL_PT_BR NULL
@@ -29924,6 +32472,20 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_PT_BR,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_PT_BR,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -30023,6 +32585,22 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_PT_BR,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_PT_BR,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_PT_BR },
+            { "nearest", OPTION_VAL_NEAREST_PT_BR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -30225,6 +32803,20 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_PT_BR,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_PT_BR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_PT_BR,
         NULL,
@@ -30302,33 +32894,65 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_PT_BR,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_BR,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_PT_BR,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_PT_BR,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_PT_BR,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_BR,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_PT_BR,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_PT_BR,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_PT_BR,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_PT_BR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_PT_BR,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_PT_BR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -30606,6 +33230,8 @@ struct retro_core_options_v2 options_pt_br = {
 #define XEMU_RENDERER_INFO_0_PT_PT NULL
 #define OPTION_VAL_VULKAN_PT_PT NULL
 #define OPTION_VAL_OPENGL_PT_PT NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_PT_PT NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_PT_PT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_PT_PT NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_PT_PT NULL
 #define OPTION_VAL_4_3_PT_PT NULL
@@ -30629,6 +33255,9 @@ struct retro_core_options_v2 options_pt_br = {
 #define OPTION_VAL_10_PT_PT NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_PT_PT NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_PT_PT NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_PT_PT NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_PT_PT NULL
+#define OPTION_VAL_NEAREST_PT_PT "Vizinho mais próximo"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_PT_PT NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_PT_PT NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_PT_PT NULL
@@ -30636,11 +33265,6 @@ struct retro_core_options_v2 options_pt_br = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_PT_PT NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_PT_PT NULL
 #define OPTION_VAL_16_PT_PT NULL
-#define OPTION_VAL_HDTV_PT_PT NULL
-#define OPTION_VAL_COMPOSITE_PT_PT NULL
-#define OPTION_VAL_SVIDEO_PT_PT NULL
-#define OPTION_VAL_SCART_PT_PT NULL
-#define OPTION_VAL_VGA_PT_PT NULL
 #define XEMU_AUDIO_THREAD_LABEL_PT_PT NULL
 #define XEMU_AUDIO_THREAD_INFO_0_PT_PT NULL
 #define XEMU_USE_DSP_LABEL_PT_PT NULL
@@ -30665,6 +33289,8 @@ struct retro_core_options_v2 options_pt_br = {
 #define XEMU_PROF_SURF_INFO_0_PT_PT NULL
 #define XEMU_PROF_PACING_LABEL_PT_PT NULL
 #define XEMU_PROF_PACING_INFO_0_PT_PT NULL
+#define XEMU_PROF_HDD_LABEL_PT_PT NULL
+#define XEMU_PROF_HDD_INFO_0_PT_PT NULL
 #define XEMU_CPU_BOOST_LABEL_PT_PT NULL
 #define XEMU_CPU_BOOST_INFO_0_PT_PT NULL
 #define XEMU_HARD_FPU_LABEL_PT_PT NULL
@@ -30681,10 +33307,14 @@ struct retro_core_options_v2 options_pt_br = {
 #define OPTION_VAL_FRONTEND_PT_PT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_PT_PT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_PT_PT NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_PT_PT NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_PT_PT NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_PT_PT NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_PT_PT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_PT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_PT NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_PT_PT NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_PT_PT NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_PT_PT NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_PT_PT NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_PT_PT NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_PT_PT NULL
 #define XEMU_RUMBLE_P1_LABEL_PT_PT NULL
 #define XEMU_RUMBLE_P1_INFO_0_PT_PT NULL
 #define XEMU_RUMBLE_P2_LABEL_PT_PT NULL
@@ -30878,6 +33508,20 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_PT_PT,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_PT_PT,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -30977,6 +33621,22 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_PT_PT,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_PT_PT,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_PT_PT },
+            { "nearest", OPTION_VAL_NEAREST_PT_PT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -31179,6 +33839,20 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_PT_PT,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_PT_PT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_PT_PT,
         NULL,
@@ -31256,33 +33930,65 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_PT_PT,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_PT,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_PT_PT,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_PT_PT,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_PT_PT,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_PT,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_PT_PT,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_PT_PT,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_PT_PT,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_PT_PT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_PT_PT,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_PT_PT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -31560,6 +34266,8 @@ struct retro_core_options_v2 options_pt_pt = {
 #define XEMU_RENDERER_INFO_0_RU NULL
 #define OPTION_VAL_VULKAN_RU NULL
 #define OPTION_VAL_OPENGL_RU NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_RU NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_RU NULL
 #define XEMU_VIDEO_ASPECT_LABEL_RU NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_RU NULL
 #define OPTION_VAL_4_3_RU NULL
@@ -31583,6 +34291,9 @@ struct retro_core_options_v2 options_pt_pt = {
 #define OPTION_VAL_10_RU NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_RU NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_RU NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_RU "Сглаживание текстур"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_RU NULL
+#define OPTION_VAL_NEAREST_RU "Метод ближайшего соседа"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_RU "Анизотропная фильтрация"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_RU NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_RU "Исходное"
@@ -31590,11 +34301,6 @@ struct retro_core_options_v2 options_pt_pt = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_RU NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_RU NULL
 #define OPTION_VAL_16_RU NULL
-#define OPTION_VAL_HDTV_RU NULL
-#define OPTION_VAL_COMPOSITE_RU "Композитный"
-#define OPTION_VAL_SVIDEO_RU NULL
-#define OPTION_VAL_SCART_RU NULL
-#define OPTION_VAL_VGA_RU NULL
 #define XEMU_AUDIO_THREAD_LABEL_RU NULL
 #define XEMU_AUDIO_THREAD_INFO_0_RU NULL
 #define XEMU_USE_DSP_LABEL_RU NULL
@@ -31619,6 +34325,8 @@ struct retro_core_options_v2 options_pt_pt = {
 #define XEMU_PROF_SURF_INFO_0_RU NULL
 #define XEMU_PROF_PACING_LABEL_RU NULL
 #define XEMU_PROF_PACING_INFO_0_RU NULL
+#define XEMU_PROF_HDD_LABEL_RU NULL
+#define XEMU_PROF_HDD_INFO_0_RU NULL
 #define XEMU_CPU_BOOST_LABEL_RU NULL
 #define XEMU_CPU_BOOST_INFO_0_RU NULL
 #define XEMU_HARD_FPU_LABEL_RU NULL
@@ -31635,10 +34343,14 @@ struct retro_core_options_v2 options_pt_pt = {
 #define OPTION_VAL_FRONTEND_RU NULL
 #define XEMU_VK_LOST_REPORT_LABEL_RU NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_RU NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_RU NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_RU NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_RU NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_RU NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_RU NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_RU NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_RU NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_RU NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_RU NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_RU NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_RU NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_RU NULL
 #define XEMU_RUMBLE_P1_LABEL_RU NULL
 #define XEMU_RUMBLE_P1_INFO_0_RU NULL
 #define XEMU_RUMBLE_P2_LABEL_RU NULL
@@ -31832,6 +34544,20 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_RU,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_RU,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -31931,6 +34657,22 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_RU,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_RU,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_RU },
+            { "nearest", OPTION_VAL_NEAREST_RU },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -32133,6 +34875,20 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_RU,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_RU,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_RU,
         NULL,
@@ -32210,33 +34966,65 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_RU,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_RU,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_RU,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_RU,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_RU,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_RU,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_RU,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_RU,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_RU,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_RU,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_RU,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_RU,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -32509,11 +35297,13 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_CHINESE_SK "Čínština"
 #define OPTION_VAL_PORTUGUESE_SK "Portugalčina"
 #define XEMU_HDD_TRIM_LABEL_SK "Orezať HDD pri zatvorení"
-#define XEMU_HDD_TRIM_INFO_0_SK "Po zatvorení hry vyprázdni vyrovnávacie oddiely X, Y a Z pevného disku (hry ich pri potrebe znova naformátujú) a prepíše obraz bez nevyužitého miesta, takže súbor sa zmenší. Na chvíľu potrebuje toľko voľného miesta, koľko dát obraz obsahuje. Preskočí sa, kým obraz obsahuje savestate. Robí sa pri zatvorení hry, nie pri jej ďalšom spustení."
+#define XEMU_HDD_TRIM_INFO_0_SK NULL
 #define XEMU_RENDERER_LABEL_SK "Grafické API (reštart)"
 #define XEMU_RENDERER_INFO_0_SK "Renderer, ktorým sa kreslí emulované GPU. Vulkan je predvolený; OpenGL je záloha pre ovládače, kde Vulkan nefunguje správne. Prejaví sa po reštarte RetroArchu. Android vždy používa Vulkan, macOS vždy OpenGL."
 #define OPTION_VAL_VULKAN_SK NULL
 #define OPTION_VAL_OPENGL_SK NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_SK NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_SK NULL
 #define XEMU_VIDEO_ASPECT_LABEL_SK "Systémový pomer strán (reštart)"
 #define XEMU_VIDEO_ASPECT_INFO_0_SK NULL
 #define OPTION_VAL_4_3_SK NULL
@@ -32537,6 +35327,9 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_10_SK NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_SK NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_SK NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_SK "Filtrovanie textúr"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_SK NULL
+#define OPTION_VAL_NEAREST_SK "Najbližší sused"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_SK "Anizotropné filtrovanie"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_SK NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_SK "Natívne"
@@ -32544,11 +35337,6 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SK NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_SK NULL
 #define OPTION_VAL_16_SK NULL
-#define OPTION_VAL_HDTV_SK NULL
-#define OPTION_VAL_COMPOSITE_SK "Kompozit"
-#define OPTION_VAL_SVIDEO_SK NULL
-#define OPTION_VAL_SCART_SK NULL
-#define OPTION_VAL_VGA_SK NULL
 #define XEMU_AUDIO_THREAD_LABEL_SK "Zvukové vlákno (reštart)"
 #define XEMU_AUDIO_THREAD_INFO_0_SK "Odovzdáva zvuk zvukovému vláknu RetroArchu tak, ako ho APU mixuje, ako ho prehráva samostatný xemu, namiesto dávky na každú snímku: zvuk pokračuje, aj keď sa snímky zastavia, napríklad počas kompilácie shaderov. Verzie RetroArchu spred novembra 2026 s ním spomaľujú menu, keď je Snímková frekvencia ponuky (Frame Throttle) nastavená na Frekvencia displeja; tam ju nastavte na Frekvencia obsahu."
 #define XEMU_USE_DSP_LABEL_SK NULL
@@ -32573,6 +35361,8 @@ struct retro_core_options_v2 options_ru = {
 #define XEMU_PROF_SURF_INFO_0_SK NULL
 #define XEMU_PROF_PACING_LABEL_SK NULL
 #define XEMU_PROF_PACING_INFO_0_SK NULL
+#define XEMU_PROF_HDD_LABEL_SK NULL
+#define XEMU_PROF_HDD_INFO_0_SK NULL
 #define XEMU_CPU_BOOST_LABEL_SK NULL
 #define XEMU_CPU_BOOST_INFO_0_SK NULL
 #define XEMU_HARD_FPU_LABEL_SK NULL
@@ -32589,10 +35379,14 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_FRONTEND_SK NULL
 #define XEMU_VK_LOST_REPORT_LABEL_SK NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_SK NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_SK "Škálovanie subpixelového posunu"
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_SK "Pri Mierke interného rozlíšenia nad 1x posunie obraz o zlomok pixelu, aby sa pixely vyššieho rozlíšenia zarovnali s pôvodnými. V niektorých hrách odstráni duchov a švy (Jade Empire, Blinx), iné pokazí (Splinter Cell). Vypnuté je ako predtým."
-#define XEMU_TLB_SKIP_IDLE_LABEL_SK NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_SK NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SK NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SK NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_SK NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_SK NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_SK "Posun o pol pixela"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_SK NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_SK NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_SK NULL
 #define XEMU_RUMBLE_P1_LABEL_SK "Vibrácie (hráč 1)"
 #define XEMU_RUMBLE_P1_INFO_0_SK "Gamepad hráča 1 vibruje z hier pre Xbox aj zo spätnej väzby pretekárskych hier Chihiro. Vypnuté: ani jedno."
 #define XEMU_RUMBLE_P2_LABEL_SK "Vibrácie (hráč 2)"
@@ -32786,6 +35580,20 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_SK,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_SK,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -32885,6 +35693,22 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_SK,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_SK,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_SK },
+            { "nearest", OPTION_VAL_NEAREST_SK },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -33087,6 +35911,20 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_SK,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_SK,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_SK,
         NULL,
@@ -33164,33 +36002,65 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_SK,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_SK,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_SK,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_SK,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_SK,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_SK,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_SK,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_SK,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_SK,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_SK,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_SK,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_SK,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -33468,6 +36338,8 @@ struct retro_core_options_v2 options_sk = {
 #define XEMU_RENDERER_INFO_0_SR NULL
 #define OPTION_VAL_VULKAN_SR NULL
 #define OPTION_VAL_OPENGL_SR NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_SR NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_SR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_SR NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_SR NULL
 #define OPTION_VAL_4_3_SR NULL
@@ -33491,6 +36363,9 @@ struct retro_core_options_v2 options_sk = {
 #define OPTION_VAL_10_SR NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_SR NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_SR NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_SR NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_SR NULL
+#define OPTION_VAL_NEAREST_SR "Najbliži sused"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_SR NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_SR NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_SR NULL
@@ -33498,11 +36373,6 @@ struct retro_core_options_v2 options_sk = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_SR NULL
 #define OPTION_VAL_16_SR NULL
-#define OPTION_VAL_HDTV_SR NULL
-#define OPTION_VAL_COMPOSITE_SR NULL
-#define OPTION_VAL_SVIDEO_SR NULL
-#define OPTION_VAL_SCART_SR NULL
-#define OPTION_VAL_VGA_SR NULL
 #define XEMU_AUDIO_THREAD_LABEL_SR NULL
 #define XEMU_AUDIO_THREAD_INFO_0_SR NULL
 #define XEMU_USE_DSP_LABEL_SR NULL
@@ -33527,6 +36397,8 @@ struct retro_core_options_v2 options_sk = {
 #define XEMU_PROF_SURF_INFO_0_SR NULL
 #define XEMU_PROF_PACING_LABEL_SR NULL
 #define XEMU_PROF_PACING_INFO_0_SR NULL
+#define XEMU_PROF_HDD_LABEL_SR NULL
+#define XEMU_PROF_HDD_INFO_0_SR NULL
 #define XEMU_CPU_BOOST_LABEL_SR NULL
 #define XEMU_CPU_BOOST_INFO_0_SR NULL
 #define XEMU_HARD_FPU_LABEL_SR NULL
@@ -33543,10 +36415,14 @@ struct retro_core_options_v2 options_sk = {
 #define OPTION_VAL_FRONTEND_SR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_SR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_SR NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_SR NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_SR NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_SR NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_SR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SR NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_SR NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_SR NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_SR NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_SR NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_SR NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_SR NULL
 #define XEMU_RUMBLE_P1_LABEL_SR NULL
 #define XEMU_RUMBLE_P1_INFO_0_SR NULL
 #define XEMU_RUMBLE_P2_LABEL_SR NULL
@@ -33740,6 +36616,20 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_SR,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_SR,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -33839,6 +36729,22 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_SR,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_SR,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_SR },
+            { "nearest", OPTION_VAL_NEAREST_SR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -34041,6 +36947,20 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_SR,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_SR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_SR,
         NULL,
@@ -34118,33 +37038,65 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_SR,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_SR,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_SR,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_SR,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_SR,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_SR,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_SR,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_SR,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_SR,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_SR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_SR,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_SR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -34417,11 +37369,13 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_CHINESE_SV "Kinesiska"
 #define OPTION_VAL_PORTUGUESE_SV "Portugisiska"
 #define XEMU_HDD_TRIM_LABEL_SV "Trimma hårddisken vid stängning"
-#define XEMU_HDD_TRIM_INFO_0_SV "När spelet stängs töms hårddiskens cachepartitioner X, Y och Z (spelen formaterar dem igen när de behövs), och avbildningen skrivs om utan oanvänt utrymme så att filen krymper. Kräver tillfälligt lika mycket ledigt utrymme som avbildningens data. Hoppar över åtgärden medan avbildningen innehåller en sparad status. Utförs när spelet stängs, inte vid nästa start."
+#define XEMU_HDD_TRIM_INFO_0_SV NULL
 #define XEMU_RENDERER_LABEL_SV "Grafik-API (omstart)"
 #define XEMU_RENDERER_INFO_0_SV "Den renderare som används för den emulerade GPU:n. Vulkan är standard; OpenGL används när Vulkan inte fungerar korrekt med grafikdrivrutinen. Ändringen börjar gälla när RetroArch har startats om. Android använder alltid Vulkan och macOS alltid OpenGL."
 #define OPTION_VAL_VULKAN_SV NULL
 #define OPTION_VAL_OPENGL_SV NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_SV NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_SV NULL
 #define XEMU_VIDEO_ASPECT_LABEL_SV "Systemets bildförhållande (starta om)"
 #define XEMU_VIDEO_ASPECT_INFO_0_SV "Det bildformat som konsolens videoinställningar rapporterar till spel, i stället för instrumentpanelens inställning. Vid 16:9 körs spel med stöd för bredbild i bredbild; vid 4:3 körs de i 4:3. Ställ in det på din bildskärms bildformat. Letterbox är instrumentpanelens 4:3 med bredbildsspel i letterbox-format."
 #define OPTION_VAL_4_3_SV NULL
@@ -34445,6 +37399,9 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_10_SV NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_SV NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_SV NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_SV "Texturfiltrering"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_SV NULL
+#define OPTION_VAL_NEAREST_SV "Närmsta granne"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_SV "Anisotropisk filtrering"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_SV NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_SV "Inbyggd"
@@ -34452,11 +37409,6 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SV NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_SV NULL
 #define OPTION_VAL_16_SV NULL
-#define OPTION_VAL_HDTV_SV NULL
-#define OPTION_VAL_COMPOSITE_SV "Komposit"
-#define OPTION_VAL_SVIDEO_SV NULL
-#define OPTION_VAL_SCART_SV NULL
-#define OPTION_VAL_VGA_SV NULL
 #define XEMU_AUDIO_THREAD_LABEL_SV "Ljudtråd (starta om)"
 #define XEMU_AUDIO_THREAD_INFO_0_SV "Lämnar ljudet till RetroArchs ljudtråd medan APU:n mixar det, som i den fristående versionen, i stället för en bildrutas ljud per bildruta: ljudet fortsätter medan bildrutorna stannar, till exempel medan shaders kompileras. RetroArch-byggen från före november 2026 gör menyerna långsammare med detta när Menybildfrekvens (Bildrutebegränsning) är Bildskärmsfrekvens; ställ där in den på Innehållsfrekvens."
 #define XEMU_USE_DSP_LABEL_SV "Emulering av APU-DSP"
@@ -34481,6 +37433,8 @@ struct retro_core_options_v2 options_sr = {
 #define XEMU_PROF_SURF_INFO_0_SV "Vulkan: profilfilen listar renderingsmålen som läses tillbaka till RAM och skrivs tillbaka till grafikprocessorn efter vilken del av renderaren som begärde det, med varje renderingsmåls adress, storlek och format. Den listar även renderingsmål som kastats ut, varför och målet som ersatte dem."
 #define XEMU_PROF_PACING_LABEL_SV NULL
 #define XEMU_PROF_PACING_INFO_0_SV NULL
+#define XEMU_PROF_HDD_LABEL_SV NULL
+#define XEMU_PROF_HDD_INFO_0_SV NULL
 #define XEMU_CPU_BOOST_LABEL_SV "CPU-boost (omstart)"
 #define XEMU_CPU_BOOST_INFO_0_SV "Snabbare kodvägar för gästprocessorn och ljudprocessorn: inbyggd SSE och en större hoppcache. Stäng av om ett spel inte fungerar som det ska. Inställningen läses in när innehållet startar."
 #define XEMU_HARD_FPU_LABEL_SV "Maskinvaru-FPU-emulering (omstart)"
@@ -34497,10 +37451,14 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_FRONTEND_SV NULL
 #define XEMU_VK_LOST_REPORT_LABEL_SV NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_SV NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_SV "Skalning med subpixelförskjutning"
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_SV "Med en intern upplösningsskala över 1× flyttas bilden en bråkdel av en bildpunkt så att den högre upplösningens bildpunkter linjerar med de ursprungliga. Åtgärdar spökbilder och skarvar i vissa spel (Jade Empire, Blinx) men orsakar problem i andra (Splinter Cell). Av är som tidigare."
-#define XEMU_TLB_SKIP_IDLE_LABEL_SV "Hoppa över inaktiva TLB-lägen"
-#define XEMU_TLB_SKIP_IDLE_INFO_0_SV "När emulatorn återställer statusen för ändrat gästdataminne i processorns adresscache (TLB) tittar den bara på de adressöversättningslägen som Xbox faktiskt använder (ett eller två av 22). Det gör vissa spel snabbare (Crimson Skies, Virtua Cop 3) och får andra att mikrostamma (Burnout 3, Ollie King, Otogi, Ninja Gaiden Black, Conker). Träder i kraft omedelbart."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SV NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SV NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_SV NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_SV NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_SV "Halvpixelförskjutning"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_SV NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_SV NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_SV NULL
 #define XEMU_RUMBLE_P1_LABEL_SV "Vibration (spelare 1)"
 #define XEMU_RUMBLE_P1_INFO_0_SV "Spelare 1:s handkontroll vibrerar både från Xbox-spelen och från force feedback i Chihiro-racingspel. Av stänger av båda."
 #define XEMU_RUMBLE_P2_LABEL_SV "Vibration (spelare 2)"
@@ -34694,6 +37652,20 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_SV,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_SV,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -34793,6 +37765,22 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_SV,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_SV,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_SV },
+            { "nearest", OPTION_VAL_NEAREST_SV },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -34995,6 +37983,20 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_SV,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_SV,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_SV,
         NULL,
@@ -35072,33 +38074,65 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_SV,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_SV,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_SV,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_SV,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_SV,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_SV,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_SV,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_SV,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_SV,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_SV,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_SV,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_SV,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -35376,6 +38410,8 @@ struct retro_core_options_v2 options_sv = {
 #define XEMU_RENDERER_INFO_0_TH NULL
 #define OPTION_VAL_VULKAN_TH NULL
 #define OPTION_VAL_OPENGL_TH NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_TH NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_TH NULL
 #define XEMU_VIDEO_ASPECT_LABEL_TH NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_TH NULL
 #define OPTION_VAL_4_3_TH NULL
@@ -35399,6 +38435,9 @@ struct retro_core_options_v2 options_sv = {
 #define OPTION_VAL_10_TH NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_TH NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_TH NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_TH "การกรองพื้นผิว"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_TH NULL
+#define OPTION_VAL_NEAREST_TH "เนียร์เรสต์ เนเบอร์"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_TH "การกรองพื้นผิวแบบAnisotropic"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_TH NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_TH "ดั้งเดิม"
@@ -35406,11 +38445,6 @@ struct retro_core_options_v2 options_sv = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_TH NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_TH NULL
 #define OPTION_VAL_16_TH NULL
-#define OPTION_VAL_HDTV_TH NULL
-#define OPTION_VAL_COMPOSITE_TH NULL
-#define OPTION_VAL_SVIDEO_TH NULL
-#define OPTION_VAL_SCART_TH NULL
-#define OPTION_VAL_VGA_TH NULL
 #define XEMU_AUDIO_THREAD_LABEL_TH NULL
 #define XEMU_AUDIO_THREAD_INFO_0_TH NULL
 #define XEMU_USE_DSP_LABEL_TH NULL
@@ -35435,6 +38469,8 @@ struct retro_core_options_v2 options_sv = {
 #define XEMU_PROF_SURF_INFO_0_TH NULL
 #define XEMU_PROF_PACING_LABEL_TH NULL
 #define XEMU_PROF_PACING_INFO_0_TH NULL
+#define XEMU_PROF_HDD_LABEL_TH NULL
+#define XEMU_PROF_HDD_INFO_0_TH NULL
 #define XEMU_CPU_BOOST_LABEL_TH NULL
 #define XEMU_CPU_BOOST_INFO_0_TH NULL
 #define XEMU_HARD_FPU_LABEL_TH NULL
@@ -35451,10 +38487,14 @@ struct retro_core_options_v2 options_sv = {
 #define OPTION_VAL_FRONTEND_TH NULL
 #define XEMU_VK_LOST_REPORT_LABEL_TH NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_TH NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_TH NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_TH NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_TH NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_TH NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_TH NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TH NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_TH NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_TH NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_TH NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_TH NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_TH NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_TH NULL
 #define XEMU_RUMBLE_P1_LABEL_TH NULL
 #define XEMU_RUMBLE_P1_INFO_0_TH NULL
 #define XEMU_RUMBLE_P2_LABEL_TH NULL
@@ -35648,6 +38688,20 @@ struct retro_core_option_v2_definition option_defs_th[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_TH,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_TH,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -35747,6 +38801,22 @@ struct retro_core_option_v2_definition option_defs_th[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_TH,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_TH,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_TH },
+            { "nearest", OPTION_VAL_NEAREST_TH },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -35949,6 +39019,20 @@ struct retro_core_option_v2_definition option_defs_th[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_TH,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_TH,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_TH,
         NULL,
@@ -36026,33 +39110,65 @@ struct retro_core_option_v2_definition option_defs_th[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_TH,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_TH,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_TH,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_TH,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_TH,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_TH,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_TH,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_TH,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_TH,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_TH,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_TH,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_TH,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -36330,6 +39446,8 @@ struct retro_core_options_v2 options_th = {
 #define XEMU_RENDERER_INFO_0_TR NULL
 #define OPTION_VAL_VULKAN_TR NULL
 #define OPTION_VAL_OPENGL_TR NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_TR NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_TR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_TR NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_TR NULL
 #define OPTION_VAL_4_3_TR NULL
@@ -36353,6 +39471,9 @@ struct retro_core_options_v2 options_th = {
 #define OPTION_VAL_10_TR NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_TR NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_TR NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_TR "Doku Filtreleme"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_TR NULL
+#define OPTION_VAL_NEAREST_TR "En Yakın İlişki"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_TR "Eşyönsüz Filtreleme"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_TR NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_TR "Özgün"
@@ -36360,11 +39481,6 @@ struct retro_core_options_v2 options_th = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_TR NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_TR NULL
 #define OPTION_VAL_16_TR NULL
-#define OPTION_VAL_HDTV_TR NULL
-#define OPTION_VAL_COMPOSITE_TR NULL
-#define OPTION_VAL_SVIDEO_TR NULL
-#define OPTION_VAL_SCART_TR NULL
-#define OPTION_VAL_VGA_TR NULL
 #define XEMU_AUDIO_THREAD_LABEL_TR NULL
 #define XEMU_AUDIO_THREAD_INFO_0_TR NULL
 #define XEMU_USE_DSP_LABEL_TR NULL
@@ -36389,6 +39505,8 @@ struct retro_core_options_v2 options_th = {
 #define XEMU_PROF_SURF_INFO_0_TR NULL
 #define XEMU_PROF_PACING_LABEL_TR NULL
 #define XEMU_PROF_PACING_INFO_0_TR NULL
+#define XEMU_PROF_HDD_LABEL_TR NULL
+#define XEMU_PROF_HDD_INFO_0_TR NULL
 #define XEMU_CPU_BOOST_LABEL_TR NULL
 #define XEMU_CPU_BOOST_INFO_0_TR NULL
 #define XEMU_HARD_FPU_LABEL_TR NULL
@@ -36405,10 +39523,14 @@ struct retro_core_options_v2 options_th = {
 #define OPTION_VAL_FRONTEND_TR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_TR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_TR NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_TR NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_TR NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_TR NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_TR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_TR NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TR NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_TR NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_TR NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_TR NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_TR NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_TR NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_TR NULL
 #define XEMU_RUMBLE_P1_LABEL_TR NULL
 #define XEMU_RUMBLE_P1_INFO_0_TR NULL
 #define XEMU_RUMBLE_P2_LABEL_TR NULL
@@ -36602,6 +39724,20 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_TR,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_TR,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -36701,6 +39837,22 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_TR,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_TR,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_TR },
+            { "nearest", OPTION_VAL_NEAREST_TR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -36903,6 +40055,20 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_TR,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_TR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_TR,
         NULL,
@@ -36980,33 +40146,65 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_TR,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_TR,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_TR,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_TR,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_TR,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_TR,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_TR,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_TR,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_TR,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_TR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_TR,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_TR,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -37284,6 +40482,8 @@ struct retro_core_options_v2 options_tr = {
 #define XEMU_RENDERER_INFO_0_TT NULL
 #define OPTION_VAL_VULKAN_TT NULL
 #define OPTION_VAL_OPENGL_TT NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_TT NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_TT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_TT NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_TT NULL
 #define OPTION_VAL_4_3_TT NULL
@@ -37307,6 +40507,9 @@ struct retro_core_options_v2 options_tr = {
 #define OPTION_VAL_10_TT NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_TT NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_TT NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_TT NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_TT NULL
+#define OPTION_VAL_NEAREST_TT NULL
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_TT NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_TT NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_TT NULL
@@ -37314,11 +40517,6 @@ struct retro_core_options_v2 options_tr = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_TT NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_TT NULL
 #define OPTION_VAL_16_TT NULL
-#define OPTION_VAL_HDTV_TT NULL
-#define OPTION_VAL_COMPOSITE_TT NULL
-#define OPTION_VAL_SVIDEO_TT NULL
-#define OPTION_VAL_SCART_TT NULL
-#define OPTION_VAL_VGA_TT NULL
 #define XEMU_AUDIO_THREAD_LABEL_TT NULL
 #define XEMU_AUDIO_THREAD_INFO_0_TT NULL
 #define XEMU_USE_DSP_LABEL_TT NULL
@@ -37343,6 +40541,8 @@ struct retro_core_options_v2 options_tr = {
 #define XEMU_PROF_SURF_INFO_0_TT NULL
 #define XEMU_PROF_PACING_LABEL_TT NULL
 #define XEMU_PROF_PACING_INFO_0_TT NULL
+#define XEMU_PROF_HDD_LABEL_TT NULL
+#define XEMU_PROF_HDD_INFO_0_TT NULL
 #define XEMU_CPU_BOOST_LABEL_TT NULL
 #define XEMU_CPU_BOOST_INFO_0_TT NULL
 #define XEMU_HARD_FPU_LABEL_TT NULL
@@ -37359,10 +40559,14 @@ struct retro_core_options_v2 options_tr = {
 #define OPTION_VAL_FRONTEND_TT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_TT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_TT NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_TT NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_TT NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_TT NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_TT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_TT NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TT NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_TT NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_TT NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_TT NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_TT NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_TT NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_TT NULL
 #define XEMU_RUMBLE_P1_LABEL_TT NULL
 #define XEMU_RUMBLE_P1_INFO_0_TT NULL
 #define XEMU_RUMBLE_P2_LABEL_TT NULL
@@ -37556,6 +40760,20 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_TT,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_TT,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -37655,6 +40873,22 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_TT,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_TT,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_TT },
+            { "nearest", OPTION_VAL_NEAREST_TT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -37857,6 +41091,20 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_TT,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_TT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_TT,
         NULL,
@@ -37934,33 +41182,65 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_TT,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_TT,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_TT,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_TT,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_TT,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_TT,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_TT,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_TT,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_TT,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_TT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_TT,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_TT,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -38238,6 +41518,8 @@ struct retro_core_options_v2 options_tt = {
 #define XEMU_RENDERER_INFO_0_UK NULL
 #define OPTION_VAL_VULKAN_UK NULL
 #define OPTION_VAL_OPENGL_UK NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_UK NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_UK NULL
 #define XEMU_VIDEO_ASPECT_LABEL_UK NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_UK NULL
 #define OPTION_VAL_4_3_UK NULL
@@ -38261,6 +41543,9 @@ struct retro_core_options_v2 options_tt = {
 #define OPTION_VAL_10_UK NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_UK NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_UK NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_UK "Фільтрація текстур"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_UK NULL
+#define OPTION_VAL_NEAREST_UK "Найближчий сусід"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_UK "Анізотропна фільтрація"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_UK NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_UK "Рідний"
@@ -38268,11 +41553,6 @@ struct retro_core_options_v2 options_tt = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_UK NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_UK NULL
 #define OPTION_VAL_16_UK NULL
-#define OPTION_VAL_HDTV_UK NULL
-#define OPTION_VAL_COMPOSITE_UK "Композитний"
-#define OPTION_VAL_SVIDEO_UK NULL
-#define OPTION_VAL_SCART_UK NULL
-#define OPTION_VAL_VGA_UK NULL
 #define XEMU_AUDIO_THREAD_LABEL_UK NULL
 #define XEMU_AUDIO_THREAD_INFO_0_UK NULL
 #define XEMU_USE_DSP_LABEL_UK NULL
@@ -38297,6 +41577,8 @@ struct retro_core_options_v2 options_tt = {
 #define XEMU_PROF_SURF_INFO_0_UK NULL
 #define XEMU_PROF_PACING_LABEL_UK NULL
 #define XEMU_PROF_PACING_INFO_0_UK NULL
+#define XEMU_PROF_HDD_LABEL_UK NULL
+#define XEMU_PROF_HDD_INFO_0_UK NULL
 #define XEMU_CPU_BOOST_LABEL_UK NULL
 #define XEMU_CPU_BOOST_INFO_0_UK NULL
 #define XEMU_HARD_FPU_LABEL_UK NULL
@@ -38313,10 +41595,14 @@ struct retro_core_options_v2 options_tt = {
 #define OPTION_VAL_FRONTEND_UK NULL
 #define XEMU_VK_LOST_REPORT_LABEL_UK NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_UK NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_UK NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_UK NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_UK NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_UK NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_UK NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_UK NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_UK NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_UK NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_UK NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_UK NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_UK NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_UK NULL
 #define XEMU_RUMBLE_P1_LABEL_UK NULL
 #define XEMU_RUMBLE_P1_INFO_0_UK NULL
 #define XEMU_RUMBLE_P2_LABEL_UK NULL
@@ -38510,6 +41796,20 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_UK,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_UK,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -38609,6 +41909,22 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_UK,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_UK,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_UK },
+            { "nearest", OPTION_VAL_NEAREST_UK },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -38811,6 +42127,20 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_UK,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_UK,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_UK,
         NULL,
@@ -38888,33 +42218,65 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_UK,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_UK,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_UK,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_UK,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_UK,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_UK,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_UK,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_UK,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_UK,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_UK,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_UK,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_UK,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -39192,6 +42554,8 @@ struct retro_core_options_v2 options_uk = {
 #define XEMU_RENDERER_INFO_0_VAL NULL
 #define OPTION_VAL_VULKAN_VAL NULL
 #define OPTION_VAL_OPENGL_VAL NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_VAL NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_VAL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_VAL NULL
 #define XEMU_VIDEO_ASPECT_INFO_0_VAL NULL
 #define OPTION_VAL_4_3_VAL NULL
@@ -39215,6 +42579,9 @@ struct retro_core_options_v2 options_uk = {
 #define OPTION_VAL_10_VAL NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_VAL NULL
 #define XEMU_SCALE_THRESHOLD_INFO_0_VAL NULL
+#define XEMU_TEXTURE_UPSCALING_LABEL_VAL NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_VAL NULL
+#define OPTION_VAL_NEAREST_VAL "Veí més proper"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_VAL NULL
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_VAL NULL
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_VAL NULL
@@ -39222,11 +42589,6 @@ struct retro_core_options_v2 options_uk = {
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_VAL NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_VAL NULL
 #define OPTION_VAL_16_VAL NULL
-#define OPTION_VAL_HDTV_VAL NULL
-#define OPTION_VAL_COMPOSITE_VAL NULL
-#define OPTION_VAL_SVIDEO_VAL NULL
-#define OPTION_VAL_SCART_VAL NULL
-#define OPTION_VAL_VGA_VAL NULL
 #define XEMU_AUDIO_THREAD_LABEL_VAL NULL
 #define XEMU_AUDIO_THREAD_INFO_0_VAL NULL
 #define XEMU_USE_DSP_LABEL_VAL NULL
@@ -39251,6 +42613,8 @@ struct retro_core_options_v2 options_uk = {
 #define XEMU_PROF_SURF_INFO_0_VAL NULL
 #define XEMU_PROF_PACING_LABEL_VAL NULL
 #define XEMU_PROF_PACING_INFO_0_VAL NULL
+#define XEMU_PROF_HDD_LABEL_VAL NULL
+#define XEMU_PROF_HDD_INFO_0_VAL NULL
 #define XEMU_CPU_BOOST_LABEL_VAL NULL
 #define XEMU_CPU_BOOST_INFO_0_VAL NULL
 #define XEMU_HARD_FPU_LABEL_VAL NULL
@@ -39267,10 +42631,14 @@ struct retro_core_options_v2 options_uk = {
 #define OPTION_VAL_FRONTEND_VAL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_VAL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_VAL NULL
-#define XEMU_SUBPIXEL_OFFSET_LABEL_VAL NULL
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_VAL NULL
-#define XEMU_TLB_SKIP_IDLE_LABEL_VAL NULL
-#define XEMU_TLB_SKIP_IDLE_INFO_0_VAL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_VAL NULL
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_VAL NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_VAL NULL
+#define XEMU_VK_REMAP_RANGE_INFO_0_VAL NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_VAL NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_VAL NULL
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_VAL NULL
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_VAL NULL
 #define XEMU_RUMBLE_P1_LABEL_VAL NULL
 #define XEMU_RUMBLE_P1_INFO_0_VAL NULL
 #define XEMU_RUMBLE_P2_LABEL_VAL NULL
@@ -39464,6 +42832,20 @@ struct retro_core_option_v2_definition option_defs_val[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_VAL,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_VAL,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -39563,6 +42945,22 @@ struct retro_core_option_v2_definition option_defs_val[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_VAL,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_VAL,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_VAL },
+            { "nearest", OPTION_VAL_NEAREST_VAL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -39765,6 +43163,20 @@ struct retro_core_option_v2_definition option_defs_val[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_VAL,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_VAL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_VAL,
         NULL,
@@ -39842,33 +43254,65 @@ struct retro_core_option_v2_definition option_defs_val[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_VAL,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_VAL,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_VAL,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_VAL,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_VAL,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_VAL,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_VAL,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_VAL,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_VAL,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_VAL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_VAL,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_VAL,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"
@@ -40141,11 +43585,13 @@ struct retro_core_options_v2 options_val = {
 #define OPTION_VAL_CHINESE_VN "Tiếng Trung"
 #define OPTION_VAL_PORTUGUESE_VN "Tiếng Bồ Đào Nha"
 #define XEMU_HDD_TRIM_LABEL_VN "Dọn ổ cứng khi đóng"
-#define XEMU_HDD_TRIM_INFO_0_VN "Khi trò chơi đóng, xóa các phân vùng bộ nhớ đệm X, Y và Z trên ổ cứng (trò chơi sẽ định dạng lại chúng khi cần) và ghi lại ảnh ổ đĩa để loại bỏ phần dung lượng không sử dụng, giúp giảm kích thước tệp. Tạm thời cần dung lượng trống tương đương với lượng dữ liệu trong ảnh ổ đĩa. Không thực hiện nếu ảnh ổ đĩa đang chứa trạng thái lưu. Thao tác được thực hiện khi trò chơi đóng, không phải khi khởi chạy lần tiếp theo."
+#define XEMU_HDD_TRIM_INFO_0_VN "Khi nội dung được đóng, xóa sạch các phân vùng bộ nhớ đệm X, Y và Z của ảnh ổ cứng dùng chung (xbox_hdd.qcow2), sau đó ghi lại ảnh ổ cứng mà không chứa dung lượng trống chưa sử dụng để thu nhỏ kích thước tập tin. Các trò chơi lưu bộ nhớ đệm trong những ảnh riêng của chúng (system/xemu/cache) và không còn sử dụng các phân vùng đó nữa; thao tác này không ảnh hưởng đến chúng: bộ nhớ đệm của một trò chơi được xóa bằng cách xóa tập tin tương ứng tại đó. Các dữ liệu lưu trong ổ E: và F: vẫn được giữ nguyên. Trong quá trình thực hiện, cần tạm thời có dung lượng trống ít nhất bằng dung lượng dữ liệu của ảnh ổ cứng. Bỏ qua thao tác này nếu ảnh ổ cứng đang chứa trạng thái lưu. Hoàn tất khi nội dung được đóng, không phải khi nội dung được khởi chạy lần tiếp theo."
 #define XEMU_RENDERER_LABEL_VN "Giao diện lập trình đồ họa (cần khởi động lại)"
 #define XEMU_RENDERER_INFO_0_VN "Bộ Dựng hình được dùng để vẽ hình ảnh từ bộ xử lý đồ họa mô phỏng. Vulkan là lựa chọn mặc định; OpenGL là phương án thay thế cho các trình điều khiển gặp lỗi với Vulkan. Thiết lập có hiệu lực sau khi khởi động lại RetroArch. Trên Android luôn sử dụng Vulkan, trên macOS luôn sử dụng OpenGL."
 #define OPTION_VAL_VULKAN_VN NULL
 #define OPTION_VAL_OPENGL_VN NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_VN "Quy trình xử lý bất đồng bộ (Vulkan)"
+#define XEMU_ASYNC_PIPELINES_INFO_0_VN "Các lệnh vẽ có bộ đổ bóng hoặc quy trình xử lý vẫn đang được biên dịch sẽ bị bỏ qua thay vì phải chờ quá trình biên dịch hoàn tất. Giúp loại bỏ phần lớn hiện tượng giật hình khi mới sử dụng lần đầu, nhưng một số đối tượng sẽ xuất hiện muộn hơn một chút. Trong lần khởi chạy trò chơi đầu tiên, những đối tượng chỉ được vẽ một lần có thể không xuất hiện hoặc hiển thị sai; từ lần khởi chạy tiếp theo, các thành phần đã được biên dịch trước đó sẽ được sử dụng ngay lập tức. Yêu cầu có các thư viện quy trình xử lý của chế độ tăng tốc Vulkan."
 #define XEMU_VIDEO_ASPECT_LABEL_VN "Tỷ lệ khung hình của hệ máy (cần khởi động lại)"
 #define XEMU_VIDEO_ASPECT_INFO_0_VN "Tỷ lệ khung hình mà thiết lập hình ảnh của máy chơi game cung cấp cho trò chơi, thay cho thiết lập trên giao diện hệ thống. Ở tỷ lệ 16:9, các trò chơi hỗ trợ màn hình rộng sẽ chạy ở chế độ màn hình rộng; ở tỷ lệ 4:3, chúng sẽ chạy ở chế độ 4:3. Hãy đặt theo tỷ lệ màn hình của bạn. Có viền đen là chế độ 4:3 của giao diện hệ thống, trong đó các trò chơi màn hình rộng sẽ có viền đen ở trên và dưới."
 #define OPTION_VAL_4_3_VN NULL
@@ -40169,18 +43615,16 @@ struct retro_core_options_v2 options_val = {
 #define OPTION_VAL_10_VN NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_VN "Ngưỡng nâng độ phân giải"
 #define XEMU_SCALE_THRESHOLD_INFO_0_VN "Khi Tỷ lệ độ phân giải nội bộ lớn hơn 1x, các vùng kết xuất có cạnh dài nhất nhỏ hơn hoặc bằng kích thước này sẽ được vẽ ở mức 1x. Các vùng đệm nhỏ như hiệu ứng quầng sáng, phát sáng hoặc phản chiếu sẽ giữ được hình ảnh giống bản gốc thay vì biến thành các hình ảnh nhiễu dạng khối sắc cạnh. Chỉ hỗ trợ Vulkan. Thay đổi thiết lập này sẽ tạo lại các vùng kết xuất."
+#define XEMU_TEXTURE_UPSCALING_LABEL_VN "Lọc họa tiết"
+#define XEMU_TEXTURE_UPSCALING_INFO_0_VN "Cách lọc họa tiết ở mọi mức tỷ lệ độ phân giải nội bộ. \"Tự động\" sử dụng bộ lọc mà trò chơi yêu cầu. \"Láng giềng gần nhất\" đọc từng họa tiết mà không áp dụng bộ lọc khi phóng to hoặc thu nhỏ (vẫn giữ nguyên bản đồ họa tiết thu nhỏ), ngoại trừ các vùng hình ảnh do chính trò chơi tạo ra (hiệu ứng phát sáng, làm mờ, hình ảnh 3D): đây là tùy chọn thử nghiệm giúp phân biệt lỗi hình ảnh do lấy mẫu song tuyến tính, chẳng hạn như ở mép họa tiết, với các lỗi khác. Chỉ hỗ trợ Vulkan."
+#define OPTION_VAL_NEAREST_VN "Điểm ảnh gần nhất"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_VN "Lọc dị hướng"
-#define XEMU_ANISOTROPIC_FILTERING_INFO_0_VN "Mức lọc bất đẳng hướng tối thiểu áp dụng cho các kết cấu được trò chơi lọc mượt, giúp các kết cấu hiển thị ở góc nghiêng vẫn sắc nét. Nguyên bản giữ nguyên thiết lập của trò chơi, vốn không sử dụng tính năng này đối với hầu hết trò chơi Xbox."
+#define XEMU_ANISOTROPIC_FILTERING_INFO_0_VN "Mức lọc bất đẳng hướng tối thiểu áp dụng cho các họa tiết được trò chơi lọc mượt, giúp các họa tiết hiển thị ở góc nghiêng vẫn sắc nét. Nguyên bản giữ nguyên thiết lập của trò chơi, vốn không sử dụng tính năng này đối với hầu hết trò chơi Xbox."
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_VN "Nguyên bản"
 #define OPTION_VAL_2_XEMU_ANISOTROPIC_FILTERING_VN NULL
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_VN NULL
 #define OPTION_VAL_8_XEMU_ANISOTROPIC_FILTERING_VN NULL
 #define OPTION_VAL_16_VN NULL
-#define OPTION_VAL_HDTV_VN NULL
-#define OPTION_VAL_COMPOSITE_VN "Kết hợp"
-#define OPTION_VAL_SVIDEO_VN NULL
-#define OPTION_VAL_SCART_VN NULL
-#define OPTION_VAL_VGA_VN NULL
 #define XEMU_AUDIO_THREAD_LABEL_VN "Luồng âm thanh (Cần khởi động lại)"
 #define XEMU_AUDIO_THREAD_INFO_0_VN "Chuyển âm thanh sang luồng âm thanh của RetroArch ngay khi bộ xử lý âm thanh của máy chơi game trộn âm thanh xong, để chương trình độc lập phát âm thanh thay vì chờ đủ dữ liệu của một khung hình ở mỗi khung hình: âm thanh vẫn tiếp tục phát khi khung hình bị đình trệ, chẳng hạn trong lúc biên dịch bộ đổ bóng. Các bản RetroArch được xây dựng trước tháng 11 năm 2026 sẽ khiến Menu chạy chậm khi sử dụng thiết lập này và Tốc độ khung hình Menu (Giới hạn tốc độ khung hình) được đặt thành Tốc độ hiển thị; trong trường hợp đó, hãy đặt thành Tốc độ nội dung."
 #define XEMU_USE_DSP_LABEL_VN "Mô phỏng bộ xử lý tín hiệu số của APU"
@@ -40192,19 +43636,21 @@ struct retro_core_options_v2 options_val = {
 #define XEMU_VP_WORKERS_LABEL_VN "Số luồng xử lý giọng nói (khởi động lại)"
 #define XEMU_VP_WORKERS_INFO_0_VN "Số luồng dùng để xử lý và phối trộn các âm thanh giọng nói. Tự động sử dụng một luồng cho mỗi trình giả lập bộ xử lý."
 #define XEMU_MSPF_OVERLAY_LABEL_VN "Bộ phân tích hiệu năng (F10)"
-#define XEMU_MSPF_OVERLAY_INFO_0_VN "Hiển thị ba dòng ở góc trên bên trái. FPS: số khung hình mỗi giây mà trò chơi hiển thị, tương tự lớp phủ gỡ lỗi video của xemu chạy độc lập, được tính trong 60 khung hình gần nhất. GPU: tốc độ khung hình mà trò chơi có thể đạt được dựa trên thời gian cần thiết để vẽ một khung hình (MSPF của bản chạy độc lập), tính trung bình trong 60 khung hình gần nhất và cập nhật sau mỗi 20 khung hình; chỉ có giá trị khi GPU là thành phần giới hạn tốc độ của trò chơi. NV2A IDLE: tỷ lệ thời gian kể từ khi bật công cụ đo hiệu năng mà luồng GPU phải chờ trò chơi gửi công việc; nếu tỷ lệ này cao trong khi tốc độ khung hình thấp hơn mục tiêu của trò chơi, điều đó có nghĩa là CPU đang là thành phần giới hạn hiệu năng. Nhấn F10 trên bàn phím để bật hoặc tắt công cụ đo hiệu năng, mỗi lần bật lại, giá trị NV2A IDLE sẽ được tính lại từ đầu. Khi một trong các tùy chọn Công cụ đo hiệu năng bên dưới được bật, việc tắt công cụ đo hiệu năng sẽ tạo một tệp tại system/xemu/<commit> <game>.txt (lần chạy tiếp theo sẽ ghi đè lên tệp này): phiên bản của trình giả lập, trò chơi, các thiết lập ảnh hưởng đến tốc độ và giá trị FPS, GPU, NV2A IDLE trung bình của lần chạy, sau đó là thông tin bổ sung tương ứng với các tùy chọn đó. Nếu không bật tùy chọn nào trong số này, chỉ có lớp phủ hiển thị và không tạo tệp. Khi được bật, trình giả lập cũng ghi vào nhật ký của RetroArch sau mỗi 300 lần chạy thông tin về mức độ đồng bộ giữa các khung hình của máy được mô phỏng và số lần chạy của giao diện chính. Có hiệu lực ngay lập tức."
+#define XEMU_MSPF_OVERLAY_INFO_0_VN "Hiển thị các thông số ở góc trên bên trái màn hình. FPS: số khung hình mỗi giây mà trò chơi hiển thị, tương tự lớp phủ thông tin gỡ lỗi hình ảnh của xemu chạy độc lập, được tính dựa trên 60 khung hình gần nhất. GPU: tốc độ khung hình mà trò chơi có thể đạt được dựa trên thời gian GPU cần để kết xuất một khung hình (MSPF của phiên bản chạy độc lập), được tính trung bình trên 60 khung hình gần nhất và cập nhật sau mỗi 20 khung hình; chỉ có giá trị khi GPU là yếu tố giới hạn tốc độ trò chơi. NV2A IDLE: tỷ lệ thời gian kể từ khi bật công cụ đo hiệu năng mà luồng GPU phải chờ trò chơi gửi công việc; nếu tỷ lệ này cao trong khi tốc độ khung hình thấp hơn mục tiêu của trò chơi, điều đó có nghĩa là CPU là yếu tố giới hạn hiệu năng. DRAW: số lệnh vẽ cần thiết để kết xuất một khung hình của trò chơi, được tính trung bình trên 20 khung hình. Nhấn F10 trên bàn phím để bật hoặc tắt công cụ đo hiệu năng. Mỗi lần bật lại, bộ đếm NV2A IDLE sẽ được đặt lại. Khi một trong các tùy chọn đo hiệu năng bên dưới được bật, việc tắt công cụ đo hiệu năng sẽ ghi một tập tin vào system/xemu/<commit> <game>.txt (chạy lại sẽ ghi đè tập tin cũ): phiên bản trình giả lập, trò chơi, các thiết lập ảnh hưởng đến tốc độ và giá trị trung bình trong lần chạy của FPS, GPU, NV2A IDLE cùng số lệnh vẽ trên mỗi khung hình, sau đó là thông tin bổ sung tương ứng với các tùy chọn đã bật. Nếu không bật tùy chọn nào trong số đó, chỉ có lớp phủ thông tin được hiển thị và không có tập tin nào được tạo. Trong khi công cụ đo hiệu năng đang bật, trình giả lập cũng ghi vào nhật ký của RetroArch thông tin về mức độ đồng bộ giữa các khung hình của máy chơi game và số lần chạy của giao diện chính sau mỗi 300 lần chạy. Có hiệu lực ngay lập tức."
 #define XEMU_PROF_VCPU_LABEL_VN "Bộ phân tích hiệu năng: Cpu ảo"
 #define XEMU_PROF_VCPU_INFO_0_VN "Windows: khi bật bộ phân tích hiệu năng, trình giả lập sẽ lấy mẫu để xác định CPU dành thời gian xử lý ở đâu (điều này khiến tốc độ chậm đi đôi chút). Khi tắt, các tỷ lệ thời gian được ghi vào nhật ký của RetroArch và mọi mẫu được ghi vào tệp phân tích hiệu năng. Đọc tệp này khi bật bộ phân tích hiệu năng."
 #define XEMU_PROF_PFIFO_LABEL_VN "Phân tích hiệu năng: PFIFO/PGRAPH"
 #define XEMU_PROF_PFIFO_INFO_0_VN "Windows: khi trình phân tích hiệu năng được bật, luồng GPU (bộ đệm lệnh và bộ dựng hình) cũng được lấy mẫu cùng với quá trình mô phỏng CPU, và phần tương ứng sẽ được thêm vào tệp phân tích hiệu năng sau phần CPU: thông tin về những hoạt động mà luồng này thực hiện và những thứ nó phải chờ. Đọc thông tin này khi trình phân tích hiệu năng được bật."
 #define XEMU_PROF_COUNTERS_LABEL_VN "Phân tích hiệu năng: bộ đếm của bộ dựng hình"
-#define XEMU_PROF_COUNTERS_INFO_0_VN "Cuối tệp phân tích hiệu năng là các bộ đếm của bộ dựng hình tính theo giây trong suốt lần chạy: số lượt vẽ, số lần liên kết quy trình xử lý và bộ đổ bóng, số lần tải kết cấu lên, số lần tải dữ liệu bề mặt xuống, số lần đồng bộ với GPU của máy chủ và nguyên nhân gây ra chúng."
+#define XEMU_PROF_COUNTERS_INFO_0_VN "Cuối tệp phân tích hiệu năng là các bộ đếm của bộ dựng hình tính theo giây trong suốt lần chạy: số lượt vẽ, số lần liên kết quy trình xử lý và bộ đổ bóng, số lần tải họa tiết lên, số lần tải dữ liệu bề mặt xuống, số lần đồng bộ với GPU của máy chủ và nguyên nhân gây ra chúng."
 #define XEMU_PROF_S2T_LABEL_VN "Phân tích hiệu năng: mục tiêu dựng hình bị bỏ lỡ"
-#define XEMU_PROF_S2T_INFO_0_VN "Vulkan: tệp phân tích hiệu năng liệt kê các kết cấu nằm trong vùng bộ nhớ mà trò chơi dùng để dựng hình nhưng không được đọc trực tiếp từ mục tiêu dựng hình đó (thay vào đó, chúng được đọc qua RAM, khiến tốc độ xử lý chậm hơn). Mỗi trường hợp chỉ được liệt kê một lần, kèm theo số lần xảy ra và địa chỉ, định dạng, kích thước cùng độ rộng hàng dữ liệu của kết cấu và mục tiêu dựng hình."
+#define XEMU_PROF_S2T_INFO_0_VN "Vulkan: tệp phân tích hiệu năng liệt kê các họa tiết nằm trong vùng bộ nhớ mà trò chơi dùng để dựng hình nhưng không được đọc trực tiếp từ mục tiêu dựng hình đó (thay vào đó, chúng được đọc qua RAM, khiến tốc độ xử lý chậm hơn). Mỗi trường hợp chỉ được liệt kê một lần, kèm theo số lần xảy ra và địa chỉ, định dạng, kích thước cùng độ rộng hàng dữ liệu của họa tiết và mục tiêu dựng hình."
 #define XEMU_PROF_SURF_LABEL_VN "Phân tích hiệu năng: tải dữ liệu bề mặt xuống và tải lên"
 #define XEMU_PROF_SURF_INFO_0_VN "Vulkan: tệp hồ sơ liệt kê các mục tiêu kết xuất được đọc ngược vào RAM rồi ghi trở lại GPU bởi thành phần của bộ kết xuất đã yêu cầu thao tác này, kèm theo địa chỉ, kích thước và định dạng của từng mục tiêu kết xuất. Tệp cũng liệt kê các mục tiêu kết xuất bị loại khỏi bộ nhớ đệm, lý do loại bỏ và mục tiêu kết xuất thay thế chúng."
 #define XEMU_PROF_PACING_LABEL_VN "Bộ phân tích hiệu năng: Điều phối khung hình"
 #define XEMU_PROF_PACING_INFO_0_VN "Khi bật công cụ phân tích hiệu năng, trình giả lập ghi lại thời gian của từng khung hình mà trò chơi chuyển đổi và từng khung hình được gửi đến RetroArch, cùng với số khung hình mới của trò chơi được hiển thị trong mỗi lần, thời điểm quá trình chạy bắt đầu và khoảng thời gian chờ trò chơi cũng như bộ kết xuất. Tệp phân tích hiệu năng sẽ lưu biểu đồ phân bố thời gian của các khoảng chờ, những khoảng chờ dài nhất và dữ liệu của từng khung hình. Đọc dữ liệu khi công cụ phân tích hiệu năng được bật."
+#define XEMU_PROF_HDD_LABEL_VN "Trình phân tích: Bộ nhớ đệm trò chơi trên ổ đĩa"
+#define XEMU_PROF_HDD_INFO_0_VN "Tập tin cấu hình ghi lại thống kê về những gì trò chơi đã thực hiện với các phân vùng bộ nhớ đệm X, Y và Z trong suốt quá trình chạy, đơn vị MB cho từng phân vùng: dữ liệu đã đọc, dữ liệu được đọc khi ảnh bộ nhớ đệm không chứa gì (chưa từng được ghi, chẳng hạn khi trò chơi không tìm thấy dữ liệu bộ nhớ đệm đã lưu trước đó), dữ liệu đã ghi và dữ liệu đã xóa về không."
 #define XEMU_CPU_BOOST_LABEL_VN "Tăng tốc CPU (Cần khởi động lại)"
 #define XEMU_CPU_BOOST_INFO_0_VN "Sử dụng các phương thức xử lý nhanh hơn cho CPU và bộ xử lý âm thanh của máy được mô phỏng: tập lệnh SSE gốc và bộ nhớ đệm lệnh nhảy mở rộng. Tắt tùy chọn này nếu trò chơi hoạt động không bình thường. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
 #define XEMU_HARD_FPU_LABEL_VN "Mô phỏng bộ xử lý dấu phẩy động bằng phần cứng (Cần khởi động lại)"
@@ -40221,10 +43667,14 @@ struct retro_core_options_v2 options_val = {
 #define OPTION_VAL_FRONTEND_VN "Của RetroArch"
 #define XEMU_VK_LOST_REPORT_LABEL_VN "Vulkan: Báo cáo lỗi mất kết nối thiết bị (Khởi động lại)"
 #define XEMU_VK_LOST_REPORT_INFO_0_VN "Khi GPU bị mất kết nối (VK_ERROR_DEVICE_LOST), ghi tệp system/xemu/xemu_device_lost.txt: lệnh gọi bị lỗi, những lần gửi tác vụ gần nhất và các tác vụ GPU đang xử lý tại thời điểm xảy ra lỗi. Bộ kết xuất đánh dấu từng lệnh vẽ, xóa, tải dữ liệu lên, chuyển đổi và lượt kết xuất trong bộ nhớ GPU để phục vụ việc này (dấu đánh dấu bộ đệm của AMD, điểm kiểm tra của Nvidia), đồng thời bổ sung mô tả lỗi của trình điều khiển nếu có. Làm giảm nhẹ tốc độ kết xuất. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
-#define XEMU_SUBPIXEL_OFFSET_LABEL_VN "Điều chỉnh độ lệch điểm ảnh phụ"
-#define XEMU_SUBPIXEL_OFFSET_INFO_0_VN "Khi Tỷ lệ độ phân giải nội bộ lớn hơn 1x, dịch chuyển hình ảnh một phần nhỏ của điểm ảnh để các điểm ảnh ở độ phân giải cao hơn khớp với các điểm ảnh ban đầu. Khắc phục hiện tượng bóng mờ và đường nối trong một số trò chơi (Jade Empire, Blinx), nhưng gây lỗi ở những trò chơi khác (Splinter Cell). Tắt sẽ giữ nguyên cách hoạt động trước đây."
-#define XEMU_TLB_SKIP_IDLE_LABEL_VN "Bỏ qua các chế độ TLB nhàn rỗi"
-#define XEMU_TLB_SKIP_IDLE_INFO_0_VN "Khi trình giả lập đặt lại trạng thái thay đổi của bộ nhớ máy được mô phỏng trong bộ nhớ đệm địa chỉ của CPU (TLB), trình giả lập chỉ kiểm tra các chế độ dịch địa chỉ mà Xbox thực sự sử dụng (một hoặc hai trong số 22 chế độ). Giúp một số trò chơi chạy nhanh hơn (Crimson Skies, Virtua Cop 3), nhưng khiến một số trò chơi khác bị khựng hình liên tục trong thời gian rất ngắn (Burnout 3, Ollie King, Otogi, Ninja Gaiden Black, Conker). Có hiệu lực ngay lập tức."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_VN "Bỏ qua các giai đoạn họa tiết không hoạt động"
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_VN "Các họa tiết của các màn chơi mà bộ đổ bóng pixel của trò chơi đã tắt sẽ không được liên kết. Việc liên kết một họa tiết có thể khiến trình giả lập sao chép một họa tiết chồng lên thứ gì đó vừa được hiển thị trở lại bộ nhớ khách và chờ GPU, điều mà Carve thực hiện gần như mỗi lần vẽ (từ khoảng 20-30 khung hình/giây đến 50-65 khung hình/giây không giới hạn). Hiệu lực có ngay lập tức."
+#define XEMU_VK_REMAP_RANGE_LABEL_VN "Chỉ sao chép các đỉnh được vẽ"
+#define XEMU_VK_REMAP_RANGE_INFO_0_VN "Vulkan: Các thuộc tính đỉnh mà GPU không thể đọc trực tiếp sẽ được sắp xếp lại vào một vùng đệm cho mỗi lần vẽ. Khi bật, chỉ các đỉnh nằm giữa chỉ số nhỏ nhất và lớn nhất của lần vẽ mới được sao chép và cấp dung lượng; khi tắt, mọi đỉnh kể từ đỉnh đầu tiên đều được sao chép như trước đây. Driv3r tăng tốc độ từ khoảng 22 lên 52 khung hình/giây. Có hiệu lực ngay lập tức."
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_VN "Độ lệch nửa điểm ảnh"
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_VN "Khi tỷ lệ độ phân giải nội bộ lớn hơn 1x, các góc của những hình khối 2D phẳng (giao diện, trình đơn, hình ảnh toàn màn hình và các lớp xử lý hình ảnh) mà trò chơi đặt lệch nửa điểm ảnh sẽ được dịch chuyển để các cạnh bao phủ đúng những điểm ảnh như ở mức 1x: tránh xuất hiện đường nối mảnh, khe hở hoặc đường kẻ chồng đôi tại các thanh viền, dải đen và hình ảnh căn theo màn hình. họa tiết vẫn giữ nguyên vị trí. Thay đổi thiết lập này sẽ biên dịch lại bộ đổ bóng."
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_VN "Lấy mẫu 2D nguyên bản"
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_VN "Khi tỷ lệ độ phân giải nội bộ lớn hơn 1x, các thao tác vẽ hình 2D phẳng không xoay (giao diện, trình đơn, văn bản, hình ảnh toàn màn hình) sẽ đọc họa tiết tại tâm của điểm ảnh gốc ở mức 1x, nhờ đó hiển thị đúng các điểm ảnh họa tiết như khi chạy ở mức 1x: tránh tình trạng chữ bị lệch nửa điểm ảnh hoặc hình ảnh từ các vùng lân cận trong bảng họa tiết tràn vào mép. Các vùng hình ảnh do chính trò chơi tạo ra và những hiệu ứng hòa trộn cộng thêm (ánh sáng chói, nguồn sáng) vẫn được đọc theo yêu cầu của trò chơi. Thay đổi thiết lập này sẽ biên dịch lại bộ đổ bóng."
 #define XEMU_RUMBLE_P1_LABEL_VN "Độ rung (người chơi 1)"
 #define XEMU_RUMBLE_P1_INFO_0_VN "Tay cầm của người chơi 1 rung theo phản hồi từ các trò chơi Xbox và phản hồi lực trong một trò đua xe Chihiro. Tắt để vô hiệu hóa cả hai loại rung."
 #define XEMU_RUMBLE_P2_LABEL_VN "Độ rung (người chơi 2)"
@@ -40418,6 +43868,20 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
         },
         "vulkan"
     },
+    {
+        "xemu_async_pipelines",
+        XEMU_ASYNC_PIPELINES_LABEL_VN,
+        NULL,
+        XEMU_ASYNC_PIPELINES_INFO_0_VN,
+        NULL,
+        "video",
+        {
+            { "disabled", "Disabled" },
+            { "enabled",  "Enabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* 16:9 by default, unlike standalone's dashboard setting: the core is for
      * computers, whose displays are 16:9 nearly always, and no one should
      * have to go to the dashboard first (NNshi) */
@@ -40517,6 +43981,22 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
             { NULL, NULL },
         },
         "0"
+    },
+    /* Auto by default: Nearest Neighbor is a test switch for finding
+     * upscaling artifacts (NNshi) */
+    {
+        "xemu_texture_upscaling",
+        XEMU_TEXTURE_UPSCALING_LABEL_VN,
+        NULL,
+        XEMU_TEXTURE_UPSCALING_INFO_0_VN,
+        NULL,
+        "video",
+        {
+            { "auto",    OPTION_VAL_AUTO_VN },
+            { "nearest", OPTION_VAL_NEAREST_VN },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* NNshi, xemu-project/xemu#409: most games filter with no anisotropy */
     {
@@ -40719,6 +44199,20 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
         "disabled"
     },
     {
+        "xemu_prof_hdd",
+        XEMU_PROF_HDD_LABEL_VN,
+        NULL,
+        XEMU_PROF_HDD_INFO_0_VN,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
         "xemu_cpu_boost",
         XEMU_CPU_BOOST_LABEL_VN,
         NULL,
@@ -40796,33 +44290,65 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
         },
         "disabled"
     },
-    /* Off by default: it helps some games and breaks others (NNshi) */
+    /* Off by default for now (NNshi): faster in Carve, no change seen
+     * elsewhere (xemu#3193) */
     {
-        "xemu_subpixel_offset",
-        XEMU_SUBPIXEL_OFFSET_LABEL_VN,
+        "xemu_skip_inactive_stages",
+        XEMU_SKIP_INACTIVE_STAGES_LABEL_VN,
         NULL,
-        XEMU_SUBPIXEL_OFFSET_INFO_0_VN,
-        NULL,
-        "debug",
-        {
-            { "off", "OFF" },
-            { "on", "ON" },
-            { NULL, NULL },
-        },
-        "off"
-    },
-    /* Off by default: faster in some games, micro-stutters in others
-     * (NNshi) */
-    {
-        "xemu_tlb_skip_idle",
-        XEMU_TLB_SKIP_IDLE_LABEL_VN,
-        NULL,
-        XEMU_TLB_SKIP_IDLE_INFO_0_VN,
+        XEMU_SKIP_INACTIVE_STAGES_INFO_0_VN,
         NULL,
         "debug",
         {
             { "disabled", NULL },
             { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
+     * an option so a regression can be told apart without bisecting */
+    {
+        "xemu_vk_remap_range",
+        XEMU_VK_REMAP_RANGE_LABEL_VN,
+        NULL,
+        XEMU_VK_REMAP_RANGE_INFO_0_VN,
+        NULL,
+        "debug",
+        {
+            { "enabled",  NULL },
+            { "disabled", NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    /* Off by default, opt-in (NNshi): it still has misses and false
+     * positives in some games, not yet an improvement everywhere */
+    {
+        "xemu_half_pixel_offset",
+        XEMU_HALF_PIXEL_OFFSET_LABEL_VN,
+        NULL,
+        XEMU_HALF_PIXEL_OFFSET_INFO_0_VN,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default, opt-in (NNshi), as Half-Pixel Offset */
+    {
+        "xemu_native_2d_sampling",
+        XEMU_NATIVE_2D_SAMPLING_LABEL_VN,
+        NULL,
+        XEMU_NATIVE_2D_SAMPLING_INFO_0_VN,
+        NULL,
+        "debug",
+        {
+            { "disabled", "OFF" },
+            { "enabled",  "ON" },
             { NULL, NULL },
         },
         "disabled"

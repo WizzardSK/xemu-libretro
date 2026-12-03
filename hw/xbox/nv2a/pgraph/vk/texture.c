@@ -1956,12 +1956,6 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         }
     }
 
-    /* Profiler: Full-Screen Passes (draw_origin.c) */
-    pg->dro_s2t[texture_idx] = surface_to_texture;
-    pg->dro_s2t_addr[texture_idx] = surface_to_texture ? surface->vram_addr : 0;
-    pg->dro_s2t_wh[texture_idx] =
-        surface_to_texture ? surface->width << 16 | surface->height : 0;
-
     if (!surface_to_texture && !surface_to_texture_cube) {
         /* For the profile: a texture on render-target memory that is not
          * taken from the render target, and why (nv2a_s2t_miss_note) */
@@ -2309,7 +2303,6 @@ void pgraph_vk_bind_textures(NV2AState *d)
         if (!pgraph_is_texture_enabled(pg, i)) {
             r->texture_bindings[i] = &r->dummy_texture;
             r->texture_unit_sampler[i] = r->dummy_texture.sampler;
-            pg->dro_s2t[i] = false;
             /* Cleared so a unit left off does not rerun this loop. */
             pg->texture_dirty[i] = false;
             continue;

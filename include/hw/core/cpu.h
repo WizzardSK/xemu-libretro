@@ -1180,8 +1180,8 @@ void cpu_single_step(CPUState *cpu, int enabled);
 #define BP_WATCHPOINT_HIT_WRITE (BP_MEM_WRITE << BP_HIT_SHIFT)
 #define BP_WATCHPOINT_HIT       (BP_MEM_ACCESS << BP_HIT_SHIFT)
 /* xemu: a write watchpoint that only reports the write to
- * cpu_watchpoint_trace_hook and lets it go on (the Full-Screen Passes
- * profiler, hw/xbox/nv2a/draw_origin.c) */
+ * cpu_watchpoint_trace_hook and lets it go on (Patch Debug,
+ * hw/xbox/nv2a/draw_origin.c) */
 #define BP_XEMU_TRACE           0x400
 extern void (*cpu_watchpoint_trace_hook)(CPUState *cpu, vaddr addr,
                                          vaddr len, uintptr_t ra);

@@ -358,14 +358,6 @@ typedef struct PGRAPHState {
     unsigned int scene_src, scene_src_frame, scene_src_age;
     uint8_t *scale_buf;
 
-    /* Profiler: Full-Screen Passes (draw_origin.c), set by the Vulkan
-     * renderer: whether each texture unit's last binding was taken from a
-     * render target (its address, width << 16 | height), and the render
-     * target of the last draw */
-    bool dro_s2t[NV2A_MAX_TEXTURES];
-    uint32_t dro_s2t_addr[NV2A_MAX_TEXTURES], dro_s2t_wh[NV2A_MAX_TEXTURES];
-    uint32_t dro_target_addr, dro_target_wh;
-
     PGRAPHWritebackState writeback;
 
     const PGRAPHRenderer *renderer;

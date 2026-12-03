@@ -82,6 +82,11 @@ struct retro_core_option_v2_category option_cats_us[] = {
         "The profiler and switches for finding what slows a game down or breaks it: the CPU and GPU fast paths and the renderer's details. Best left as they are otherwise."
     },
     {
+        "patch",
+        "Patch Debug",
+        "Finding the draws a game makes over the whole frame (ghosting, glow) and the game code behind them, for patching them out of default.xbe."
+    },
+    {
         "audio",
         "Audio",
         "Configure audio emulation settings."
@@ -546,18 +551,47 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "disabled"
     },
     {
-        "xemu_prof_passes",
-        "Profiler: Full-Screen Passes",
+        "xemu_patch_skip_pass",
+        "Skip Pass",
         NULL,
-        "Vulkan: finds the game code behind full-screen passes such as ghosting or glow, for patching them out of default.xbe. While the profiler is on, the pushbuffer is watched for 4 frames every 5 seconds (the game stutters then): every draw of at most 6 vertices that reads a render target is recorded with the instruction that wrote it and the calls that led there. The profile file lists each such pass once: its vertices, texture, render target, blend and depth state, vertex alpha, positions and texture coordinates, and the addresses with their offsets in default.xbe.",
+        "Vulkan: a pass is a draw of at most 6 vertices whose texture is a render target at least as large as the target it draws into (ghosting, glow and the like). Passes are numbered in the order the frame draws them, and the one chosen here is not drawn. Choose them one by one until the effect is gone. The screen then shows how many passes the frame has, the game's title ID and XBE version, and the address of the game's call that issues the skipped pass with its offset in default.xbe; RetroArch's log gets the whole chain of calls. To find it, the core watches the game's writes to the GPU for 3 frames every 2 seconds, and the game stutters then. Takes effect right away.",
         NULL,
-        "debug",
+        "patch",
         {
-            { "disabled", NULL },
-            { "enabled",  NULL },
+            { "off", "Off" },
+            { "1", NULL },
+            { "2", NULL },
+            { "3", NULL },
+            { "4", NULL },
+            { "5", NULL },
+            { "6", NULL },
+            { "7", NULL },
+            { "8", NULL },
+            { "9", NULL },
+            { "10", NULL },
+            { "11", NULL },
+            { "12", NULL },
+            { "13", NULL },
+            { "14", NULL },
+            { "15", NULL },
+            { "16", NULL },
+            { "17", NULL },
+            { "18", NULL },
+            { "19", NULL },
+            { "20", NULL },
+            { "21", NULL },
+            { "22", NULL },
+            { "23", NULL },
+            { "24", NULL },
+            { "25", NULL },
+            { "26", NULL },
+            { "27", NULL },
+            { "28", NULL },
+            { "29", NULL },
+            { "30", NULL },
             { NULL, NULL },
         },
-        "disabled"
+        "off"
     },
     {
         "xemu_cpu_boost",

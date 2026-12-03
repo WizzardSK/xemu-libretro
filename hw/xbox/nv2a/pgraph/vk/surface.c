@@ -3200,3 +3200,20 @@ void pgraph_vk_surface_flush(NV2AState *d)
     pgraph_vk_reload_surface_scale_factor(pg);
     pgraph_vk_reserve_compute_buffers(pg, pg->surface_scale_base);
 }
+
+/* Patch Debug (hw/xbox/nv2a/draw_origin.c): the color render target that
+ * texture unit `unit` reads, with its size in guest pixels; false when it
+ * reads none */
+bool pgraph_vk_dro_texture_target(NV2AState *d, int unit, uint32_t *addr,
+                                  unsigned *w, unsigned *h)
+{
+    hwaddr a = pgraph_get_texture_phys_addr(&d->pgraph, unit);
+    SurfaceBinding *s = pgraph_vk_surface_get(d, a);
+    if (!s || !s->color) {
+        return false;
+    }
+    *addr = a;
+    *w = s->width;
+    *h = s->height;
+    return true;
+}

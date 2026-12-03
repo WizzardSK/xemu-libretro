@@ -2519,6 +2519,55 @@ static void populate_surface_binding_target_sized(NV2AState *d, bool color,
     target->initialized = false;
 }
 
+/* A 2D blit of a whole colour target into memory no target covers (NV09F;
+ * Onimusha copies its frame so): a target of the source's shape, format and
+ * scale made there, which the blit then fills on the GPU, where the CPU way
+ * read the source down to 1x. A texture read of that memory later takes it
+ * at the internal resolution; the RAM gets the content once the CPU looks
+ * (draw_dirty, the access watch). */
+SurfaceBinding *pgraph_vk_surface_create_like(NV2AState *d,
+                                              const SurfaceBinding *src,
+                                              hwaddr dma_address,
+                                              hwaddr addr, unsigned int pitch)
+{
+    PGRAPHState *pg = &d->pgraph;
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    DMAObject dma = nv_dma_load(d, dma_address);
+
+    SurfaceBinding target = { 0 };
+    target.shape = src->shape;
+    target.fmt = src->fmt;
+    target.host_fmt = src->host_fmt;
+    target.color = true;
+    target.swizzle = false;
+    target.vram_addr = addr;
+    target.width = src->width;
+    target.height = src->height;
+    target.pitch = pitch;
+    target.scale = src->scale;
+    target.size = src->height * MAX(pitch, src->width * src->fmt.bytes_per_pixel);
+    target.upload_pending = false;
+    target.download_pending = false;
+    target.draw_dirty = false;
+    target.dma_addr = dma.address;
+    target.dma_len = dma.limit;
+    target.frame_time = pg->frame_time;
+    target.draw_time = pg->draw_time;
+    target.initialized = false;
+
+    SurfaceBinding *surface = get_any_compatible_invalid_surface(r, &target);
+    if (surface) {
+        migrate_surface_image(&target, surface);
+    } else {
+        surface = g_malloc(sizeof(SurfaceBinding));
+        create_surface_image(pg, &target);
+    }
+    *surface = target;
+    set_surface_label(pg, surface);
+    surface_put(d, surface);
+    return surface;
+}
+
 static void populate_surface_binding_target(NV2AState *d, bool color,
                                             SurfaceBinding *target)
 {

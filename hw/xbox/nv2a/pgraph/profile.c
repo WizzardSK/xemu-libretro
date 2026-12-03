@@ -510,6 +510,7 @@ void nv2a_s2t_miss_dump(FILE *f)
             "the destination is swizzled", "the targets have different formats",
             "the blit's pixel size differs from a target's",
             "the blit does not fit in the destination",
+            "copied on the GPU into a target made for it",
         };
         fprintf(f, "# 2D image blits (count over the run; how it was done; "
                    "operation, source address and target size, destination "

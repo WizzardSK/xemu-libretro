@@ -24,18 +24,45 @@ the guest's own instructions, re-encoded for 64-bit mode
 
 The soft TLB stays the authority on guest memory. A page of the mirror is
 mapped when an access faults on it and the soft TLB says the page is plain
-RAM for that access, right now; it is dropped when the soft TLB drops its
-entries and made read-only when the soft TLB traps writes again (a device
-took the dirty bits, code was translated from the page). Every other
-access - a device register, a clean page, RAM the renderer or the audio
-processor watches, a page fault of the guest's - leaves the block at that
-instruction, which a one-instruction TCG block runs. An instruction that
-does this three times (a device access: once) ends its blocks from then
-on, and TCG translates from there.
+RAM for that access, right now (a store to a clean page of data makes it
+dirty there and then, as the soft TLB's slow path does). It is made
+read-only when the soft TLB traps writes again (a device took the dirty
+bits, code was translated from the page) and unmapped when the page is
+watched (a renderer's surface, the audio processor's RAM) or flushed
+(INVLPG). Every other access - a device register, a watched page, a page
+with translated code, a page fault of the guest's - leaves the block at
+that instruction, which a one-instruction TCG block runs. An instruction
+that does this three times (a device access: once) has its block left to
+TCG from then on.
+
+A fault costs microseconds where the soft TLB's refill costs a fraction
+of one, so the mirror's pages are not dropped when the soft TLB's entries
+are, unless they have to be:
+
+- a flush the guest asks for (it writes CR0, CR3 or CR4; or the soft
+  TLB's large-page rule turns an INVLPG into one) keeps every page whose
+  page-table entries are what they were when it was mapped. The glue
+  keeps a copy of the page directory and of each page table a mapped
+  page went through, compares them, and unmaps the pages whose entries
+  changed (32-bit paging without PAE; anything else drops every page);
+- when the pages a device watches change, only those pages are unmapped;
+- a change of the memory map, a reset or a loaded state drops every
+  page, as before.
 
 TCG also runs what the translator does not take: x87, MMX and SSE, string
 instructions, DIV and IDIV, anything privileged, far control transfers,
-16-bit addressing, and code outside 32-bit flat ring 0 protected mode.
+16-bit addressing, and code outside 32-bit flat ring 0 protected mode. A
+block is direct from its first instruction to its jump or not at all: one
+that stopped at such an instruction would hand the guest's registers over
+to TCG and take them back every time it ran. For the same reason a direct
+block that keeps leaving for a TCG block (64 times within 128,000 guest
+instructions) is given to TCG as well, and so on backwards, until the
+code that runs together is of one kind: around floating-point code the
+recompiler runs the loop, around integer code the direct core does.
+
+Flags an instruction leaves undefined (OF after a shift by more than one,
+for example) are the host processor's in a direct block and QEMU's in a
+TCG block.
 
 ## What is checked, and what is not
 
@@ -46,26 +73,39 @@ instructions, DIV and IDIV, anything privileged, far control transfers,
   when the block is asked to leave before it starts. x86-64 Linux.
 - `libretro/tests/test-xd-host.py`: the mirror, and its protection by
   another thread while the CPU thread maps (also under ThreadSanitizer).
-- `libretro/tests/run.sh`: `rom/direct-core.asm` (aliases, remapping, page
-  faults, rewritten code, wrapping addresses, with paging on) and the CPU
-  test ROMs, each under both cores with CPU Boost on and off: the same RAM
-  and sound, and blocks did run directly.
+- `libretro/tests/run.sh`: `rom/direct-core.asm` (aliases, remapping, TLB
+  flushes, page faults and the flags they are taken with, rewritten code,
+  wrapping addresses, with paging on) and the CPU test ROMs, each under
+  both cores with CPU Boost on and off: the same RAM and sound, and blocks
+  did run directly. A guest that reloads CR3 2,000 times has its pages
+  mapped once (the first version of this core mapped them 2,000 times,
+  a fault each).
 
-Not checked: any game. The Windows path (placeholders, a vectored
-exception handler) is built but has not been run; CI runs the Windows core
-under Wine through the same `run.sh` stanza. The renderer's use of guest
-RAM as a Vulkan buffer has not been run with the RAM this core allocates
-(shared memory instead of anonymous memory).
+Dead or Alive 3 has been run on Linux from power-on to its menus (4,500
+frames with scripted input, OpenGL on a software rasteriser). The Windows
+path (placeholders, a vectored exception handler) is built but has not
+been run by its author; CI runs the Windows core under Wine through the
+same `run.sh` stanza. The renderer's use of guest RAM as a Vulkan buffer
+has not been run with the RAM this core allocates (shared memory instead
+of anonymous memory).
 
 ## Speed
 
-On an integer workload (calls, loads, stores, shifts, conditional jumps;
-2,000 frames, three runs each) the direct core takes 8.2-8.4 s where the
-recompiler takes 14.1-14.6 s on the same host, about 1.75 times as fast.
-Code that is mostly x87 or SSE is still the recompiler's and gains little.
+On an integer workload (calls, loads, stores, shifts, conditional jumps)
+the direct core takes about 0.58 of the recompiler's time on the same
+host. On a workload that mixes x87 into every loop it takes the same
+time as the recompiler (the first version: 1.46 times as long). On a
+guest that flushes its TLB 100 times a frame with 1,024 pages in use,
+the same (the first version: 26 times as long).
 
-What is left, largest first as far as reading the code tells (not
-measured): x87/MMX/SSE run directly with their state kept in the host's
-between blocks; returns predicted instead of looked up; string
-instructions; the per-block budget check, which now saves and restores
-the flags around it.
+Dead or Alive 3, power-on to the menus: the same wall time as the
+recompiler, within the noise of the machine it was measured on, whose
+software rasteriser takes most of each frame (the first version: 1.36
+times as long). Most of what the game runs hot is floating point, which
+the recompiler still runs. The direct core is not a gain in this game
+yet; it is no longer a loss.
+
+What is left, largest first: x87/MMX/SSE run directly with their state
+kept in the host's between blocks, which is what the games' hot code
+needs; string instructions; the per-block budget check, which saves and
+restores the flags around it.

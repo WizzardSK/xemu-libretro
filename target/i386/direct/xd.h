@@ -42,6 +42,15 @@ size_t xd_prologue(void *buf, const void *tb_ret);
 /* The soft TLB changed: every page, one page, or pages over RAM at
  * [host, host + len) were made to trap writes again. */
 void xd_tlb_flushed(void);
+/* ... were dropped because the guest asked (tlb_flush_guest): the pages
+ * shown are kept until xd_tlb_revalidate() has compared the guest's page
+ * tables with the ones they were mapped by. */
+void xd_tlb_guest_flushed(void);
+struct CPUState;
+void xd_tlb_revalidate(struct CPUState *cpu);
+/* ... its entries were dropped only because what is watched in the RAM at
+ * [host, host + len) changed: no mapping did. */
+void xd_tlb_watch_changed(const void *host, size_t len);
 void xd_tlb_page_flushed(unsigned long long vaddr);
 void xd_tlb_write_trapped(const void *host, size_t len);
 

@@ -939,8 +939,20 @@ void mem_access_callback_set_flags(CPUState *cpu, MemAccessCallback *cb,
     /* Filled TLB entries keep the old flags. Never flush them at once: a
      * caller in the access path (mmu_watch_or_dirty) still uses its entry's
      * xlat_section. Queued, the flush applies once cpu_exit() ends the TB. */
-    tlb_flush_all_cpus_synced(cpu);
+    tlb_flush_watch_all_cpus_synced(cpu);
     cpu_exit(cpu);
+}
+
+void mem_access_callback_xd_unmap(CPUState *cpu)
+{
+#if XD_AVAILABLE
+    MemAccessCallback *cb;
+
+    RCU_READ_LOCK_GUARD();
+    QTAILQ_FOREACH_RCU(cb, &cpu->mem_access_callbacks, entry) {
+        xd_tlb_watch_changed(qemu_map_ram_ptr(NULL, cb->addr), cb->len);
+    }
+#endif
 }
 
 void mem_check_access_callback_vaddr(CPUState *cpu,

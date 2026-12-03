@@ -294,6 +294,12 @@ static void tlb_mmu_flush_locked(CPUTLBDesc *desc, CPUTLBDescFast *fast)
     memset(desc->vtable, -1, sizeof(desc->vtable));
 }
 
+/* Set while the flush under way leaves the direct CPU core's pages to its
+ * caller, which knows what the flush is for (the pages watched changed:
+ * tlb_flush_watch*; the guest asked for it: tlb_flush_guest). The CPU
+ * owner's. */
+static bool tlb_flush_for_watch;
+
 static void tlb_flush_one_mmuidx_locked(CPUState *cpu, int mmu_idx,
                                         int64_t now)
 {
@@ -303,7 +309,7 @@ static void tlb_flush_one_mmuidx_locked(CPUState *cpu, int mmu_idx,
     tlb_mmu_resize_locked(desc, fast, now);
     tlb_mmu_flush_locked(desc, fast);
 #if XD_AVAILABLE
-    if (xd_active) {
+    if (xd_active && !tlb_flush_for_watch) {
         xd_tlb_flushed();
     }
 #endif
@@ -443,6 +449,49 @@ void tlb_flush_by_mmuidx_all_cpus_synced(CPUState *src_cpu, MMUIdxMap idxmap)
     async_safe_run_on_cpu(src_cpu, fn, RUN_ON_CPU_HOST_INT(idxmap));
 }
 
+static void tlb_flush_watch_async_work(CPUState *cpu, run_on_cpu_data data)
+{
+    tlb_flush_for_watch = true;
+    tlb_flush_by_mmuidx_async_work(cpu, data);
+    tlb_flush_for_watch = false;
+#if XD_AVAILABLE
+    if (xd_active) {
+        mem_access_callback_xd_unmap(cpu);
+    }
+#endif
+}
+
+void tlb_flush_watch(CPUState *cpu)
+{
+    if (qemu_cpu_is_self(cpu)) {
+        tlb_flush_for_watch = true;
+        tlb_flush(cpu);
+        tlb_flush_for_watch = false;
+    } else {
+        tlb_flush(cpu);
+    }
+}
+
+void tlb_flush_guest(CPUState *cpu)
+{
+#if XD_AVAILABLE
+    if (xd_active && qemu_cpu_is_self(cpu)) {
+        tlb_flush_for_watch = true;
+        tlb_flush(cpu);
+        tlb_flush_for_watch = false;
+        xd_tlb_guest_flushed();
+        return;
+    }
+#endif
+    tlb_flush(cpu);
+}
+
+void tlb_flush_watch_all_cpus_synced(CPUState *src_cpu)
+{
+    async_safe_run_on_cpu(src_cpu, tlb_flush_watch_async_work,
+                          RUN_ON_CPU_HOST_INT(ALL_MMUIDX_BITS));
+}
+
 void tlb_flush_all_cpus_synced(CPUState *src_cpu)
 {
     tlb_flush_by_mmuidx_all_cpus_synced(src_cpu, ALL_MMUIDX_BITS);
@@ -522,6 +571,17 @@ static void tlb_flush_page_locked(CPUState *cpu, int midx, vaddr page)
         tlb_debug("forcing full flush midx %d (%016"
                   VADDR_PRIx "/%016" VADDR_PRIx ")\n",
                   midx, lp_addr, lp_mask);
+#if XD_AVAILABLE
+        if (xd_active && !tlb_flush_for_watch) {
+            /* the guest's page tables say what its pages are still */
+            tlb_flush_for_watch = true;
+            tlb_flush_one_mmuidx_locked(cpu, midx, get_clock_realtime());
+            tlb_flush_for_watch = false;
+            xd_tlb_page_flushed(page);
+            xd_tlb_guest_flushed();
+            xd_tlb_revalidate(cpu);
+        } else
+#endif
         tlb_flush_one_mmuidx_locked(cpu, midx, get_clock_realtime());
     } else {
         if (tlb_flush_entry_locked(tlb_entry(cpu, midx, page), page)) {
@@ -1003,6 +1063,13 @@ static bool tlb_entry_maps_host_locked(const CPUTLBEntry *ent,
 void tlb_flush_host_range(CPUState *cpu, uintptr_t start, uintptr_t length)
 {
     assert_cpu_is_self(cpu);
+
+#if XD_AVAILABLE
+    /* the direct core's mirror shows these pages no more either */
+    if (xd_active) {
+        xd_tlb_watch_changed((const void *)start, length);
+    }
+#endif
 
     qemu_spin_lock(&cpu->neg.tlb.c.lock);
     for (int mmu_idx = 0; mmu_idx < NB_MMU_MODES; mmu_idx++) {
@@ -1562,6 +1629,44 @@ int xd_tlb_probe(CPUState *cpu, vaddr addr, MMUAccessType access_type,
 
     return probe_access_internal(cpu, addr, 1, access_type, mmu_idx, true,
                                  phost, &full, 0, false);
+}
+#endif
+
+#if XD_AVAILABLE
+void xd_tlb_forget(CPUState *cpu, vaddr addr, int mmu_idx)
+{
+    addr &= TARGET_PAGE_MASK;
+    qemu_spin_lock(&cpu->neg.tlb.c.lock);
+    if (tlb_flush_entry_locked(tlb_entry(cpu, mmu_idx, addr), addr)) {
+        tlb_n_used_entries_dec(cpu, mmu_idx);
+    }
+    tlb_flush_vtlb_page_locked(cpu, mmu_idx, addr);
+    qemu_spin_unlock(&cpu->neg.tlb.c.lock);
+}
+
+bool xd_tlb_dirty(CPUState *cpu, vaddr addr, int mmu_idx)
+{
+    CPUTLBEntryFull *full;
+    ram_addr_t ram_addr;
+    void *host;
+
+    if (probe_access_internal(cpu, addr, 1, MMU_DATA_STORE, mmu_idx, true,
+                              &host, &full, 0, false) != TLB_NOTDIRTY ||
+        !host) {
+        return false;
+    }
+    addr &= TARGET_PAGE_MASK;
+    ram_addr = addr + full->xlat_section;
+    if (!physical_memory_get_dirty_flag(ram_addr, DIRTY_MEMORY_CODE)) {
+        return false;
+    }
+    physical_memory_set_dirty_range(ram_addr, TARGET_PAGE_SIZE,
+                                    DIRTY_CLIENTS_NOCODE);
+    if (physical_memory_is_clean(ram_addr)) {
+        return false;
+    }
+    tlb_set_dirty(cpu, addr, full->xlat_section);
+    return true;
 }
 #endif
 

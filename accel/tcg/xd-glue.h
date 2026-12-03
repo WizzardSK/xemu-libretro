@@ -36,13 +36,23 @@ void xd_ret_cache_purge(void);
 uint64_t xd_ret_cache_generation(void);
 void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
                       const TranslationBlock *tb);
-/* helper_lookup_tb_ptr() for a direct block's computed jump (cpu-exec.c) */
-const void *xd_lookup_tb_ptr(CPUArchState *env);
+/* helper_lookup_tb_ptr() for the computed jump of direct block from
+ * (cpu-exec.c); xd_left_by_lookup() when what it found is not one. */
+const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from);
+void xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb);
 
 /* The soft TLB's answer for an access to addr, with no fault raised and
  * nothing marked dirty: its flags (0: plain RAM, at *phost). */
 int xd_tlb_probe(CPUState *cpu, vaddr addr, MMUAccessType access_type,
                  int mmu_idx, void **phost);
+/* A store to addr found its page clean (TLB_NOTDIRTY alone): marks it
+ * dirty for the devices that track it, as the store's slow path does.
+ * False if the page has translated code (the store may change it: TCG's)
+ * or stays clean. */
+bool xd_tlb_dirty(CPUState *cpu, vaddr addr, int mmu_idx);
+/* Drops addr's entry (as any TLB may at any time): the next probe is the
+ * guest's page tables as they are now. */
+void xd_tlb_forget(CPUState *cpu, vaddr addr, int mmu_idx);
 #endif
 
 #endif

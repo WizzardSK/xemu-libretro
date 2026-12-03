@@ -21,11 +21,15 @@
 /* The most host bytes a block of n instructions takes */
 #define XD_CODE_BOUND(n) (1024u + 96u * (unsigned)(n))
 
-/* The last 12 bytes of a block's code: for each direct exit, 16 bits, the
- * offset of the rel32 XDBlock.chain names (0: none); for each, 16 bits,
- * the offset that rel32 jumps to when it is not patched; then the block's
- * address, 32 bits. */
-#define XD_META_SIZE  12
+/* The last 32 bytes of a block's code. Three 32-bit counts down from
+ * XD_LEAVES: the times each direct exit, then the computed jumps, may
+ * still leave for a block that is not the translator's (XDConfig.left;
+ * the third is the lookup's to keep). 64 bits of the caller's (zero).
+ * For each direct exit, 16 bits, the offset of the rel32 XDBlock.chain
+ * names (0: none); for each, 16 bits, the offset that rel32 jumps to
+ * when it is not patched; then the block's address, 32 bits. */
+#define XD_META_SIZE  32
+#define XD_LEAVES     64
 
 /* The thunks' code is at most this */
 #define XD_THUNKS_SIZE 512
@@ -55,8 +59,11 @@ typedef struct XDConfig {
     int win64;           /* Windows calling convention */
     XDAddr mirror_base;  /* host address of guest address 0 */
     XDAddr tb_ret;       /* leaves the code: rax is the exit value */
-    XDAddr lookup;       /* void *(*)(env): the code of the block at off_eip,
-                            entered as from the code around */
+    XDAddr lookup;       /* void *(*)(env, tb): the code of the block at
+                            off_eip, entered as from the code around; tb
+                            is the block that asks */
+    XDAddr left;         /* void (*)(env, tb): tb left XD_LEAVES times by
+                            one exit for a block not the translator's */
     XDAddr flags_sync;   /* void (*)(env): flags to off_cc_src */
     XDAddr moved;        /* void (*)(env): XDBlock.pc_guard failed; it does
                             not come back */

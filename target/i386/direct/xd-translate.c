@@ -2864,6 +2864,12 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
      * on (the lookup's: no block of the translator's is entered so) */
     for (i = 0; i < nmore; i++) {
         e_patch32(e, more_at[i]);
+        /* or dword [r14 + eflags], RF: before the guest's flags are the
+         * host's again, which the spill stores */
+        e8(e, 0x41);
+        e8(e, 0x81);
+        e_env(e, 1, cfg->off_eflags);
+        e32(e, 0x10000);
         e_flags_restore(e);
         if (b->use_budget) {
             e8(e, 0x45);
@@ -2872,11 +2878,6 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             e8(e, (unsigned int)(n - more_insn[i]));
         }
         e_env_store_imm(e, cfg->off_eip, ins[more_insn[i]].pc);
-        /* or dword [r14 + eflags], RF */
-        e8(e, 0x41);
-        e8(e, 0x81);
-        e_env(e, 1, cfg->off_eflags);
-        e32(e, 0x10000);
         if (!e_call_abs(e, cfg->spill)) {
             return 0;
         }

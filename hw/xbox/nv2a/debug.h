@@ -206,6 +206,12 @@ void nv2a_surf_handoff_note(uint32_t taddr, unsigned tw, unsigned th,
                             unsigned sh, unsigned saa, int dx, int dy,
                             unsigned cw, unsigned ch, bool color, int order,
                             bool newer);
+/* With the surface list on: a 2D image blit, and why it was done the CPU way
+ * (why 0: on the GPU) */
+void nv2a_blit_cpu_note(int why, unsigned op, uint32_t src, unsigned sw,
+                        unsigned sh, bool sswz, uint32_t dst, unsigned dw,
+                        unsigned dh, bool dswz, unsigned w, unsigned h,
+                        unsigned bpp);
 void nv2a_s2t_miss_dump(FILE *f);
 /* Patch Debug (draw_origin.c): the strategy (0 post-processing passes, 1
  * vblank) and the pass or interval read chosen (0 none, from the core

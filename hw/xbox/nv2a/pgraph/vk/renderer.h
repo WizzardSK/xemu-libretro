@@ -927,6 +927,10 @@ extern __thread int vk_surf_site_line;
 void pgraph_vk_surface_update(NV2AState *d, bool upload, bool color_write,
                               bool zeta_write);
 SurfaceBinding *pgraph_vk_surface_get(NV2AState *d, hwaddr addr);
+SurfaceBinding *pgraph_vk_surface_create_like(NV2AState *d,
+                                              const SurfaceBinding *src,
+                                              hwaddr dma_address,
+                                              hwaddr addr, unsigned int pitch);
 SurfaceBinding *pgraph_vk_surface_get_parked(NV2AState *d, hwaddr addr,
                                              hwaddr len);
 void pgraph_vk_set_surface_dirty(PGRAPHState *pg, bool color, bool zeta);

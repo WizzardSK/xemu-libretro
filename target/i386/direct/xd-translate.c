@@ -418,8 +418,7 @@ static int xd_classify_x87(XDDec *d, XDInsn *in, const XDConfig *cfg)
 /* 0F xx of MMX and SSE as a Pentium III has them: no 66 or F2 forms, and
  * of the F3 ones the scalar single-precision ones. The reciprocals are
  * left out as the transcendentals are (approximations, each make's own);
- * MASKMOVQ and LDMXCSR, FXSAVE and FXRSTOR are the other translator's,
- * and so is EMMS. */
+ * MASKMOVQ and LDMXCSR, FXSAVE and FXRSTOR are the other translator's. */
 static int xd_classify_vec(XDDec *d, XDInsn *in)
 {
     unsigned int op = in->op;
@@ -551,10 +550,10 @@ static int xd_classify_vec(XDDec *d, XDInsn *in)
         }
         return in->reg == 2 || in->reg == 6 || (in->reg == 4 && op != 0x73);
     case 0x77:
-        /* EMMS is the other translator's: it leaves the top of the x87
-         * stack where it is, and a processor makes it zero. The two
-         * translators have to agree on what the guest sees. */
-        return 0;
+        /* EMMS: the tags empty and the top of the x87 stack zero, which
+         * is what the other translator makes of it too */
+        in->fp = (unsigned char)m;
+        return 1;
     case 0xC4:
         xd_vec(d, in, m, RK_VEC, RK_GPR, 1, 0);
         xd_get_imm(d, in, 1);

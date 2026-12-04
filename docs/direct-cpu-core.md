@@ -139,9 +139,9 @@ is.
 - **Left to TCG**: FNINIT, FLDENV and FNSTENV, FNSAVE and FRSTOR, FXSAVE
   and FXRSTOR, LDMXCSR, FBLD and FBSTP, FXTRACT, FNOP; RSQRTPS, RSQRTSS,
   RCPPS and RCPSS (approximations, each make's own); MASKMOVQ; every
-  instruction a Pentium III does not have (TCG raises #UD); and EMMS,
-  which sets the top of the x87 stack to zero on a processor and leaves
-  it alone under TCG (`rom/mmx-tags.asm` holds TCG to that).
+  instruction a Pentium III does not have (TCG raises #UD). (EMMS is
+  the host's: the recompiler's now sets the top of the x87 stack to zero
+  as a processor does.)
 - **Windows**: XMM6-XMM15 are the caller's to keep there. XMM6 and XMM7
   are stored beside the image when the state is loaded and put back when
   it is stored; XMM8-XMM15, which no block touches, go through the image
@@ -209,28 +209,37 @@ that only with the Hard FPU option off; with it on (the default) it
 computes the x87 in doubles and keeps the stack in each block's own
 temporaries. `run.sh` therefore compares the ROMs with floating point
 under both cores with Hard FPU off as well - the same RAM and sound in
-every one - and with the default has three exceptions, each written out
-there:
+every one - and with the default has one exception, written out there:
 
-- `rom/fcmov-80.asm` (its header: "Run hard FPU off"): the recompiler
-  with Hard FPU on fails it at its third case (FCMOV rounds an 80-bit
-  register to 53 bits: 8123456789abcdef comes back as 81234567
-  89abd000); the direct core's FCMOV moves all 64 and passes. Compared
-  with Hard FPU off.
 - `rom/direct-fp.asm`: the recompiler with Hard FPU on fails case 6 (FLD,
   then FADD of a page that is not present: after the page fault the sum
-  is the operand alone, 40490fdb for 40690fdb - the stack's change was
-  in the block's temporaries). The direct core passes it with Hard FPU
-  on and off. Compared with Hard FPU off.
-- `rom/mmx-tags.asm` passes under both cores with the same results and
-  sound, but the RAM differs with Hard FPU on and off: a processor, and
-  so the direct core, sets the exponent field of an x87 register written
-  as an MMX register to all ones (bytes 8 and 9 of the register in an
-  FXSAVE image: ffff), the recompiler leaves what was there (3fff in the
-  ROM's images). Its RAM hash is left out of the comparison.
+  is the operand alone, 40490fdb for 40690fdb). The values of the x87
+  registers a block has changed are in the block's temporaries, and are
+  the old ones in the CPU state whenever the block is left in the
+  middle: a page fault of any instruction of it, FP or not, and the
+  first access to a device at a place in the code (the block is made
+  again to end there). The second of these reaches the direct core with
+  Hard FPU on too, through the blocks it leaves to the recompiler. The
+  ROM is compared with Hard FPU off; under the direct core with Hard FPU
+  on it has to give the same bytes as with it off; and the recompiler
+  with Hard FPU on is held to failing at case 6 alone, so that a fix or
+  a new difference shows. The fix (the block's registers kept where a
+  restore finds them) is to come; flushing before each memory access
+  costs the hard FPU half its speed.
 
-And one place where the direct core follows the recompiler instead of
-the processor: EMMS (above).
+Two differences found with these ROMs were the recompiler's, with Hard
+FPU on or off, and are gone: FCMOV moved an 80-bit register as a double
+under Hard FPU (`rom/fcmov-80.asm` now passes with it on); and a register
+written as an MMX register kept its old exponent field where a processor
+sets it to all ones, and EMMS left the top of the stack where it was
+where a processor makes it zero (`rom/mmx-tags.asm` now asserts what a
+processor does - measured on the host, as the SDM's table has it - and
+is compared to the byte of RAM again).
+
+Known and not compared: the recompiler's Hard FPU does not set the
+inexact flag (case 13's FNSTENV image would differ in it once case 6
+passes), and CVTPI2PS with a memory source enters MMX mode under both
+cores where a processor leaves the x87 state alone.
 
 Not the processor's in a direct block, by choice: the transcendental
 instructions (the recompiler's helpers), and whatever TCG runs because a
@@ -298,6 +307,5 @@ What is left, largest first:
 - instructions that cross a page (830 a frame in the fight end a block
   with floating-point state in the host's): a direct block is of one
   page;
-- EMMS (320 a frame);
 - the per-block budget check, which saves and restores the flags around
   it.

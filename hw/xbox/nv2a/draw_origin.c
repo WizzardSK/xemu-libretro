@@ -136,7 +136,6 @@ static int vb_want;                /* asked of the vCPU (PFIFO thread) */
 static int vb_state;               /* 0 waiting, 1 watching, 2 done */
 static int vb_frames;
 static CPUWatchpoint *vb_wp;
-static int vb_reload;              /* a savestate was loaded */
 int nv2a_dro_every_vblank;         /* the game already flips every vblank */
 int nv2a_dro_cands;                /* candidates found, for the screen */
 extern uint64_t xemu_lr_vblank_acks, xemu_lr_flip_increments;
@@ -395,8 +394,8 @@ static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
 
 /* the watch over: its reads ranked by how close their count comes to the
  * vblanks the guest handled or the flips it released meanwhile (the watch
- * slows the game down, so these, not the vblanks raised), and made the
- * candidates; those of the last watch stay while one of them is in memory */
+ * slows the game down, so these, not the vblanks raised), the new ones added
+ * as candidates */
 static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
     if (!vb_wp) {
@@ -418,11 +417,6 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     }
     lock_once();
     qemu_mutex_lock(&lock);
-    if (cand_applied) {
-        qemu_mutex_unlock(&lock);
-        return;
-    }
-    ncand = 0;
     for (;;) {
         int best = -1;
         for (int i = 0; i < nrd; i++) {
@@ -457,21 +451,12 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     qemu_mutex_unlock(&lock);
 }
 
-/* the candidate asked for (0 none) in memory, the last one put back; after
- * a savestate's load (data negative) every one put back, as the state may
- * hold any of them */
+/* the candidate asked for (0 none) in memory, the last one put back */
 static void vb_apply_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
-    const int want = abs(data.host_int);
+    const int want = data.host_int;
     lock_once();
     qemu_mutex_lock(&lock);
-    if (data.host_int < 0) {
-        for (int i = 0; i < ncand; i++) {
-            cpu_memory_rw_debug(cs, cand[i].pc, (void *)cand[i].orig,
-                                cand[i].len, true);
-        }
-        cand_applied = 0;
-    }
     if (cand_applied) {
         const DroCand *c = &cand[cand_applied - 1];
         cpu_memory_rw_debug(cs, c->pc, (void *)c->orig, c->len, true);
@@ -487,16 +472,11 @@ static void vb_apply_on_cpu(CPUState *cs, run_on_cpu_data data)
 }
 
 /* PFIFO thread, at each flip with the Vblank strategy (want: the candidate
- * chosen, 0 for none): a watch every DRO_PAUSE flips while none is chosen,
- * each one's candidates replacing the last one's, so that they are of the
- * scene now (the first watch could fall on the game's start, when the
- * strategy was chosen before it); none while one is chosen */
+ * chosen, 0 for none): one watch once the game runs, again while it found
+ * nothing in a game that does not flip every vblank already */
 static void vb_flip(CPUState *cs, int want)
 {
-    if (qatomic_xchg(&vb_reload, 0)) {
-        vb_want = want;
-        async_safe_run_on_cpu(cs, vb_apply_on_cpu, RUN_ON_CPU_HOST_INT(-want));
-    } else if (want != vb_want) {
+    if (want != vb_want) {
         vb_want = want;
         async_safe_run_on_cpu(cs, vb_apply_on_cpu, RUN_ON_CPU_HOST_INT(want));
     }
@@ -508,11 +488,9 @@ static void vb_flip(CPUState *cs, int want)
         }
         return;
     }
-    if (want) {
-        return;
-    }
     if (vb_state == 2) {
-        if (++vb_frames < DRO_PAUSE) {
+        /* watched again while nothing is found */
+        if (qatomic_read(&nv2a_dro_cands) || ++vb_frames < DRO_PAUSE) {
             return;
         }
         vb_state = 0;
@@ -685,55 +663,6 @@ bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
     *region = title_region;
     qemu_mutex_unlock(&lock);
     return line[0] != 0;
-}
-
-/* At the machine's reset (a game loaded, or the console reset), with the
- * vCPU stopped: nothing found in the last game is of this one */
-void nv2a_dro_reset(void)
-{
-    CPUState *cs = qemu_get_cpu(0);
-    if (cs && wp) {
-        cpu_watchpoint_remove_by_ref(cs, wp);
-    }
-    if (cs && vb_wp) {
-        cpu_watchpoint_remove_by_ref(cs, vb_wp);
-    }
-    wp = NULL;
-    vb_wp = NULL;
-    armed = false;
-    frames = 0;
-    seen_lo = UINT32_MAX;
-    seen_hi = 0;
-    found = false;
-    counting = false;
-    use_frames = 0;
-    memset(uses, 0, sizeof(uses));
-    vb_want = 0;
-    vb_state = 0;
-    vb_frames = 0;
-    qatomic_set(&vb_reload, 0);
-    nrd = 0;
-    nsec = 0;
-    npass = 0;
-    qatomic_set(&nv2a_dro_count, 0);
-    lock_once();
-    qemu_mutex_lock(&lock);
-    ncand = 0;
-    cand_applied = 0;
-    patch_rec[0] = 0;
-    patch_pass = 0;
-    title_name[0] = 0;
-    title_id = title_version = title_region = 0;
-    qemu_mutex_unlock(&lock);
-    qatomic_set(&nv2a_dro_cands, 0);
-    qatomic_set(&nv2a_dro_every_vblank, 0);
-}
-
-/* At a savestate's load: the candidates stay (the same game), memory is the
- * state's */
-void nv2a_dro_state_loaded(void)
-{
-    qatomic_set(&vb_reload, 1);
 }
 
 /* PFIFO thread, at each flip */

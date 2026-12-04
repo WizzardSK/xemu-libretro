@@ -388,7 +388,7 @@ static void nv2a_unlock_fifo(NV2AState *d)
     qemu_mutex_unlock(&d->pfifo.lock);
 }
 
-static void nv2a_reset(NV2AState *d, ResetType type)
+static void nv2a_reset(NV2AState *d)
 {
     /* Skip FIFO lock if PFIFO thread hasn't entered its main loop yet */
     bool have_renderer = d->pfifo.thread_running;
@@ -412,15 +412,6 @@ static void nv2a_reset(NV2AState *d, ResetType type)
         if (!halted) {
             qatomic_set(&d->pfifo.halt, false);
         }
-    }
-
-    /* Patch Debug: what it found is of the last game (the PFIFO thread is
-     * held off by the FIFO lock here); not at a savestate's load, which
-     * takes the same game back, and its candidates are tried from states */
-    if (type != RESET_TYPE_SNAPSHOT_LOAD) {
-        nv2a_dro_reset();
-    } else {
-        nv2a_dro_state_loaded();
     }
 
     memset(d->pfifo.regs, 0, sizeof(d->pfifo.regs));
@@ -504,7 +495,7 @@ static void nv2a_exitfn(PCIDevice *dev)
 static void nv2a_reset_hold(Object *obj, ResetType type)
 {
     NV2AState *s = NV2A_DEVICE(obj);
-    nv2a_reset(s, type);
+    nv2a_reset(s);
 }
 
 // Note: This is handled as a VM state change and not as a `pre_save` callback

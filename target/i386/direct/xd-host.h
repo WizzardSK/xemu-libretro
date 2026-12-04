@@ -32,6 +32,10 @@ typedef struct XDFault {
     xd_u64 rflags;
     xd_u64 addr;   /* the address the access faulted at */
     int write;
+    int other;     /* not an access to the mirror: a divide error, a
+                      general protection fault (MOVAPS of an address not
+                      on a 16-byte boundary) - the instruction is not the
+                      block's to run */
 } XDFault;
 
 /* Whether this host has what the mirror takes; sets it up at the first
@@ -69,15 +73,28 @@ void xd_mirror_counts(unsigned long *map_failures,
                       unsigned long *full_flushes, unsigned long *os_error);
 
 /* Faults on the mirror from code in [code_lo, code_hi) continue at stub
- * with the registers of the fault in *save. */
+ * with the registers of the fault in *save; so do the other faults of
+ * that code while its R13 is the mirror's base (as in every block of the
+ * translator's, and in no other code there). */
 void xd_fault_arm(const void *code_lo, const void *code_hi, const void *stub,
                   XDFault *save);
 
 /* The stub's code, at most XD_STUB_SIZE bytes at out: calls
  * fn(arg in r14), then goes on at save->rip with save's registers and
- * flags. Returns its size. */
+ * flags. Returns its size.
+ *
+ * fp_area (or NULL) is the translator's XDFpArea and fp_live_off the
+ * offset from r14 of the byte that says the guest's floating-point state
+ * is the host's: around the call it is then in the area's FXSAVE image
+ * (which fn may turn into the CPU state's when it does not come back),
+ * and fn runs with the host's own control words, host_fcw_off and
+ * host_mxcsr_off into the area. avx: the host has VZEROUPPER, for the
+ * way back. */
 #define XD_STUB_SIZE 256
 unsigned int xd_fault_stub_emit(unsigned char *out, const XDFault *save,
-                                const void *fn, int win64);
+                                const void *fn, int win64,
+                                const void *fp_area, int fp_live_off,
+                                unsigned int host_fcw_off,
+                                unsigned int host_mxcsr_off, int avx);
 
 #endif

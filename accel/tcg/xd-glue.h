@@ -33,6 +33,12 @@ void xd_chain(TranslationBlock *tb, int n, const TranslationBlock *next);
  * before the block was looked up, so an entry made across a purge is
  * dead. */
 void xd_ret_cache_purge(void);
+/* ... when the guest flushes the page at vaddr from its TLB: only if a
+ * block of the table is (or ever was) at an address in it. The CPU
+ * thread's. */
+void xd_ret_cache_purge_page(unsigned long long vaddr);
+/* ... one block's entry, when the block is invalidated */
+void xd_ret_cache_forget(const TranslationBlock *tb);
 uint64_t xd_ret_cache_generation(void);
 void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
                       const TranslationBlock *tb);

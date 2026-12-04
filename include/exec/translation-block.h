@@ -95,6 +95,11 @@ struct TranslationBlock {
     /* A block of the direct core (target/i386/direct): the offset in its
      * code other direct blocks enter it at. 0: TCG's. */
     uint16_t xd_entry;
+    /* ... and it has x87, MMX or SSE instructions */
+    uint8_t xd_fp;
+    /* ... and which of the direct core's forms of the CPU state's flags
+     * it was made for (its place in the table of computed jumps) */
+    uint8_t xd_ret;
     uint64_t ihash;
 
     struct tb_tc tc;

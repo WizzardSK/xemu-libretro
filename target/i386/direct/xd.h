@@ -3,9 +3,10 @@
  *
  * The core's second way to run the guest's code, for x86-64 hosts: blocks
  * the translator of xd-translate.h takes run as the guest's own
- * instructions on guest memory mapped by the host's MMU (xd-host.h); the
- * rest, and every instruction that reaches a device, a page that is not
- * plain RAM or a fault of the guest's, stay TCG's. Off unless asked for
+ * instructions, floating point included, on guest memory mapped by the
+ * host's MMU (xd-host.h); the rest, and every instruction that reaches a
+ * device, a page that is not plain RAM or a fault of the guest's, stay
+ * TCG's. Off unless asked for
  * (the CPU Core option), and then nothing here does anything.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later

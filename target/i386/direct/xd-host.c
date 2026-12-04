@@ -80,6 +80,9 @@ typedef struct XDRam {
 static struct {
     int state;                             /* 0 not tried, 1 up, -1 none */
     const char *why;
+    /* for the log: pages the host refused to map, the times every page
+     * was unmapped to make room, the host's last error */
+    unsigned long map_failures, full_flushes, os_error;
     unsigned char *reserve, *base;
     volatile unsigned int *vstate;         /* per guest page */
     volatile unsigned int *shown;          /* per RAM page: XD_SHOWN guest
@@ -198,6 +201,7 @@ int xd_mirror_map(unsigned int vpage, const void *host, int writable,
     unsigned int rpage, vs, i;
     unsigned char *at;
     size_t off;
+    int got;
 
     if (!r || vpage >= XD_PAGES) {
         return 0;
@@ -215,13 +219,18 @@ int xd_mirror_map(unsigned int vpage, const void *host, int writable,
         xd_mirror_flush();
         vs = XD_GET(&xd.vstate[vpage]);
     }
-    if (!xd_os_map(at, r, off, writable)) {
+    got = xd_os_map(at, r, off, writable);
+    if (got < 0) {
         /* the host is out of mappings: with none, there is room */
+        xd.full_flushes++;
         xd_mirror_flush();
         vs = XD_GET(&xd.vstate[vpage]);
-        if (!xd_os_map(at, r, off, writable)) {
-            return 0;
-        }
+        got = xd_os_map(at, r, off, writable);
+    }
+    if (got <= 0) {
+        /* (this page is run another way; the others stay) */
+        xd.map_failures++;
+        return 0;
     }
     if (!(vs & V_PAGE)) {
         shown = &xd.shown[(size_t)rpage * XD_SHOWN];
@@ -251,6 +260,14 @@ int xd_mirror_map(unsigned int vpage, const void *host, int writable,
         }
     }
     return 1;
+}
+
+void xd_mirror_counts(unsigned long *map_failures,
+                      unsigned long *full_flushes, unsigned long *os_error)
+{
+    *map_failures = xd.map_failures;
+    *full_flushes = xd.full_flushes;
+    *os_error = xd.os_error;
 }
 
 void xd_mirror_unmap(unsigned int vpage)
@@ -604,8 +621,13 @@ static void xd_os_ram_free(XDRam *r)
 
 static int xd_os_map(unsigned char *at, const XDRam *r, size_t off, int w)
 {
-    return mmap(at, 4096, PROT_READ | (w ? PROT_WRITE : 0),
-                MAP_SHARED | MAP_FIXED, r->fd, (off_t)off) != MAP_FAILED;
+    if (mmap(at, 4096, PROT_READ | (w ? PROT_WRITE : 0),
+             MAP_SHARED | MAP_FIXED, r->fd, (off_t)off) != MAP_FAILED) {
+        return 1;
+    }
+    xd.os_error = (unsigned long)errno;
+    /* (vm.max_map_count: unmapping everything makes room) */
+    return errno == ENOMEM ? -1 : 0;
 }
 
 static void xd_os_unmap(unsigned char *at)
@@ -743,25 +765,43 @@ static int xd_os_map(unsigned char *at, const XDRam *r, size_t off, int w)
     volatile unsigned int *vs = &xd.vstate[(size_t)(at - xd.base) >> 12];
     DWORD old;
 
-    if (*vs & V_PAGE) {
-        /* the same page of RAM, shown already */
-        return VirtualProtect(at, 4096, w ? PAGE_READWRITE : PAGE_READONLY,
-                              &old) != 0;
-    }
-    if (!(*vs & V_SPLIT)) {
-        /* a placeholder of its own, from the one it is part of */
-        if (!VirtualFree(at, 4096,
-                         MEM_RELEASE | XD_MEM_PRESERVE_PLACEHOLDER)) {
+    if (!(*vs & V_PAGE)) {
+        if (!(*vs & V_SPLIT)) {
+            /* A placeholder of its own, from the one it is part of. When
+             * the pages on both sides have theirs it has one already, and
+             * this fails: the view says whether it had. */
+            VirtualFree(at, 4096, MEM_RELEASE | XD_MEM_PRESERVE_PLACEHOLDER);
+        }
+        /* (A page of the section at a page of the mirror: the 64 KiB
+         * granularity does not apply to a view that replaces a
+         * placeholder.) The view is one to read and write whatever the
+         * page is shown for: a view's protection can be lowered and
+         * raised again, but never above the one it was mapped with. */
+        if (!xd_mapview3((HANDLE)r->section, GetCurrentProcess(), at,
+                         (ULONG64)off, 4096, XD_MEM_REPLACE_PLACEHOLDER,
+                         PAGE_READWRITE, NULL, 0)) {
+            xd.os_error = GetLastError();
             return 0;
         }
         XD_OR(vs, V_SPLIT);
+        if (w) {
+            return 1;
+        }
+        if (!VirtualProtect(at, 4096, PAGE_READONLY, &old)) {
+            xd.os_error = GetLastError();
+            xd_unmapview2(GetCurrentProcess(), at,
+                          XD_MEM_PRESERVE_PLACEHOLDER);
+            return 0;
+        }
+        return 1;
     }
-    /* (a page of the section at a page of the mirror: the 64 KiB
-     * granularity does not apply to a view that replaces a placeholder) */
-    return xd_mapview3((HANDLE)r->section, GetCurrentProcess(), at,
-                       (ULONG64)off, 4096,
-                       XD_MEM_REPLACE_PLACEHOLDER,
-                       w ? PAGE_READWRITE : PAGE_READONLY, NULL, 0) != NULL;
+    /* the same page of RAM, shown already */
+    if (!VirtualProtect(at, 4096, w ? PAGE_READWRITE : PAGE_READONLY,
+                        &old)) {
+        xd.os_error = GetLastError();
+        return 0;
+    }
+    return 1;
 }
 
 static void xd_os_unmap(unsigned char *at)

@@ -885,6 +885,14 @@ void xd_stats_report(void)
                     xd_stats.maps, xd_stats.steps, xd_stats.sites,
                     xd_stats.dirtied, xd_stats.left, xd_stats.flushes,
                     xd_stats.kept);
+        {
+            unsigned long fails, full, err;
+
+            xd_mirror_counts(&fails, &full, &err);
+            info_report("CPU Core: Direct x86: the host refused %lu page "
+                        "mappings (last error %lu) and ran out of them %lu "
+                        "times", fails, err, full);
+        }
         info_report("CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
                     "up (%" PRIu64 " to the recompiler's blocks, %" PRIu64
                     " not kept), %" PRIu64 " times all forgotten",

@@ -389,6 +389,12 @@ typedef struct CPUNegativeOffsetState {
 #endif
     IcountDecr icount_decr;
     bool can_do_io;
+    /* The direct CPU core (accel/tcg/xd-glue.c): the guest's x87, MMX and
+     * SSE state is the host's (its blocks are running), not the CPU
+     * state's. Never set outside its blocks' code and fault handler. */
+    uint8_t xd_fp_live;
+    /* ... and it was when its blocks were last left */
+    uint8_t xd_fp_left;
 } CPUNegativeOffsetState;
 
 struct KVMState;

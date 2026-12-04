@@ -954,7 +954,7 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
     qemu_spin_unlock(&tb->jmp_lock);
 #if XD_AVAILABLE
     if (tb->xd_entry) {
-        xd_ret_cache_purge();
+        xd_ret_cache_forget(tb);
     }
 #endif
 

@@ -156,7 +156,7 @@ static void tb_jmp_cache_clear_page(CPUState *cpu, vaddr page_addr)
 
 #if XD_AVAILABLE
     if (xd_active) {
-        xd_ret_cache_purge();
+        xd_ret_cache_purge_page(page_addr);
     }
 #endif
     if (unlikely(!jc)) {

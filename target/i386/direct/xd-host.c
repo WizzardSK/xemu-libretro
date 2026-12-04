@@ -414,6 +414,15 @@ static int xd_fault_ours(const unsigned char *addr, const unsigned char *pc)
                                          2 * (xd_u64)XD_GUARD &&
            pc >= xd.code_lo && pc < xd.code_hi;
 }
+
+/* Whether a fault that is not the mirror's is still a block's: the
+ * blocks' code keeps the mirror's base in R13, and nothing else in the
+ * code buffer does. */
+static int xd_fault_block(const unsigned char *pc, xd_u64 r13)
+{
+    return xd.save && pc >= xd.code_lo && pc < xd.code_hi &&
+           r13 == (xd_u64)(size_t)xd.base;
+}
 #endif
 
 static void s8(unsigned char **p, unsigned int v)
@@ -430,13 +439,63 @@ static void s64(unsigned char **p, xd_u64 v)
     }
 }
 
+static void s32(unsigned char **p, unsigned int v)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        s8(p, (v >> (8 * i)) & 0xFF);
+    }
+}
+
+/* cmp byte [r14 + off], 0; je over (its displacement's place returned) */
+static unsigned char *s_fp_live(unsigned char **p, int off)
+{
+    s8(p, 0x41);
+    s8(p, 0x80);
+    s8(p, 0xBE);
+    s32(p, (unsigned int)off);
+    s8(p, 0);
+    s8(p, 0x74);
+    s8(p, 0);
+    return *p - 1;
+}
+
 unsigned int xd_fault_stub_emit(unsigned char *out, const XDFault *save,
-                                const void *fn, int win64)
+                                const void *fn, int win64,
+                                const void *fp_area, int fp_live_off,
+                                unsigned int host_fcw_off,
+                                unsigned int host_mxcsr_off, int avx)
 {
     unsigned char *p = out;
+    unsigned char *over;
     unsigned int r;
     int off;
 
+    if (fp_area) {
+        /* mov r11, area; fxsave [r11]; fninit; fldcw [r11 + fcw];
+         * ldmxcsr [r11 + mxcsr] */
+        over = s_fp_live(&p, fp_live_off);
+        s8(&p, 0x49);
+        s8(&p, 0xBB);
+        s64(&p, (xd_u64)(size_t)fp_area);
+        s8(&p, 0x41);
+        s8(&p, 0x0F);
+        s8(&p, 0xAE);
+        s8(&p, 0x03);
+        s8(&p, 0xDB);
+        s8(&p, 0xE3);
+        s8(&p, 0x41);
+        s8(&p, 0xD9);
+        s8(&p, 0xAB);
+        s32(&p, host_fcw_off);
+        s8(&p, 0x41);
+        s8(&p, 0x0F);
+        s8(&p, 0xAE);
+        s8(&p, 0x93);
+        s32(&p, host_mxcsr_off);
+        *over = (unsigned char)(p - over - 1);
+    }
     /* mov rdi / rcx, r14; mov rax, fn; call rax */
     s8(&p, 0x4C);
     s8(&p, 0x89);
@@ -446,6 +505,23 @@ unsigned int xd_fault_stub_emit(unsigned char *out, const XDFault *save,
     s64(&p, (xd_u64)(size_t)fn);
     s8(&p, 0xFF);
     s8(&p, 0xD0);
+    if (fp_area) {
+        /* back into the block: mov r11, area; vzeroupper; fxrstor [r11] */
+        over = s_fp_live(&p, fp_live_off);
+        if (avx) {
+            s8(&p, 0xC5);
+            s8(&p, 0xF8);
+            s8(&p, 0x77);
+        }
+        s8(&p, 0x49);
+        s8(&p, 0xBB);
+        s64(&p, (xd_u64)(size_t)fp_area);
+        s8(&p, 0x41);
+        s8(&p, 0x0F);
+        s8(&p, 0xAE);
+        s8(&p, 0x0B);
+        *over = (unsigned char)(p - over - 1);
+    }
     /* mov r11, save; push [r11 + rip]; push [r11 + rflags]; popfq */
     s8(&p, 0x49);
     s8(&p, 0xBB);
@@ -496,7 +572,7 @@ unsigned int xd_fault_stub_emit(unsigned char *out, const XDFault *save,
 #include <sys/syscall.h>
 #include <ucontext.h>
 
-static struct sigaction xd_old_segv, xd_old_bus;
+static struct sigaction xd_old_segv, xd_old_bus, xd_old_fpe;
 static int xd_void_fd = -1;   /* an empty file: no page of it can be read */
 
 static void xd_segv(int sig, siginfo_t *info, void *ctx)
@@ -504,8 +580,12 @@ static void xd_segv(int sig, siginfo_t *info, void *ctx)
     ucontext_t *uc = (ucontext_t *)ctx;
     greg_t *g = uc->uc_mcontext.gregs;
 
-    if (xd_fault_ours((const unsigned char *)info->si_addr,
-                      (const unsigned char *)(size_t)g[REG_RIP])) {
+    int mirror = sig != SIGFPE &&
+                 xd_fault_ours((const unsigned char *)info->si_addr,
+                               (const unsigned char *)(size_t)g[REG_RIP]);
+
+    if (mirror || xd_fault_block((const unsigned char *)(size_t)g[REG_RIP],
+                                 (xd_u64)g[REG_R13])) {
         XDFault *f = xd.save;
 
         f->gpr[0] = (xd_u64)g[REG_RAX];
@@ -528,13 +608,15 @@ static void xd_segv(int sig, siginfo_t *info, void *ctx)
         f->rflags = (xd_u64)g[REG_EFL];
         f->addr = (xd_u64)(size_t)info->si_addr;
         f->write = (g[REG_ERR] & 2) != 0;
+        f->other = !mirror;
         g[REG_RIP] = (greg_t)(size_t)xd.stub;
         return;
     }
     /* someone else's: theirs to handle, or the default's */
     {
-        const struct sigaction *old = sig == SIGBUS ? &xd_old_bus
-                                                    : &xd_old_segv;
+        const struct sigaction *old = sig == SIGBUS ? &xd_old_bus :
+                                      sig == SIGFPE ? &xd_old_fpe :
+                                                      &xd_old_segv;
 
         if (old->sa_flags & SA_SIGINFO) {
             old->sa_sigaction(sig, info, ctx);
@@ -584,7 +666,8 @@ static int xd_os_setup(void)
     sa.sa_flags = SA_SIGINFO | SA_NODEFER | SA_ONSTACK;
     sigemptyset(&sa.sa_mask);
     if (sigaction(SIGSEGV, &sa, &xd_old_segv) ||
-        sigaction(SIGBUS, &sa, &xd_old_bus)) {
+        sigaction(SIGBUS, &sa, &xd_old_bus) ||
+        sigaction(SIGFPE, &sa, &xd_old_fpe)) {
         munmap(p, len);
         xd.why = "no signal handler";
         return 0;
@@ -673,10 +756,19 @@ static LONG CALLBACK xd_veh(EXCEPTION_POINTERS *ep)
     EXCEPTION_RECORD *er = ep->ExceptionRecord;
     CONTEXT *c = ep->ContextRecord;
 
-    if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
-        er->NumberParameters >= 2 &&
-        xd_fault_ours((const unsigned char *)er->ExceptionInformation[1],
-                      (const unsigned char *)c->Rip)) {
+    int mirror = er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
+                 er->NumberParameters >= 2 &&
+                 xd_fault_ours(
+                     (const unsigned char *)er->ExceptionInformation[1],
+                     (const unsigned char *)c->Rip);
+
+    /* (a general protection fault is an access violation of no address
+     * the mirror has) */
+    if (mirror ||
+        ((er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION ||
+          er->ExceptionCode == EXCEPTION_INT_DIVIDE_BY_ZERO ||
+          er->ExceptionCode == EXCEPTION_INT_OVERFLOW) &&
+         xd_fault_block((const unsigned char *)c->Rip, c->R13))) {
         XDFault *f = xd.save;
 
         f->gpr[0] = c->Rax;
@@ -697,8 +789,9 @@ static LONG CALLBACK xd_veh(EXCEPTION_POINTERS *ep)
         f->gpr[15] = c->R15;
         f->rip = c->Rip;
         f->rflags = c->EFlags;
-        f->addr = er->ExceptionInformation[1];
-        f->write = er->ExceptionInformation[0] == 1;
+        f->addr = mirror ? er->ExceptionInformation[1] : 0;
+        f->write = mirror && er->ExceptionInformation[0] == 1;
+        f->other = !mirror;
         c->Rip = (DWORD64)(size_t)xd.stub;
         return EXCEPTION_CONTINUE_EXECUTION;
     }

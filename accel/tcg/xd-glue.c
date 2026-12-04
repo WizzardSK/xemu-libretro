@@ -20,6 +20,14 @@
  * of that one instruction runs. An instruction that keeps doing that
  * ends its blocks, and TCG translates from there.
  *
+ * x87, MMX and SSE instructions run on the host's own floating-point
+ * state. It is the guest's only while direct blocks run that have such
+ * instructions: the first of them loads it from the CPU state (xd_fp_fill
+ * and FXRSTOR), and whatever leaves direct code for anything else - TCG's
+ * blocks, the lookup, a fault that TCG is to run - stores it back (FXSAVE
+ * and xd_fp_spill) and gives the host its own control words again. Blocks
+ * of integer instructions neither load nor store it.
+ *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "qemu/osdep.h"
@@ -35,10 +43,13 @@
 #include "tb-internal.h"
 #include "exec/tlb-flags.h"
 #include "exec/helper-proto-common.h"
+#include "exec/helper-proto.h"
+#include "ui/xemu-settings.h"
 #include "accel/tcg/cpu-mmu-index.h"
 #include "tcg/tcg-internal.h"
 #include "libretro/dsp-ownership.h"
 #include "qemu/cpu-boost.h"
+#include "host/cpuinfo.h"
 #include "target/i386/direct/xd.h"
 
 #if XD_AVAILABLE
@@ -52,14 +63,22 @@ static int xd_requested;
 static int xd_mmu_idx = -1;
 static XDConfig xd_cfg;
 static XDFault xd_fault;
+static XDFpArea xd_fp QEMU_ALIGNED(64);
+static bool xd_fp_on;
+static uint32_t xd_mxcsr_mask;
 
 /* The direct blocks entered by a computed jump (XDConfig.ret_cache), for
  * blocks of one kind: the TB flags of the first direct block made. The
  * word before the table is the generation its keys carry: a new one
  * forgets every entry, from any thread. */
-#define XD_RET_BITS 14
+#define XD_RET_BITS 16
 #define XD_RET_IDS 64
 static retro_atomic_64_t xd_ret_cache[XD_RET_IDS + (4 << XD_RET_BITS)];
+/* The guest pages a block of the table was ever at, a bit each: a page
+ * the guest flushes from its TLB (it does that to pages of data, a few
+ * times a frame) takes the table's blocks with it only when it has some.
+ * Never cleared; the CPU thread's. */
+static uint8_t xd_ret_pages[1 << 17];
 static uint32_t xd_ret_flags[XD_RET_IDS];
 static int xd_ret_ids;
 
@@ -69,6 +88,8 @@ static struct {
     uint64_t blocks, insns, refused, maps, dirtied, steps, sites, left;
     uint64_t flushes, kept;
     uint64_t lookups, lookups_tcg, purges, nocache;
+    uint64_t fp_blocks, fp_fills, fp_refused, fp_calls, bails, others;
+    uint64_t forgets;
 } xd_stats;
 
 /* Instructions that left their block for TCG: by address, how often.
@@ -370,6 +391,18 @@ static void xd_left(CPUX86State *env, TranslationBlock *tb)
     if (tb_cflags(tb) & CF_INVALID) {
         return;
     }
+    if (tb->xd_fp || env_cpu(env)->neg.xd_fp_left) {
+        /* Not a block with floating-point instructions, and not one that
+         * left with the guest's floating-point state in the host's: the
+         * code around it is floating-point code, which the recompiler
+         * runs many times slower than the host does, and what leaving
+         * costs (the state stored and loaded) is paid wherever the last
+         * direct block before the recompiler's is. */
+        stl_le_p(meta, XD_LEAVES);
+        stl_le_p(meta + 4, XD_LEAVES);
+        stl_le_p(meta + 8, XD_LEAVES);
+        return;
+    }
     if (now - ldq_le_p(meta + 12) >= (uint64_t)XD_LEAVES * XD_LEAVE_EVERY) {
         /* now and then: the counts start again */
         stl_le_p(meta, XD_LEAVES);
@@ -406,6 +439,144 @@ static XDAddr xd_addr(const void *p)
     return a;
 }
 
+/*
+ * The guest's floating-point state between the CPU state and the image
+ * FXSAVE and FXRSTOR use (in 64-bit mode, without REX.W). The image has
+ * the registers by their place on the stack and one tag bit a register;
+ * the CPU state has them by their number, with a tag byte each.
+ *
+ * The last instruction's and operand's addresses are not the image's to
+ * give: a block stores the guest's into the CPU state itself, as TCG's
+ * do (xd-translate.c), and the host's are left out both ways.
+ */
+/* What the guest's processor has to have for it: the translator's
+ * instructions are a Pentium III's */
+static const uint32_t xd_fp_cpuid = CPUID_MMX | CPUID_FXSR | CPUID_SSE |
+                                    CPUID_CMOV;
+
+#define XD_FCW_MASKS   0x3Fu
+#define XD_MXCSR_MASKS 0x1F80u
+
+/* Whether the guest's control words allow its floating-point instructions
+ * to be the host's: with an exception unmasked, or one pending, the host
+ * would raise it on this process. */
+static bool xd_fp_allowed(CPUX86State *env)
+{
+    return (env->fpuc & XD_FCW_MASKS) == XD_FCW_MASKS &&
+           !(env->fpus & 0x80) &&
+           (env->mxcsr & XD_MXCSR_MASKS) == XD_MXCSR_MASKS &&
+           !(env->mxcsr & ~xd_mxcsr_mask);
+}
+
+/* The x87 half: the stack, its top and tags, the status word */
+static void xd_x87_to_image(CPUX86State *env)
+{
+    uint8_t *img = xd_fp.image;
+    unsigned top = env->fpstt & 7, tags = 0, i;
+
+    for (i = 0; i < 8; i++) {
+        tags |= (unsigned)!env->fptags[i] << i;
+        memcpy(img + XD_FX_ST + 16 * i, &env->fpregs[(top + i) & 7].d, 10);
+    }
+    stw_le_p(img + XD_FX_FSW, (env->fpus & ~0x3800) | (top << 11));
+    stw_le_p(img + XD_FX_FTW, tags);
+}
+
+static void xd_x87_from_image(CPUX86State *env)
+{
+    const uint8_t *img = xd_fp.image;
+    unsigned fcw = lduw_le_p(img + XD_FX_FCW);
+    unsigned fsw = lduw_le_p(img + XD_FX_FSW);
+    unsigned tags = img[XD_FX_FTW], top = (fsw >> 11) & 7, i;
+
+    if (fcw != env->fpuc) {
+        /* (FLDCW in a block: the rounding mode alone) */
+        cpu_set_fpuc(env, fcw);
+    }
+    env->fpstt = top;
+    env->fpus = fsw & ~0x3800;
+    for (i = 0; i < 8; i++) {
+        env->fptags[i] = !((tags >> i) & 1);
+        memcpy(&env->fpregs[(top + i) & 7].d, img + XD_FX_ST + 16 * i, 10);
+    }
+}
+
+static int xd_fp_fill(CPUX86State *env)
+{
+    uint8_t *img = xd_fp.image;
+    unsigned i;
+
+    update_mxcsr_from_sse_status(env);
+    if (!xd_fp_allowed(env)) {
+        xd_stats.fp_refused++;
+        return 0;
+    }
+    xd_x87_to_image(env);
+    for (i = 0; i < 8; i++) {
+        memcpy(img + XD_FX_XMM + 16 * i, &env->xmm_regs[i], 16);
+    }
+    stw_le_p(img + XD_FX_FCW, env->fpuc);
+    stl_le_p(img + XD_FX_MXCSR, env->mxcsr);
+    xd_stats.fp_fills++;
+    return 1;
+}
+
+static void xd_fp_spill(CPUX86State *env)
+{
+    const uint8_t *img = xd_fp.image;
+    uint32_t mxcsr = ldl_le_p(img + XD_FX_MXCSR);
+    unsigned i;
+
+    xd_x87_from_image(env);
+    for (i = 0; i < 8; i++) {
+        memcpy(&env->xmm_regs[i], img + XD_FX_XMM + 16 * i, 16);
+    }
+    if (mxcsr != env->mxcsr) {
+        cpu_set_mxcsr(env, mxcsr);
+    }
+}
+
+/* An x87 instruction TCG has a helper for and a processor its own
+ * results (FSIN and the like), from inside a block: the helper TCG's
+ * blocks call, on the CPU state's x87 half (the helpers are the stack's
+ * alone; the rest of the image stays as it is). */
+static void xd_fp_call(CPUX86State *env, void (*helper)(CPUX86State *))
+{
+    xd_x87_from_image(env);
+    helper(env);
+    xd_x87_to_image(env);
+    xd_stats.fp_calls++;
+}
+
+/* The same from where a block's code is left without its spill thunk (a
+ * fault TCG is to run): the fault stub made the image. */
+static void xd_fp_leave(CPUX86State *env)
+{
+    CPUState *cs = env_cpu(env);
+
+    if (cs->neg.xd_fp_live) {
+        cs->neg.xd_fp_live = 0;
+        xd_fp_spill(env);
+    }
+}
+
+/* An instruction a block found it may not run when it came to it (the
+ * guest's state is the CPU state's, EIP the instruction's): TCG runs it;
+ * its blocks end before it once that has happened a few times. */
+static void xd_bail(CPUX86State *env, TranslationBlock *tb) G_NORETURN;
+
+static void xd_bail(CPUX86State *env, TranslationBlock *tb)
+{
+    CPUState *cs = env_cpu(env);
+
+    xd_stats.bails++;
+    if (xd_site_hit(env->eip, false) && !(tb_cflags(tb) & CF_INVALID)) {
+        tb_phys_invalidate_recompile(tb);
+    }
+    cs->cflags_next_tb = (curr_cflags(cs) & ~CF_COUNT_MASK) | CF_XD_OFF | 1;
+    cpu_loop_exit(cs);
+}
+
 static void xd_step_tcg(CPUX86State *env, bool always) G_NORETURN;
 
 /* Leaves the faulting block at its instruction, for TCG to run it. */
@@ -421,6 +592,11 @@ static void xd_step_tcg(CPUX86State *env, bool always)
 
     g_assert(tb && tb->xd_entry);
     block_pc = xd_block_pc(tb);
+    xd_fp_leave(env);
+    /* (REP MOVS and REP STOS run with the host's values in the guest's
+     * registers) */
+    xd_fault_fix((const uint8_t *)(uintptr_t)f->rip, f->gpr,
+                 xd_cfg.mirror_base);
 
     /* the budget is the register's while a block runs */
     if (tb_cflags(tb) & CF_USE_ICOUNT) {
@@ -462,6 +638,13 @@ static void xd_fault_enter(CPUX86State *env)
     unsigned int epoch;
     int flags;
 
+    if (f->other) {
+        /* a divide error, MOVAPS of an address off its boundary: TCG
+         * runs the instruction and gives the guest its exception */
+        f->other = 0;
+        xd_stats.others++;
+        xd_step_tcg(env, false);
+    }
     if (guest < 0 || guest > UINT32_MAX) {
         /* beside the mirror: the address wrapped at 4 GiB */
         xd_step_tcg(env, false);
@@ -524,6 +707,23 @@ static int xd_ret_id(uint32_t flags, bool make)
     return xd_ret_ids++;
 }
 
+static void xd_ret_page_mark(vaddr pc)
+{
+    uint32_t page = (uint32_t)pc >> 12;
+
+    xd_ret_pages[page >> 3] |= 1u << (page & 7);
+}
+
+void xd_ret_cache_purge_page(unsigned long long vaddr)
+{
+    uint32_t page = (uint32_t)vaddr >> 12;
+
+    if (vaddr > UINT32_MAX ||
+        (xd_ret_pages[page >> 3] & (1u << (page & 7)))) {
+        xd_ret_cache_purge();
+    }
+}
+
 void xd_ret_cache_purge(void)
 {
     int id;
@@ -566,12 +766,43 @@ void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
         return;
     }
     /* the code first: a key that matches has its code */
-    e = &XD_RET_T(2 * (pc & ((1u << XD_RET_BITS) - 1)));
+    xd_ret_page_mark(pc);
+    e = &XD_RET_T(2 * XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS));
     retro_atomic_store_relaxed_64(&e[0], 0);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)((uintptr_t)tb->tc.ptr +
                                                    tb->xd_entry));
     retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +
                                                    ((uint64_t)id << 56))));
+    /* ... unless the block was invalidated meanwhile, by a thread that
+     * looked at this entry before it was the block's
+     * (xd_ret_cache_forget): each side stores, then looks at what the
+     * other stores, so one of the two takes the entry away */
+    retro_atomic_thread_fence_seq_cst();
+    if (tb_cflags(tb) & CF_INVALID) {
+        retro_atomic_store_relaxed_64(&e[0], 0);
+    }
+}
+
+/* A direct block was invalidated (its CF_INVALID is set): the one entry
+ * it may have goes, and every other block's stays - a game that keeps
+ * data in a page of its code has blocks invalidated all the time, and
+ * forgetting every block's entry each time made most returns ask the
+ * lookup. From any thread; the entry is the CPU thread's to make. */
+void xd_ret_cache_forget(const TranslationBlock *tb)
+{
+    uint32_t pc = xd_block_pc(tb);
+    retro_atomic_64_t *e;
+
+    if (tb->xd_ret >= XD_RET_IDS) {
+        return;
+    }
+    e = &XD_RET_T(2 * XD_RET_INDEX(pc, tb->xd_ret, XD_RET_BITS));
+    retro_atomic_thread_fence_seq_cst();
+    if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) ==
+        (uint64_t)((uintptr_t)tb->tc.ptr + tb->xd_entry)) {
+        retro_atomic_store_relaxed_64(&e[0], 0);
+        xd_stats.forgets++;
+    }
 }
 
 /* The same for a block of TCG's a direct block's computed jump went to:
@@ -586,8 +817,9 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     if (tb->xd_entry || id < 0) {
         return;
     }
+    xd_ret_page_mark(pc);
     e = &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) +
-                       (pc & ((1u << XD_RET_BITS) - 1))));
+                       XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS)));
     retro_atomic_store_relaxed_64(&e[0], 0);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)(uintptr_t)tb->tc.ptr);
     retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +
@@ -641,19 +873,38 @@ size_t xd_prologue(void *buf, const void *tb_ret)
                     "using the recompiler");
         return 0;
     }
+    {
+        /* x87, MMX and SSE directly, unless the tests ask for the
+         * blocks without them */
+        uint8_t probe[512] QEMU_ALIGNED(16);
+
+        memset(probe, 0, sizeof(probe));
+        asm volatile("fxsave %0" : "+m" (probe));
+        xd_mxcsr_mask = ldl_le_p(probe + 28);
+        if (!xd_mxcsr_mask) {
+            xd_mxcsr_mask = 0xFFBF;
+        }
+        xd_fp_on = !getenv("XEMU_XD_NO_FP");
+    }
     n = xd_fault_stub_emit(buf, &xd_fault, xd_fault_enter,
 #ifdef _WIN32
-                           1
+                           1,
 #else
-                           0
+                           0,
 #endif
-                           );
+                           xd_fp_on ? &xd_fp : NULL,
+                           (int)offsetof(CPUState, neg.xd_fp_live) -
+                           (int)sizeof(CPUState),
+                           offsetof(XDFpArea, host_fcw),
+                           offsetof(XDFpArea, host_mxcsr),
+                           (cpuinfo & CPUINFO_AVX1) != 0);
 
     xd_cfg.off_regs = offsetof(CPUX86State, regs);
     xd_cfg.off_eip = offsetof(CPUX86State, eip);
     xd_cfg.off_cc_src = offsetof(CPUX86State, cc_src);
     xd_cfg.off_cc_op = offsetof(CPUX86State, cc_op);
     xd_cfg.off_df = offsetof(CPUX86State, df);
+    xd_cfg.off_eflags = offsetof(CPUX86State, eflags);
     xd_cfg.off_fs_base = offsetof(CPUX86State, segs[R_FS].base);
     xd_cfg.off_budget_low = (int)offsetof(CPUState, neg.icount_decr.u16.low) -
                             (int)sizeof(CPUState);
@@ -663,6 +914,39 @@ size_t xd_prologue(void *buf, const void *tb_ret)
                             (int)sizeof(CPUState);
     xd_cfg.off_quiet = (int)offsetof(CPUState, neg.lr_quiet) -
                        (int)sizeof(CPUState);
+    xd_cfg.off_fp_live = (int)offsetof(CPUState, neg.xd_fp_live) -
+                         (int)sizeof(CPUState);
+    xd_cfg.off_fp_left = (int)offsetof(CPUState, neg.xd_fp_left) -
+                         (int)sizeof(CPUState);
+    xd_cfg.off_fpip = offsetof(CPUX86State, fpip);
+    xd_cfg.off_fpdp = offsetof(CPUX86State, fpdp);
+    xd_cfg.off_fpcs = offsetof(CPUX86State, fpcs);
+    xd_cfg.off_fpds = offsetof(CPUX86State, fpds);
+    xd_cfg.off_seg_sel = offsetof(CPUX86State, segs[0].selector);
+    xd_cfg.seg_stride = sizeof(SegmentCache);
+    xd_cfg.avx = (cpuinfo & CPUINFO_AVX1) != 0;
+    if (xd_fp_on) {
+        /* (the helpers TCG's blocks call: the option's, as translate.c
+         * takes it) */
+        static void (*const helpers[2][8])(CPUX86State *) = {
+            { helper_f2xm1__soft, helper_fyl2x__soft, helper_fptan__soft,
+              helper_fpatan__soft, helper_fyl2xp1__soft,
+              helper_fsincos__soft, helper_fsin__soft, helper_fcos__soft },
+            { helper_f2xm1__hard, helper_fyl2x__hard, helper_fptan__hard,
+              helper_fpatan__hard, helper_fyl2xp1__hard,
+              helper_fsincos__hard, helper_fsin__hard, helper_fcos__hard }
+        };
+        int k;
+
+        xd_cfg.fp_area = xd_addr(&xd_fp);
+        xd_cfg.fp_fill = xd_addr(xd_fp_fill);
+        xd_cfg.fp_spill = xd_addr(xd_fp_spill);
+        xd_cfg.fp_call = xd_addr(xd_fp_call);
+        for (k = 0; k < 8; k++) {
+            xd_cfg.fp_helper[k] = xd_addr(helpers[!!g_config.perf.hard_fpu][k]);
+        }
+    }
+    xd_cfg.bail = xd_addr(xd_bail);
     xd_cfg.cc_eflags = CC_OP_EFLAGS;
     xd_cfg.quiet_reset = LR_QUIET_INSNS;
 #ifdef _WIN32
@@ -841,6 +1125,16 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
     b->ret_cache = b->ret_id >= 0;
     b->tb = xd_addr(tb);
     b->stop = xd_site_stop;
+    /* x87, MMX and SSE where TCG would raise no exception for them (it
+     * tells from these flags too) and the guest has every floating-point
+     * exception masked: an unmasked one is delivered by TCG alone. (A
+     * block made now and entered when one is unmasked leaves before its
+     * first instruction: xd_fp_fill.) */
+    if (xd_fp_on && !(flags & (HF_EM_MASK | HF_TS_MASK)) &&
+        (cpu_env(cpu)->features[FEAT_1_EDX] & xd_fp_cpuid) == xd_fp_cpuid &&
+        xd_fp_allowed(cpu_env(cpu))) {
+        b->fp = XD_FP_X87 | (flags & HF_OSFXSR_MASK ? XD_FP_SSE : 0);
+    }
     return true;
 }
 
@@ -857,7 +1151,10 @@ void xd_block_done(TranslationBlock *tb, const XDBlock *b)
     }
     xd_stats.blocks++;
     xd_stats.insns += b->n_insns;
+    xd_stats.fp_blocks += b->has_fp;
     tb->xd_entry = b->n_entry;
+    tb->xd_fp = b->has_fp;
+    tb->xd_ret = b->ret_cache ? b->ret_id : 0xFF;
     stq_le_p((uint8_t *)b->out + b->out_len - XD_META_SIZE + 12,
              xd_clock(current_cpu));
     /* A direct block takes the flags in any form and leaves them as
@@ -893,11 +1190,21 @@ void xd_stats_report(void)
                         "mappings (last error %lu) and ran out of them %lu "
                         "times", fails, err, full);
         }
+        info_report("CPU Core: Direct x86: %" PRIu64 " blocks with x87, MMX "
+                    "or SSE; the floating-point state loaded %" PRIu64
+                    " times and refused %" PRIu64 " times, %" PRIu64
+                    " helpers called in blocks; %" PRIu64
+                    " instructions left to the recompiler when reached, %"
+                    PRIu64 " for a fault that is not the mirror's",
+                    xd_stats.fp_blocks, xd_stats.fp_fills,
+                    xd_stats.fp_refused, xd_stats.fp_calls, xd_stats.bails,
+                    xd_stats.others);
         info_report("CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
                     "up (%" PRIu64 " to the recompiler's blocks, %" PRIu64
-                    " not kept), %" PRIu64 " times all forgotten",
+                    " not kept), %" PRIu64 " times all forgotten, %" PRIu64
+                    " times one",
                     xd_stats.lookups, xd_stats.lookups_tcg, xd_stats.nocache,
-                    xd_stats.purges);
+                    xd_stats.purges, xd_stats.forgets);
     }
 }
 

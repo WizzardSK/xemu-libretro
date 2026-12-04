@@ -13,7 +13,9 @@ the guest's own instructions, re-encoded for 64-bit mode
 (`target/i386/direct/xd-translate.c`):
 
 - the guest's registers are the host's (ESP in R12), its flags the host's
-  flags, for as long as direct blocks run one after the other;
+  flags, for as long as direct blocks run one after the other; its x87
+  stack, MMX and XMM registers and their control and status words the
+  host's too, from the first block with such an instruction on (below);
 - a memory operand is the host address of the guest's. Guest memory is
   mapped a second time, by the host's MMU, in 4 GiB of address space of its
   own (the mirror, `target/i386/direct/xd-host.c`): no soft TLB lookup;
@@ -49,46 +51,190 @@ are, unless they have to be:
 - a change of the memory map, a reset or a loaded state drops every
   page, as before.
 
-A return or any other computed jump looks its target up in a table of
-the direct blocks entered that way (64,000 entries, keyed by the address
-and by the form of the CPU state's flags the block was made for - the
-processor mode, the FPU's lazy-switching bits) and jumps to its code;
-failing that, once the registers are stored, in a second table of the
-recompiler's blocks entered from direct ones; failing that it asks the
-recompiler's lookup, which fills them in. Both are forgotten whenever a
-block is invalidated.
+A return, a jump or call to another page and any other computed jump
+looks its target up in a table of the direct blocks entered that way
+(65,536 entries, keyed by the address and by the form of the CPU state's
+flags the block was made for - the processor mode, the FPU's
+lazy-switching bits and precision) and jumps to its code; failing that,
+once the registers are stored, in a second table of the recompiler's
+blocks entered from direct ones; failing that it asks the recompiler's
+lookup, which fills them in. A block's place in the table is told from
+all of its address (functions are aligned and a game's sections far
+apart: by the low bits alone they kept taking each other's place), and
+the table lasts: an invalidated block takes its own entry with it, and a
+page the guest flushes from its TLB takes the table only when a block of
+it is at an address in that page. (Every invalidation and every INVLPG
+used to forget the whole table - 88 times a frame in a fight of Dead or
+Alive 3, each followed by a few hundred returns that had to ask the
+lookup.)
 
-TCG also runs what the translator does not take: x87, MMX and SSE, string
-instructions, DIV and IDIV, anything privileged, far control transfers,
-16-bit addressing, and code outside 32-bit flat ring 0 protected mode. A
-block is direct from its first instruction to its jump or not at all: one
-that stopped at such an instruction would hand the guest's registers over
-to TCG and take them back every time it ran. For the same reason a direct
-block that keeps leaving for a TCG block (64 times within 128,000 guest
-instructions) is given to TCG as well, and so on backwards, until the
-code that runs together is of one kind: around floating-point code the
-recompiler runs the loop, around integer code the direct core does.
+TCG also runs what the translator does not take: anything privileged,
+far control transfers, 16-bit addressing, the instructions a Pentium III
+does not have, a few of floating point's (below), the string
+instructions that compare under REP, and code outside 32-bit flat ring 0
+protected mode. A block is direct from its first instruction to its jump
+or not at all: one that stopped at such an instruction would hand the
+guest's registers over to TCG and take them back every time it ran. For
+the same reason a direct block that keeps leaving for a TCG block (64
+times within 128,000 guest instructions) is given to TCG as well, and so
+on backwards, until the code that runs together is of one kind. Not so
+for floating-point code, which TCG runs many times slower than the host
+does: a block that has three x87, MMX or SSE instructions before one the
+translator does not take ends before that instruction, and a block with
+floating-point instructions is never given to TCG for leaving.
+
+## Floating point, MMX and SSE
+
+The guest is a Pentium III and so, in what matters here, is the host: an
+x87, MMX or SSE instruction is the same instruction, with its memory
+operand re-encoded as any other. What had to be made is where its state
+is.
+
+- **The state is the host's while direct blocks run.** The guest's x87
+  stack, top, tags, control and status words are the host's x87's, its
+  XMM0-XMM7 the host's, its MXCSR the host's. A byte beside the CPU state
+  says so (`xd_fp_live`).
+- **It moves when it has to.** A block with such an instruction tests the
+  byte where it tests the budget, and when the state is still the CPU
+  state's, the glue makes an FXSAVE image of it (`xd_fp_fill`) and a
+  thunk loads it with FXRSTOR. Whatever leaves direct code for anything
+  else - a TCG block, the lookup, a fault TCG is to run - goes through
+  the thunk that stores the registers, which stores the image with FXSAVE,
+  gives the host its own control words back (FNINIT, the control word and
+  MXCSR C code and TCG's blocks ran with) and has the glue turn the image
+  into the CPU state (`xd_fp_spill`). Blocks of integer instructions do
+  neither. In the image the registers are by their place on the stack and
+  have a tag bit each; the CPU state has them by number with a tag byte
+  each; MMX registers are the x87 registers' low 64 bits in both.
+- **A fault** on the mirror finds the fault stub, which stores the image
+  before it calls C and loads it when the access is to be run again. A
+  page fault on a floating-point operand has changed nothing of the
+  state, so "nothing changed for the faulting instruction" holds for
+  these too. A fault that is not the mirror's - a divide error, MOVAPS of
+  an address off its 16-byte boundary - is taken by the same handlers
+  when it comes from a block's code (R13 is the mirror's base there and
+  in no other code) and the instruction is run by TCG, which gives the
+  guest its #DE or #GP.
+- **When it may not be the host's.** No block gets floating-point
+  instructions when TCG would raise an exception for them from the
+  block's own flags (CR0.EM or CR0.TS: #NM; SSE without CR4.OSFXSR: #UD),
+  or while the guest has an x87 or SSE exception unmasked or pending: the
+  host would raise it on this process. A block made before that leaves
+  before its first instruction, for TCG to run (`xd_bail`).
+- **FLDCW** is loaded by the block when it changes the rounding mode and
+  nothing else (MSVC's float-to-integer conversion: twice a conversion).
+  One that changes the precision or an exception's mask is TCG's: its
+  blocks are made for one precision.
+- **The last instruction's address** (FIP, FCS) and its operand's (FDP,
+  FDS) are not the host's to give: a block stores the guest's into the
+  CPU state for the last of its instructions that sets each, as TCG's
+  blocks do at their end with CPU Boost. Only a fault in the middle of a
+  block sees an older one.
+- **The transcendental instructions** (F2XM1, FYL2X, FPTAN, FPATAN,
+  FYL2XP1, FSINCOS, FSIN, FCOS) give what TCG gives for them: a
+  processor's results are its own and differ between makes. The block
+  calls TCG's helper on the CPU state's x87 half, with the image stored
+  and loaded around it, and stays a block. (A fight of Dead or Alive 3
+  runs 3,500 of them a frame.)
+- **Left to TCG**: FNINIT, FLDENV and FNSTENV, FNSAVE and FRSTOR, FXSAVE
+  and FXRSTOR, LDMXCSR, FBLD and FBSTP, FXTRACT, FNOP; RSQRTPS, RSQRTSS,
+  RCPPS and RCPSS (approximations, each make's own); MASKMOVQ; every
+  instruction a Pentium III does not have (TCG raises #UD); and EMMS,
+  which sets the top of the x87 stack to zero on a processor and leaves
+  it alone under TCG (`rom/mmx-tags.asm` holds TCG to that).
+- **Windows**: XMM6-XMM15 are the caller's to keep there. XMM6 and XMM7
+  are stored beside the image when the state is loaded and put back when
+  it is stored; XMM8-XMM15, which no block touches, go through the image
+  (FXRSTOR loads all sixteen).
+- **AVX hosts**: VZEROUPPER before the image is loaded, so the guest's
+  SSE instructions do not run against upper halves C code left dirty.
+
+A round trip of the state costs a few hundred cycles, so what made code
+leave had to go too:
+
+- **REP MOVS and REP STOS** are the host's own, on host addresses. TCG
+  counts an iteration as an instruction and may leave between two: a
+  block runs as many iterations as the budget still pays for, and leaves
+  with RF set, as TCG leaves between iterations, when some are left. A
+  count going backwards (DF) is TCG's. MOVS, STOS, LODS, CMPS and SCAS
+  without REP are loads, stores and compares.
+- **DIV and IDIV** are the host's; a divide error is the fault above.
+- the table of computed jumps, as above.
 
 Flags an instruction leaves undefined (OF after a shift by more than one,
-for example) are the host processor's in a direct block and QEMU's in a
-TCG block.
+or everything after DIV, for example) are the host processor's in a
+direct block and QEMU's in a TCG block.
 
 ## What is checked, and what is not
 
-- `libretro/tests/test-xd-translate.py`: about 2,500 instruction sequences,
-  each run from the same registers, flags and memory by the processor
-  itself (in 32-bit compatibility mode) and as the block made of it;
-  registers, flags, the next address and all of memory must match, also
-  when the block is asked to leave before it starts. x86-64 Linux.
+- `libretro/tests/test-xd-translate.py`: about 4,100 instruction sequences
+  (190,000 runs), each run from the same registers, flags and memory by
+  the processor itself (in 32-bit compatibility mode) and as the block
+  made of it; registers, flags, the next address and all of memory must
+  match, also when the block is asked to leave before it starts. For the
+  1,450 sequences with x87, MMX or SSE instructions (56,000 runs) both
+  start from the same FXSAVE image - any stack depth and top, tags,
+  NaNs, denormals, infinities, encodings no number has, 24, 53 and 64
+  bits of precision, the four rounding modes, flush-to-zero and
+  denormals-are-zeros - and the images they end with must match too
+  (but for the last instruction's address, which a block keeps
+  elsewhere), every form the translator takes among them, MMX after x87
+  and SSE beside both. The string instructions run forwards and
+  backwards and over each other; DIV and IDIV where they do not fault.
+  Then what no processor run can show: the floating-point state is not
+  loaded for a block without such instructions and is the host's no
+  longer when the block has left; the host's own control words are back;
+  a block refused the state, or come to an FLDCW of another precision,
+  leaves with nothing done; FIP and FDP; the registers and flags around
+  a called helper; REP MOVSD cut by the budget; a fault's registers
+  inside REP MOVS. x86-64 Linux.
 - `libretro/tests/test-xd-host.py`: the mirror, and its protection by
   another thread while the CPU thread maps (also under ThreadSanitizer).
 - `libretro/tests/run.sh`: `rom/direct-core.asm` (aliases, remapping, TLB
   flushes, page faults and the flags they are taken with, rewritten code,
-  wrapping addresses, with paging on) and the CPU test ROMs, each under
-  both cores with CPU Boost on and off: the same RAM and sound, and blocks
-  did run directly. A guest that reloads CR3 2,000 times has its pages
-  mapped once (the first version of this core mapped them 2,000 times,
-  a fault each).
+  wrapping addresses, with paging on), `rom/direct-fp.asm` (x87 through
+  loops and calls, FLDCW, the compare-and-jump forms, SSE and MMX; #PF on
+  an x87 operand with values on the stack, REP MOVSD into a page that is
+  not present, #DE, #GP from MOVAPS, #NM, an exception unmasked, the
+  transcendental instructions, FNSTENV, a device register read between
+  x87 instructions) and the CPU test ROMs, each under both cores with CPU
+  Boost on and off: the same RAM and sound, and blocks did run directly.
+  A guest that reloads CR3 2,000 times has its pages mapped once (the
+  first version of this core mapped them 2,000 times, a fault each).
+
+### The two cores' floating point
+
+The direct core's floating point is the processor's. The recompiler's is
+that only with the Hard FPU option off; with it on (the default) it
+computes the x87 in doubles and keeps the stack in each block's own
+temporaries. `run.sh` therefore compares the ROMs with floating point
+under both cores with Hard FPU off as well - the same RAM and sound in
+every one - and with the default has three exceptions, each written out
+there:
+
+- `rom/fcmov-80.asm` (its header: "Run hard FPU off"): the recompiler
+  with Hard FPU on fails it at its third case (FCMOV rounds an 80-bit
+  register to 53 bits: 8123456789abcdef comes back as 81234567
+  89abd000); the direct core's FCMOV moves all 64 and passes. Compared
+  with Hard FPU off.
+- `rom/direct-fp.asm`: the recompiler with Hard FPU on fails case 6 (FLD,
+  then FADD of a page that is not present: after the page fault the sum
+  is the operand alone, 40490fdb for 40690fdb - the stack's change was
+  in the block's temporaries). The direct core passes it with Hard FPU
+  on and off. Compared with Hard FPU off.
+- `rom/mmx-tags.asm` passes under both cores with the same results and
+  sound, but the RAM differs with Hard FPU on and off: a processor, and
+  so the direct core, sets the exponent field of an x87 register written
+  as an MMX register to all ones (bytes 8 and 9 of the register in an
+  FXSAVE image: ffff), the recompiler leaves what was there (3fff in the
+  ROM's images). Its RAM hash is left out of the comparison.
+
+And one place where the direct core follows the recompiler instead of
+the processor: EMMS (above).
+
+Not the processor's in a direct block, by choice: the transcendental
+instructions (the recompiler's helpers), and whatever TCG runs because a
+block was not taken.
 
 `libretro/tests/test-xd-host-win.c` is the mirror's test on Windows:
 pages shown to read and then to write, protected and written again, the
@@ -97,46 +243,61 @@ refused and no other page lost. `run.sh` builds and runs it wherever it
 tests the DLL (natively, and under Wine in CI).
 
 Dead or Alive 3 has been run on Linux from power-on to its menus (4,500
-frames with scripted input, OpenGL on a software rasteriser). The Windows
-path (placeholders, a vectored exception handler) is built but has not
-been run by its author; CI runs the Windows core under Wine through the
-same `run.sh` stanza. The renderer's use of guest RAM as a Vulkan buffer
-has not been run with the RAM this core allocates (shared memory instead
-of anonymous memory).
+frames with scripted input, OpenGL on a software rasteriser) and through
+2,200 frames of a fight from a saved state, whose last frame was looked
+at. The Windows core (placeholders, a vectored exception handler, the
+Windows calling convention in the thunks) has been cross-built and run
+under Wine 9 with `rom/direct-fp.asm` and eleven of the other ROMs: the
+same RAM and sound as the recompiler with Hard FPU off, as on Linux, with
+floating-point blocks, helper calls, the #DEs and the #GP taken through
+the exception handler. Wine refuses most of the mirror's mappings (it
+has no placeholders for single pages), so most memory operands were
+TCG's there; nobody has run it on Windows itself. The renderer's use of
+guest RAM as a Vulkan buffer has not been run with the RAM this core
+allocates (shared memory instead of anonymous memory).
 
 ## Speed
 
+Dead or Alive 3, 2,200 frames of a fight from a saved state with scripted
+input on Linux (a 2.1 GHz Xeon, two cores, shared with other work),
+measured with the renderer's draw calls left out so that the emulation
+thread is the limit. The emulation thread's CPU time, in ticks of 10 ms
+for 1,000 frames, three runs of each, two halves a run:
+
+| | ticks for 1,000 frames | |
+|---|---|---|
+| Direct x86 before (integer code only) | 1,337 - 1,696 | mean 1,530 |
+| the recompiler | 1,189 - 1,353 | mean 1,276 |
+| Direct x86 now | 937 - 1,117 | mean 1,020 |
+
+(The runs were taken in turn, one of each after the other; other work
+on the machine took a core's worth of time during two of the three
+rounds and next to none during the third, whose figures are 1,594 and
+1,588, 1,353 and 1,306, 1,117 and 1,056.) The direct core takes 0.67 of
+the time it took and 0.80 of the recompiler's: 1.25 times as fast as the
+recompiler in a fight, where it was 1.2 times slower. Not the 1.8 to 2 times asked of it: the game's own
+code is a part of the thread, the rest is the core's C code (the sound
+processors, the devices).
+
+What the floating-point state's trips cost there now, counted over the
+2,200 frames: it is loaded 1,630 times a frame (3.6 million times;
+every one a store before or after), and 3,550 times a frame a block calls
+a transcendental instruction's helper (7.8 million times), the state
+through the image and back each time. Before the table of computed jumps
+was made to last, the state was loaded 4,000 times a frame.
+
 On an integer workload (calls, loads, stores, shifts, conditional jumps)
-the direct core takes about 0.58 of the recompiler's time on the same
-host. On a workload that mixes x87 into every loop it takes the same
-time as the recompiler; on a guest that flushes its TLB 100 times a frame
-with 1,024 pages in use, the same.
+the direct core took about 0.58 of the recompiler's time on the same host
+when it was first made; that has not been measured again.
 
-Dead or Alive 3, power-on to the menus, 4,500 frames with scripted input
-on Linux, measured with the renderer's draw calls left out so that the
-emulation thread is the limit (with a software rasteriser drawing, both
-cores take the rasteriser's time): 48.5 s under the direct core, 48.6 s
-under the recompiler; the emulation thread's CPU time 44.6 s and 44.5 s.
-The same. A profile of that thread under the direct core says why:
+What is left, largest first:
 
-| where | share |
-|---|---|
-| the core's C code: the sound processors' emulation, devices, the game's patches | 44% |
-| the recompiler's blocks (floating point and what goes with it) | 25% |
-| the sound processors' own translated code | 18% |
-| direct blocks | 7% |
-| the C library and the dynamic linker | 6% |
-
-The game's own code is a third of the thread, and the direct core runs
-the smaller part of that third. Until it runs x87, MMX and SSE directly
-it cannot be faster than the recompiler in this game, and when it does,
-the most it can take off the thread is the better part of the 25%.
-
-What made both cores 1.4 times as fast in the same measurement is not
-the direct core's: Direct3D's delay loop, 38% of the thread before, run
-many iterations at a time (`xd_countdown` here, `xemu_countdown_candidate`
-in the recompiler with CPU Boost).
-
-What is left, largest first: x87/MMX/SSE run directly with their state
-kept in the host's between blocks; string instructions; the per-block
-budget check, which saves and restores the flags around it.
+- the transcendental instructions' helpers: the whole state goes through
+  the image for one register's sake. Moving the registers a helper uses
+  alone would do, if the status word can be had and set as cheaply;
+- instructions that cross a page (830 a frame in the fight end a block
+  with floating-point state in the host's): a direct block is of one
+  page;
+- EMMS (320 a frame);
+- the per-block budget check, which saves and restores the flags around
+  it.

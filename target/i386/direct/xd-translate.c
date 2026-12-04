@@ -26,16 +26,25 @@
  *     guest's state back (the spill thunk) and leaves as the core's blocks
  *     do. A computed address finds its block's code in a table, or asks.
  *
- * Nothing here can fault but a guest memory access, and no guest state
- * has changed for the faulting instruction when one does: the caller's
- * fault handler restarts it where it likes, from the host's registers
- * and flags.
+ * x87, MMX and SSE instructions are the host's own, on the host's
+ * floating-point state: a block that has any makes sure, where it checks
+ * the budget, that the state is the guest's (XDConfig.off_fp_live; the
+ * fp_fill thunk loads it), and the spill thunk gives it back with the
+ * registers. The string instructions and DIV are the host's too.
+ *
+ * Nothing here can fault but a guest memory access, a division and an
+ * aligned SSE move, and no guest state has changed for the faulting
+ * instruction when one does: the caller's fault handler restarts it
+ * where it likes, from the host's registers and flags (REP MOVS and REP
+ * STOS: after xd_fault_fix()).
  *
  * Plain C89, no dependencies.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "xd-translate.h"
+
+#include <stddef.h>
 
 const unsigned char xd_host_reg[8] = { 0, 1, 2, 3, 12, 5, 6, 7 };
 
@@ -48,6 +57,7 @@ const unsigned char xd_host_reg[8] = { 0, 1, 2, 3, 12, 5, 6, 7 };
 #define RK_NONE 0 /* an opcode extension */
 #define RK_GPR  1 /* 16 or 32 bits */
 #define RK_BYTE 2 /* 8 bits: 4-7 are AH, CH, DH, BH */
+#define RK_VEC  3 /* an x87, MMX or SSE register: the host's of that number */
 
 enum {
     K_PASS,     /* the same instruction */
@@ -67,7 +77,10 @@ enum {
     K_LEA,
     K_OPREG,    /* the register is in the opcode */
     K_XCHG_A,
-    K_DF
+    K_DF,
+    K_FLDCW,
+    K_FPCALL,
+    K_STR       /* MOVS, STOS, LODS, CMPS, SCAS; REP MOVS, REP STOS */
 };
 
 #define R_EAX 0
@@ -75,6 +88,8 @@ enum {
 #define R_EDX 2
 #define R_ESP 4
 #define R_EBP 5
+#define R_ESI 6
+#define R_EDI 7
 
 #define H_R8  8
 #define H_R10 10
@@ -95,7 +110,20 @@ typedef struct XDInsn {
     unsigned char mem_read, mem_write;
     unsigned char opreg;       /* K_OPREG and the like: the register */
     unsigned char opbyte;      /* ... it is a byte register */
+    unsigned char pf3;         /* an F3 prefix that is part of the opcode */
+    unsigned char fp;          /* XD_FP_*: the state it runs on */
+    unsigned char seg;         /* its memory operand's segment register */
+    unsigned char fip, fdp;    /* x87: sets the last instruction's address,
+                                  the last operand's */
 } XDInsn;
+
+/* Segment registers by their number in the CPU state */
+#define SEG_ES 0
+#define SEG_CS 1
+#define SEG_SS 2
+#define SEG_DS 3
+#define SEG_FS 4
+#define SEG_NONE 0xFF
 
 /* Whether in is known never to fault: it has no memory operand, no use
  * of the stack and is no division */
@@ -223,7 +251,340 @@ static void xd_modrm(XDDec *d, XDInsn *in, int regk, int rmk, int rd, int wr)
     }
 }
 
-static int xd_classify1(XDDec *d, XDInsn *in)
+/* An operand of ModRM between x87, MMX or SSE registers (in a reg field:
+ * regk; in r/m: rmk) and memory. fp: the state the instruction runs on. */
+static void xd_vec(XDDec *d, XDInsn *in, int fp, int regk, int rmk, int rd,
+                   int wr)
+{
+    xd_modrm(d, in, regk, rmk, rd, wr);
+    in->fp = (unsigned char)fp;
+}
+
+/* D8-DF. The transcendental instructions are left to the caller's other
+ * translator (a processor's results are its own, and differ between
+ * makes), and so is whatever loads or stores the whole state. */
+static int xd_classify_x87(XDDec *d, XDInsn *in, const XDConfig *cfg)
+{
+    static const signed char call[16] = {
+        0, 1, 2, 3, -1, -1, -1, -1,     /* D9 F0-F7 */
+        -1, 4, -1, 5, -1, -1, 6, 7      /* D9 F8-FF */
+    };
+    unsigned int g = in->op & 7, r, rm;
+
+    xd_vec(d, in, XD_FP_X87, RK_NONE, RK_VEC, 0, 0);
+    r = in->reg;
+    rm = in->rm;
+    if (in->p66) {
+        return 0;
+    }
+    in->fip = 1;
+    if (in->mod != 3) {
+        int rd = 0, wr = 0;
+
+        in->fdp = 1;
+        switch (g) {
+        case 0:
+        case 2:
+        case 4:
+        case 6:
+            /* arithmetic with m32, m32int, m64, m16int */
+            rd = 1;
+            break;
+        case 1:
+            if (r == 0) {
+                rd = 1;
+            } else if (r == 2 || r == 3) {
+                wr = 1;
+            } else if (r == 5) {
+                in->kind = K_FLDCW;
+                in->fip = in->fdp = 0;
+                rd = 1;
+            } else if (r == 7) {
+                in->fip = in->fdp = 0;
+                wr = 1;
+            } else {
+                return 0;
+            }
+            break;
+        case 3:
+            if (r == 0 || r == 5) {
+                rd = 1;
+            } else if (r == 2 || r == 3 || r == 7) {
+                wr = 1;
+            } else {
+                return 0;
+            }
+            break;
+        case 5:
+            if (r == 0) {
+                rd = 1;
+            } else if (r == 2 || r == 3) {
+                wr = 1;
+            } else if (r == 7) {
+                in->fip = in->fdp = 0;
+                wr = 1;
+            } else {
+                return 0;
+            }
+            break;
+        default:
+            if (r == 0 || r == 5) {
+                rd = 1;
+            } else if (r == 2 || r == 3 || r == 7) {
+                wr = 1;
+            } else {
+                return 0;
+            }
+            break;
+        }
+        in->mem_read = (unsigned char)rd;
+        in->mem_write = (unsigned char)wr;
+        return 1;
+    }
+    switch (g) {
+    case 0:
+        return 1;
+    case 1:
+        switch (r) {
+        case 0:
+        case 1:
+            return 1;
+        case 4:
+            /* FCHS, FABS, FTST, FXAM */
+            return rm == 0 || rm == 1 || rm == 4 || rm == 5;
+        case 5:
+            /* FLD1 and the other constants */
+            return rm != 7;
+        case 6:
+        case 7: {
+            int k = call[((r - 6) << 3) | rm];
+
+            if (k >= 0) {
+                /* the caller's to compute, from inside the block */
+                in->kind = K_FPCALL;
+                in->opreg = (unsigned char)k;
+                return cfg && (cfg->fp_helper[k].lo || cfg->fp_helper[k].hi);
+            }
+            /* FPREM1, FDECSTP, FINCSTP; FPREM, FSQRT, FRNDINT, FSCALE */
+            return r == 6 ? rm >= 5 : rm != 6 && rm != 7;
+        }
+        default:
+            return 0;
+        }
+    case 2:
+        if (r < 4) {
+            in->fl = F_R;
+            return 1;
+        }
+        return r == 5 && rm == 1;
+    case 3:
+        if (r < 4) {
+            in->fl = F_R;
+            return 1;
+        }
+        if (r == 4) {
+            /* FNCLEX */
+            in->fip = 0;
+            return rm == 2;
+        }
+        if (r == 5 || r == 6) {
+            in->fl = F_W | F_A;
+            return 1;
+        }
+        return 0;
+    case 4:
+        return r != 2 && r != 3;
+    case 5:
+        return r == 0 || (r >= 2 && r <= 5);
+    case 6:
+        if (r == 2) {
+            return 0;
+        }
+        return r != 3 || rm == 1;
+    default:
+        if (r == 4) {
+            /* FNSTSW AX */
+            in->use |= 1u << R_EAX;
+            return rm == 0;
+        }
+        if (r == 5 || r == 6) {
+            in->fl = F_W | F_A;
+            return 1;
+        }
+        return 0;
+    }
+}
+
+/* 0F xx of MMX and SSE as a Pentium III has them: no 66 or F2 forms, and
+ * of the F3 ones the scalar single-precision ones. The reciprocals are
+ * left out as the transcendentals are (approximations, each make's own);
+ * MASKMOVQ and LDMXCSR, FXSAVE and FXRSTOR are the other translator's,
+ * and so is EMMS. */
+static int xd_classify_vec(XDDec *d, XDInsn *in)
+{
+    unsigned int op = in->op;
+    const int x = XD_FP_SSE, m = XD_FP_X87;
+
+    if (in->p66) {
+        return 0;
+    }
+    if (in->pf3) {
+        switch (op) {
+        case 0x10:
+            xd_vec(d, in, x, RK_VEC, RK_VEC, 1, 0);
+            return 1;
+        case 0x11:
+            xd_vec(d, in, x, RK_VEC, RK_VEC, 0, 1);
+            return 1;
+        case 0x2A:
+            xd_vec(d, in, x, RK_VEC, RK_GPR, 1, 0);
+            return 1;
+        case 0x2C:
+        case 0x2D:
+            xd_vec(d, in, x, RK_GPR, RK_VEC, 1, 0);
+            return 1;
+        case 0x51:
+        case 0x58:
+        case 0x59:
+        case 0x5C:
+        case 0x5D:
+        case 0x5E:
+        case 0x5F:
+            xd_vec(d, in, x, RK_VEC, RK_VEC, 1, 0);
+            return 1;
+        case 0xC2:
+            xd_vec(d, in, x, RK_VEC, RK_VEC, 1, 0);
+            xd_get_imm(d, in, 1);
+            return 1;
+        default:
+            return 0;
+        }
+    }
+    switch (op) {
+    case 0x10:
+    case 0x12:
+    case 0x14:
+    case 0x15:
+    case 0x16:
+    case 0x28:
+    case 0x51:
+    case 0x54:
+    case 0x55:
+    case 0x56:
+    case 0x57:
+    case 0x58:
+    case 0x59:
+    case 0x5C:
+    case 0x5D:
+    case 0x5E:
+    case 0x5F:
+        xd_vec(d, in, x, RK_VEC, RK_VEC, 1, 0);
+        return 1;
+    case 0x11:
+    case 0x29:
+        xd_vec(d, in, x, RK_VEC, RK_VEC, 0, 1);
+        return 1;
+    case 0x13:
+    case 0x17:
+    case 0x2B:
+        /* MOVLPS, MOVHPS, MOVNTPS to memory */
+        xd_vec(d, in, x, RK_VEC, RK_VEC, 0, 1);
+        return in->mod != 3;
+    case 0x2A:
+    case 0x2C:
+    case 0x2D:
+        /* between an XMM register and an MMX one */
+        xd_vec(d, in, x | m, RK_VEC, RK_VEC, 1, 0);
+        return 1;
+    case 0x2E:
+    case 0x2F:
+        in->fl = F_W | F_A;
+        xd_vec(d, in, x, RK_VEC, RK_VEC, 1, 0);
+        return 1;
+    case 0x50:
+        xd_vec(d, in, x, RK_GPR, RK_VEC, 0, 0);
+        return in->mod == 3;
+    case 0xC2:
+    case 0xC6:
+        xd_vec(d, in, x, RK_VEC, RK_VEC, 1, 0);
+        xd_get_imm(d, in, 1);
+        return 1;
+    case 0xAE:
+        xd_get_modrm(d, in);
+        in->regk = RK_NONE;
+        in->rmk = RK_VEC;
+        if (in->mod == 3) {
+            /* SFENCE */
+            return in->reg == 7;
+        }
+        if (in->reg == 3) {
+            /* STMXCSR */
+            in->fp = (unsigned char)x;
+            in->mem_write = 1;
+            return 1;
+        }
+        return 0;
+    case 0x6E:
+        xd_vec(d, in, m, RK_VEC, RK_GPR, 1, 0);
+        return 1;
+    case 0x7E:
+        xd_vec(d, in, m, RK_VEC, RK_GPR, 0, 1);
+        return 1;
+    case 0x7F:
+        xd_vec(d, in, m, RK_VEC, RK_VEC, 0, 1);
+        return 1;
+    case 0xE7:
+        xd_vec(d, in, m, RK_VEC, RK_VEC, 0, 1);
+        return in->mod != 3;
+    case 0x70:
+        xd_vec(d, in, m, RK_VEC, RK_VEC, 1, 0);
+        xd_get_imm(d, in, 1);
+        return 1;
+    case 0x71:
+    case 0x72:
+    case 0x73:
+        /* shifts by a constant */
+        xd_vec(d, in, m, RK_NONE, RK_VEC, 0, 0);
+        xd_get_imm(d, in, 1);
+        if (in->mod != 3) {
+            return 0;
+        }
+        return in->reg == 2 || in->reg == 6 || (in->reg == 4 && op != 0x73);
+    case 0x77:
+        /* EMMS is the other translator's: it leaves the top of the x87
+         * stack where it is, and a processor makes it zero. The two
+         * translators have to agree on what the guest sees. */
+        return 0;
+    case 0xC4:
+        xd_vec(d, in, m, RK_VEC, RK_GPR, 1, 0);
+        xd_get_imm(d, in, 1);
+        return 1;
+    case 0xC5:
+        xd_vec(d, in, m, RK_GPR, RK_VEC, 0, 0);
+        xd_get_imm(d, in, 1);
+        return in->mod == 3;
+    case 0xD7:
+        xd_vec(d, in, m, RK_GPR, RK_VEC, 0, 0);
+        return in->mod == 3;
+    default:
+        break;
+    }
+    if ((op >= 0x60 && op <= 0x6B) || op == 0x6F ||
+        (op >= 0x74 && op <= 0x76) ||
+        (op >= 0xD1 && op <= 0xD3) || op == 0xD5 ||
+        (op >= 0xD8 && op <= 0xDF) ||
+        (op >= 0xE0 && op <= 0xE5) ||
+        (op >= 0xE8 && op <= 0xEF) ||
+        (op >= 0xF1 && op <= 0xF3) || op == 0xF5 || op == 0xF6 ||
+        (op >= 0xF8 && op <= 0xFA) ||
+        (op >= 0xFC && op <= 0xFE)) {
+        xd_vec(d, in, m, RK_VEC, RK_VEC, 1, 0);
+        return 1;
+    }
+    return 0;
+}
+
+static int xd_classify1(XDDec *d, XDInsn *in, const XDConfig *cfg)
 {
     unsigned int op = in->op;
     int iz = in->p66 ? 2 : 4;
@@ -280,6 +641,9 @@ static int xd_classify1(XDDec *d, XDInsn *in)
         in->opreg = (unsigned char)(op & 7);
         in->use |= 1u << R_EAX;
         return 1;
+    }
+    if (op >= 0xD8 && op <= 0xDF) {
+        return xd_classify_x87(d, in, cfg);
     }
     if (op >= 0xB0 && op <= 0xBF) {
         in->kind = K_OPREG;
@@ -358,6 +722,10 @@ static int xd_classify1(XDDec *d, XDInsn *in)
     case 0x98:
         in->use |= 1u << R_EAX;
         return 1;
+    case 0x9B:
+        /* FWAIT */
+        in->fp = XD_FP_X87;
+        return !in->p66;
     case 0x99:
         in->use |= (1u << R_EAX) | (1u << R_EDX);
         return 1;
@@ -391,6 +759,38 @@ static int xd_classify1(XDDec *d, XDInsn *in)
             in->op = (unsigned char)(byte ? 0x88 : 0x89);
         }
         return 1;
+    case 0xA4:
+    case 0xA5:
+        in->kind = K_STR;
+        in->use |= (1u << R_ESI) | (1u << R_EDI);
+        in->mem_read = in->mem_write = 1;
+        return !in->seg_fs;
+    case 0xA6:
+    case 0xA7:
+        in->kind = K_STR;
+        in->fl = F_W | F_A;
+        in->use |= (1u << R_ESI) | (1u << R_EDI);
+        in->mem_read = 1;
+        return !in->seg_fs && !in->pf3;
+    case 0xAA:
+    case 0xAB:
+        in->kind = K_STR;
+        in->use |= (1u << R_EAX) | (1u << R_EDI);
+        in->mem_write = 1;
+        return 1;
+    case 0xAC:
+    case 0xAD:
+        in->kind = K_STR;
+        in->use |= (1u << R_EAX) | (1u << R_ESI);
+        in->mem_read = 1;
+        return !in->seg_fs && !in->pf3;
+    case 0xAE:
+    case 0xAF:
+        in->kind = K_STR;
+        in->fl = F_W | F_A;
+        in->use |= (1u << R_EAX) | (1u << R_EDI);
+        in->mem_read = 1;
+        return !in->pf3;
     case 0xA8:
         in->fl = F_W | F_A;
         in->use |= 1u << R_EAX;
@@ -479,7 +879,12 @@ static int xd_classify1(XDDec *d, XDInsn *in)
             in->use |= (1u << R_EAX) | (1u << R_EDX);
             return 1;
         default:
-            return 0; /* DIV, IDIV: they fault */
+            /* DIV, IDIV: a divide error is the host's, and the caller's
+             * fault handler's to give the guest; the flags they leave
+             * are undefined (the host's) */
+            in->fl = F_W;
+            in->use |= (1u << R_EAX) | (1u << R_EDX);
+            return 1;
         }
     case 0xFE:
         in->fl = F_R | F_W;
@@ -604,18 +1009,19 @@ static int xd_classify2(XDDec *d, XDInsn *in)
         xd_modrm(d, in, RK_GPR, RK_GPR, 1, 0);
         return 1;
     default:
-        return 0;
+        return xd_classify_vec(d, in);
     }
 }
 
 /* Decodes the instruction at code. Returns 0 if the translator does not
- * take it. */
+ * take it; of x87, MMX and SSE it takes what caps (XD_FP_*) allows. */
 static int xd_decode(const unsigned char *code, unsigned int avail,
-                     unsigned int pc, XDInsn *in)
+                     unsigned int pc, int caps, const XDConfig *cfg,
+                     XDInsn *in)
 {
     XDDec d;
     unsigned int op;
-    int ok, need_rex, pause = 0;
+    int ok, need_rex, pf3 = 0;
     unsigned int i, adr = 0;
 
     d.p = code;
@@ -629,6 +1035,7 @@ static int xd_decode(const unsigned char *code, unsigned int avail,
     in->base = -1;
     in->index = -1;
     in->kind = K_PASS;
+    in->seg = SEG_NONE;
 
     for (;;) {
         op = xd_get8(&d);
@@ -641,40 +1048,68 @@ static int xd_decode(const unsigned char *code, unsigned int avail,
             in->lock = 1;
         } else if (op == 0x64) {
             in->seg_fs = 1;
+            in->seg = SEG_FS;
         } else if (op == 0x26 || op == 0x2E || op == 0x36 || op == 0x3E) {
             /* ES, CS, SS, DS: their bases are zero here */
+            in->seg = (unsigned char)(op == 0x26 ? SEG_ES :
+                                      op == 0x2E ? SEG_CS :
+                                      op == 0x36 ? SEG_SS : SEG_DS);
         } else if (op == 0xF3) {
-            pause = 1;
+            pf3 = 1;
         } else {
             break;
         }
     }
-    if (pause) {
-        /* only PAUSE: the string instructions are not taken */
-        if (op != 0x90) {
+    if (pf3) {
+        /* PAUSE, the scalar SSE instructions, REP MOVS and REP STOS (the
+         * string instructions that compare are not taken with it) */
+        if (op != 0x90 && op != 0x0F && (op < 0xA4 || op > 0xAF)) {
             return 0;
+        }
+        if (op != 0x0F) {
+            in->pf3 = 1;
         }
     }
     if (op == 0x0F) {
         in->map = 1;
         in->op = (unsigned char)xd_get8(&d);
+        in->pf3 = (unsigned char)pf3;
         ok = xd_classify2(&d, in);
+        if (pf3 && !in->fp) {
+            ok = 0;
+        }
     } else {
         in->op = (unsigned char)op;
-        ok = xd_classify1(&d, in);
+        ok = xd_classify1(&d, in, cfg);
     }
     if (!ok || d.bad) {
         return 0;
     }
     in->len = (unsigned char)d.pos;
+    if (in->fp & ~caps) {
+        return 0;
+    }
+    if (in->fp && in->lock) {
+        return 0;
+    }
+    if (in->map && in->op == 0xAE && !(caps & XD_FP_SSE)) {
+        return 0; /* SFENCE */
+    }
 
     if (in->has_modrm) {
-        if (in->regk != RK_NONE) {
+        if (in->regk != RK_NONE && in->regk != RK_VEC) {
             in->use |= (unsigned char)xd_bit(in->regk, in->reg);
         }
         if (in->mod == 3) {
-            in->use |= (unsigned char)xd_bit(in->rmk, in->rm);
+            if (in->rmk != RK_VEC) {
+                in->use |= (unsigned char)xd_bit(in->rmk, in->rm);
+            }
         } else {
+            if (in->seg == SEG_NONE) {
+                in->seg = (unsigned char)(in->base == R_ESP ||
+                                          in->base == R_EBP ? SEG_SS
+                                                            : SEG_DS);
+            }
             if (in->base >= 0) {
                 adr |= 1u << in->base;
             }
@@ -684,6 +1119,11 @@ static int xd_decode(const unsigned char *code, unsigned int avail,
         }
     }
     if (in->lock && (!in->has_modrm || in->mod == 3 || !in->mem_write)) {
+        return 0;
+    }
+    if (in->kind == K_STR && in->pf3) {
+        in->use |= 1u << R_ECX;
+    } else if (in->pf3 && !in->map && in->op != 0x90) {
         return 0;
     }
     if (in->seg_fs && (!in->has_modrm || in->mod == 3)) {
@@ -749,7 +1189,8 @@ int xd_insn_len(const unsigned char *code, unsigned int avail)
 {
     XDInsn in;
 
-    return xd_decode(code, avail, 0, &in) ? in.len : 0;
+    return xd_decode(code, avail, 0, XD_FP_X87 | XD_FP_SSE, NULL, &in)
+           ? in.len : 0;
 }
 
 /* ------------------------------------------------------------ emitting */
@@ -998,7 +1439,7 @@ static unsigned int xd_mem_rex(unsigned int r, const XDMem *m)
  * extension) hreg in its reg field; the immediate follows. */
 static void e_modrm_insn(XDEmit *e, const XDInsn *in,
                          const unsigned char *opc, int nopc,
-                         unsigned int hreg, int p66)
+                         unsigned int hreg, unsigned int pfx)
 {
     XDMem m;
     unsigned int rex, hrm;
@@ -1009,8 +1450,8 @@ static void e_modrm_insn(XDEmit *e, const XDInsn *in,
         if (in->lock) {
             e8(e, 0xF0);
         }
-        if (p66) {
-            e8(e, 0x66);
+        if (pfx) {
+            e8(e, pfx);
         }
         e8(e, xd_mem_rex(hreg, &m));
         for (i = 0; i < nopc; i++) {
@@ -1019,9 +1460,9 @@ static void e_modrm_insn(XDEmit *e, const XDInsn *in,
         e_mem_modrm(e, hreg, &m);
         return;
     }
-    hrm = in->rmk == RK_BYTE ? in->rm : xd_host_reg[in->rm];
-    if (p66) {
-        e8(e, 0x66);
+    hrm = in->rmk == RK_GPR ? xd_host_reg[in->rm] : in->rm;
+    if (pfx) {
+        e8(e, pfx);
     }
     rex = 0x40 | ((hreg >> 3) << 2) | (hrm >> 3);
     if (rex != 0x40) {
@@ -1161,6 +1602,77 @@ static void e_exit_value(XDEmit *e, unsigned int n)
     eaddr(e, v);
 }
 
+/* The floating-point state's place and its neighbours, from R11 */
+static void e_fp_area(XDEmit *e)
+{
+    e8(e, 0x49);
+    e8(e, 0xBB);
+    eaddr(e, e->cfg->fp_area);
+}
+
+/* An instruction with opcode bytes opc on [r11 + off], reg field r */
+static void e_r11(XDEmit *e, const unsigned char *opc, int nopc,
+                  unsigned int r, unsigned int off)
+{
+    int i;
+
+    e8(e, 0x41 | ((r >> 3) << 2));
+    for (i = 0; i < nopc; i++) {
+        e8(e, opc[i]);
+    }
+    e8(e, 0x80 | ((r & 7) << 3) | 3);
+    e32(e, off);
+}
+
+static const unsigned char xd_op_fxsr[2] = { 0x0F, 0xAE };
+static const unsigned char xd_op_x87[1] = { 0xD9 };
+static const unsigned char xd_op_movaps_ld[2] = { 0x0F, 0x28 };
+static const unsigned char xd_op_movaps_st[2] = { 0x0F, 0x29 };
+
+/* cmp byte [r14 + live], 0 */
+static void e_fp_live_cmp(XDEmit *e)
+{
+    e8(e, 0x41);
+    e8(e, 0x80);
+    e_env(e, 7, e->cfg->off_fp_live);
+    e8(e, 0);
+}
+
+/* mov byte [r14 + live], v */
+static void e_fp_live_set(XDEmit *e, unsigned int v)
+{
+    e8(e, 0x41);
+    e8(e, 0xC6);
+    e_env(e, 0, e->cfg->off_fp_live);
+    e8(e, v);
+}
+
+/* The guest's floating-point state out of the host's, into the image
+ * (R11 is the area's address after it), and the host's own control words
+ * back: C code runs next. */
+static void e_fp_save(XDEmit *e, int quick)
+{
+    e_fp_area(e);
+    e_r11(e, xd_op_fxsr, 2, 0, 0);                              /* fxsave */
+    if (quick) {
+        /* emms: an empty stack is all the helpers called from a block
+         * want of the x87 (and its control word, below) */
+        e8(e, 0x0F);
+        e8(e, 0x77);
+    } else {
+        e8(e, 0xDB);
+        e8(e, 0xE3);                                            /* fninit */
+    }
+    e_r11(e, xd_op_x87, 1, 5, (unsigned int)offsetof(XDFpArea, host_fcw));
+    e_r11(e, xd_op_fxsr, 2, 2,
+          (unsigned int)offsetof(XDFpArea, host_mxcsr));       /* ldmxcsr */
+}
+
+static int xd_has_fp(const XDConfig *cfg)
+{
+    return cfg->fp_fill.lo || cfg->fp_fill.hi;
+}
+
 unsigned int xd_emit_thunks(XDConfig *cfg, unsigned char *out, XDAddr at)
 {
     static const unsigned char flags_in[] = {
@@ -1233,10 +1745,142 @@ unsigned int xd_emit_thunks(XDConfig *cfg, unsigned char *out, XDAddr at)
     e_bytes(e, flags_out, sizeof(flags_out));
     e_env_store(e, 0, cfg->off_cc_src);
     e_env_store_imm(e, cfg->off_cc_op, (unsigned int)cfg->cc_eflags);
+    if (xd_has_fp(cfg)) {
+        /* ... and the floating-point state, when blocks made it the
+         * host's: the image, then from that to the CPU state. What runs
+         * next has the host's own control words, and Windows' XMM6 and
+         * XMM7 as the blocks' caller left them. */
+        /* movzx eax, byte [r14 + live]; mov [r14 + left], al */
+        e8(e, 0x41);
+        e8(e, 0x0F);
+        e8(e, 0xB6);
+        e_env(e, 0, cfg->off_fp_live);
+        e8(e, 0x41);
+        e8(e, 0x88);
+        e_env(e, 0, cfg->off_fp_left);
+        e_fp_live_cmp(e);
+        e8(e, 0x74);
+        skip = e->n;
+        e8(e, 0);
+        e_fp_save(e, 0);
+        if (cfg->win64) {
+            e_r11(e, xd_op_movaps_ld, 2, 6,
+                  (unsigned int)offsetof(XDFpArea, host_xmm));
+            e_r11(e, xd_op_movaps_ld, 2, 7,
+                  (unsigned int)offsetof(XDFpArea, host_xmm) + 16);
+        }
+        e_fp_live_set(e, 0);
+        e8(e, 0x48);
+        e8(e, 0x83);
+        e8(e, 0xEC);
+        e8(e, 0x28);
+        e_call_env(e, cfg->fp_spill);
+        e8(e, 0x48);
+        e8(e, 0x83);
+        e8(e, 0xC4);
+        e8(e, 0x28);
+        e->p[skip] = (unsigned char)(e->n - skip - 1);
+    }
     e8(e, 0x4C);
     e8(e, 0x89);
     e8(e, 0xF5);
     e8(e, 0xC3);
+
+    if (xd_has_fp(cfg)) {
+        /* The guest's floating-point state to the host's, for a block
+         * that has such instructions and finds it in the CPU state: the
+         * caller's function makes the image, FXRSTOR loads it. Every
+         * register and the saved flags (R8, RAX) are kept; the zero flag
+         * says the state may not be loaded.
+         *
+         * The host's control words are remembered to be put back, and
+         * what Windows wants preserved of its registers: XMM6 and XMM7
+         * beside the image, XMM8-XMM15 (no block touches them) through
+         * the image itself. */
+        static const unsigned char push[] = {
+            0x50, 0x51, 0x52, 0x56, 0x57, 0x41, 0x50, /* rax rcx rdx rsi
+                                                         rdi r8 */
+            0x48, 0x83, 0xEC, 0x28                    /* sub rsp, 40 */
+        };
+        static const unsigned char pop[] = {
+            0x41, 0x58, 0x5F, 0x5E, 0x5A, 0x59, 0x58
+        };
+
+        cfg->fp_fill_thunk.lo = at.lo + e->n;
+        cfg->fp_fill_thunk.hi = at.hi + (cfg->fp_fill_thunk.lo < at.lo ? 1u
+                                                                       : 0u);
+        e_bytes(e, push, sizeof(push));
+        e_call_env(e, cfg->fp_fill);
+        e8(e, 0x48);
+        e8(e, 0x83);
+        e8(e, 0xC4);
+        e8(e, 0x28);
+        e8(e, 0x85);
+        e8(e, 0xC0);                                    /* test eax, eax */
+        e8(e, 0x74);
+        skip = e->n;
+        e8(e, 0);
+        e_fp_area(e);
+        e_r11(e, xd_op_x87, 1, 7,
+              (unsigned int)offsetof(XDFpArea, host_fcw));      /* fnstcw */
+        e_r11(e, xd_op_fxsr, 2, 3,
+              (unsigned int)offsetof(XDFpArea, host_mxcsr));   /* stmxcsr */
+        if (cfg->win64) {
+            e_r11(e, xd_op_movaps_st, 2, 6,
+                  (unsigned int)offsetof(XDFpArea, host_xmm));
+            e_r11(e, xd_op_movaps_st, 2, 7,
+                  (unsigned int)offsetof(XDFpArea, host_xmm) + 16);
+            for (r = 8; r < 16; r++) {
+                e_r11(e, xd_op_movaps_st, 2, r, XD_FX_XMM + 16 * r);
+            }
+        }
+        if (cfg->avx) {
+            /* vzeroupper: the SSE instructions to come are not VEX ones */
+            e8(e, 0xC5);
+            e8(e, 0xF8);
+            e8(e, 0x77);
+        }
+        e_r11(e, xd_op_fxsr, 2, 1, 0);                        /* fxrstor */
+        e_fp_live_set(e, 1);
+        e->p[skip] = (unsigned char)(e->n - skip - 1);
+        e_bytes(e, pop, sizeof(pop));
+        e_fp_live_cmp(e);
+        e8(e, 0xC3);
+    }
+    if (xd_has_fp(cfg)) {
+        /* An x87 instruction the caller computes (R10: with what), from
+         * a block whose floating-point state is the host's: the state to
+         * the image, the caller's function with the host's own control
+         * words, the image back. Every register and the flags are kept. */
+        static const unsigned char push[] = {
+            0x9C, 0x50, 0x51, 0x52, 0x56, 0x57,   /* pushfq; rax rcx rdx
+                                                     rsi rdi */
+            0x48, 0x83, 0xEC, 0x28                /* sub rsp, 40 */
+        };
+        static const unsigned char pop[] = {
+            0x48, 0x83, 0xC4, 0x28,
+            0x5F, 0x5E, 0x5A, 0x59, 0x58, 0x9D, 0xC3
+        };
+
+        cfg->fp_call_thunk.lo = at.lo + e->n;
+        cfg->fp_call_thunk.hi = at.hi + (cfg->fp_call_thunk.lo < at.lo ? 1u
+                                                                       : 0u);
+        e_bytes(e, push, sizeof(push));
+        e_fp_save(e, 1);
+        /* mov rsi / rdx, r10 */
+        e8(e, 0x4C);
+        e8(e, 0x89);
+        e8(e, cfg->win64 ? 0xD2 : 0xD6);
+        e_call_env(e, cfg->fp_call);
+        e_fp_area(e);
+        if (cfg->avx) {
+            e8(e, 0xC5);
+            e8(e, 0xF8);
+            e8(e, 0x77);
+        }
+        e_r11(e, xd_op_fxsr, 2, 1, 0);
+        e_bytes(e, pop, sizeof(pop));
+    }
     return e->n;
 }
 
@@ -1280,6 +1924,40 @@ static void e_leave(XDEmit *e, XDLeave *lv, int *nlv, int *slot,
     }
 }
 
+/* shl r9d, 4 of the address in src's (R10D or EAX) index in the table of
+ * blocks entered by computed jumps (XD_RET_INDEX):
+ * mov r9d, src; shr r9d, bits; xor r9d, src; xor r9d, mix; and r9d, mask;
+ * shl r9d, 4 */
+static void e_ret_index(XDEmit *e, int src_r10)
+{
+    unsigned int mix = (unsigned int)e->b->ret_id * XD_RET_MIX;
+
+    e8(e, src_r10 ? 0x45 : 0x41);
+    e8(e, 0x89);
+    e8(e, src_r10 ? 0xD1 : 0xC1);
+    e8(e, 0x41);
+    e8(e, 0xC1);
+    e8(e, 0xE9);
+    e8(e, (unsigned int)e->cfg->ret_cache_bits);
+    e8(e, src_r10 ? 0x45 : 0x41);
+    e8(e, 0x31);
+    e8(e, src_r10 ? 0xD1 : 0xC1);
+    if (mix) {
+        e8(e, 0x41);
+        e8(e, 0x81);
+        e8(e, 0xF1);
+        e32(e, mix);
+    }
+    e8(e, 0x41);
+    e8(e, 0x81);
+    e8(e, 0xE1);
+    e32(e, (1u << e->cfg->ret_cache_bits) - 1);
+    e8(e, 0x41);
+    e8(e, 0xC1);
+    e8(e, 0xE1);
+    e8(e, 0x04);
+}
+
 /* Leaves for the block at the address in R10D: its code from the table of
  * blocks entered this way, else by the lookup, which enters it there. The
  * flags are the guest's throughout. */
@@ -1291,18 +1969,7 @@ static int e_leave_r10(XDEmit *e)
         goto ask;
     }
     e_flags_save(e);
-    /* mov r9d, r10d; and r9d, mask; shl r9d, 4 */
-    e8(e, 0x45);
-    e8(e, 0x89);
-    e8(e, 0xD1);
-    e8(e, 0x41);
-    e8(e, 0x81);
-    e8(e, 0xE1);
-    e32(e, (1u << e->cfg->ret_cache_bits) - 1);
-    e8(e, 0x41);
-    e8(e, 0xC1);
-    e8(e, 0xE1);
-    e8(e, 0x04);
+    e_ret_index(e, 1);
     /* mov r11, table; add r9, r11 */
     e8(e, 0x49);
     e8(e, 0xBB);
@@ -1350,18 +2017,7 @@ ask:
         unsigned int miss2, go, slow;
 
         e_env_load(e, 0, e->cfg->off_eip);
-        /* mov r9d, eax; and r9d, mask; shl r9d, 4 */
-        e8(e, 0x41);
-        e8(e, 0x89);
-        e8(e, 0xC1);
-        e8(e, 0x41);
-        e8(e, 0x81);
-        e8(e, 0xE1);
-        e32(e, (1u << e->cfg->ret_cache_bits) - 1);
-        e8(e, 0x41);
-        e8(e, 0xC1);
-        e8(e, 0xE1);
-        e8(e, 0x04);
+        e_ret_index(e, 0);
         /* mov r11, table; lea r9, [r9 + r11 + its half]; mov r11,
          * [r11 - 8]; or r11, rax; cmp [r9], r11; jne miss */
         e8(e, 0x49);
@@ -1437,7 +2093,8 @@ static void e_pass(XDEmit *e, const XDInsn *in)
         unsigned int hreg = in->regk == RK_GPR ? xd_host_reg[in->reg]
                                                : in->reg;
 
-        e_modrm_insn(e, in, opc, nopc, hreg, in->p66);
+        e_modrm_insn(e, in, opc, nopc, hreg,
+                     in->pf3 ? 0xF3u : in->p66 ? 0x66u : 0u);
     } else {
         if (in->p66) {
             e8(e, 0x66);
@@ -1456,6 +2113,222 @@ static void e_load_rm_r10(XDEmit *e, const XDInsn *in)
     static const unsigned char opc[1] = { 0x8B };
 
     e_modrm_insn(e, in, opc, 1, H_R10, 0);
+}
+
+/* A string instruction (in->op: A4-AF). The guest's direction flag is
+ * the CPU state's: the step is taken from there. */
+static void e_string(XDEmit *e, const XDInsn *in)
+{
+    unsigned int op = in->op;
+    int byte = !(op & 1);
+    unsigned int scale = byte ? 0u : in->p66 ? 1u : 2u;
+    unsigned int ld = byte ? 0x8Au : 0x8Bu, st = byte ? 0x88u : 0x89u;
+    unsigned int cmp = byte ? 0x3Au : 0x3Bu;
+    int src = op == 0xA4 || op == 0xA5 || op == 0xA6 || op == 0xA7 ||
+              op == 0xAC || op == 0xAD;
+    int dst = !(op == 0xAC || op == 0xAD);
+
+    /* mov r10d, [r14 + df] */
+    e_env_load(e, H_R10, e->cfg->off_df);
+    switch (op & 0xFE) {
+    case 0xA4:
+        /* mov r9, [r13 + rsi]; mov [r13 + rdi], r9 */
+        if (in->p66) {
+            e8(e, 0x66);
+        }
+        e8(e, 0x45);
+        e8(e, ld);
+        e8(e, 0x4C);
+        e8(e, 0x35);
+        e8(e, 0x00);
+        if (in->p66) {
+            e8(e, 0x66);
+        }
+        e8(e, 0x45);
+        e8(e, st);
+        e8(e, 0x4C);
+        e8(e, 0x3D);
+        e8(e, 0x00);
+        break;
+    case 0xA6:
+        /* mov r9, [r13 + rsi]; cmp r9, [r13 + rdi] */
+        if (in->p66) {
+            e8(e, 0x66);
+        }
+        e8(e, 0x45);
+        e8(e, ld);
+        e8(e, 0x4C);
+        e8(e, 0x35);
+        e8(e, 0x00);
+        if (in->p66) {
+            e8(e, 0x66);
+        }
+        e8(e, 0x45);
+        e8(e, cmp);
+        e8(e, 0x4C);
+        e8(e, 0x3D);
+        e8(e, 0x00);
+        break;
+    case 0xAA:
+        /* mov [r13 + rdi], eax */
+        if (in->p66) {
+            e8(e, 0x66);
+        }
+        e8(e, 0x41);
+        e8(e, st);
+        e8(e, 0x44);
+        e8(e, 0x3D);
+        e8(e, 0x00);
+        break;
+    case 0xAC:
+        /* mov eax, [r13 + rsi] */
+        if (in->p66) {
+            e8(e, 0x66);
+        }
+        e8(e, 0x41);
+        e8(e, ld);
+        e8(e, 0x44);
+        e8(e, 0x35);
+        e8(e, 0x00);
+        break;
+    default:
+        /* cmp eax, [r13 + rdi] */
+        if (in->p66) {
+            e8(e, 0x66);
+        }
+        e8(e, 0x41);
+        e8(e, cmp);
+        e8(e, 0x44);
+        e8(e, 0x3D);
+        e8(e, 0x00);
+        break;
+    }
+    /* lea esi, [rsi + r10 * size]; lea edi, [rdi + r10 * size]: the
+     * flags stay */
+    if (src) {
+        e8(e, 0x42);
+        e8(e, 0x8D);
+        e8(e, 0x34);
+        e8(e, (scale << 6) | 0x16);
+    }
+    if (dst) {
+        e8(e, 0x42);
+        e8(e, 0x8D);
+        e8(e, 0x3C);
+        e8(e, (scale << 6) | 0x17);
+    }
+}
+
+/* REP MOVS and REP STOS, by the host's own, on host addresses.
+ *
+ * The other translator counts an iteration as an instruction and may
+ * leave between two; here the iterations the budget still pays for are
+ * run at once (ECX of them, or fewer), and when some are left the block
+ * is left with RF set, as that translator leaves it between iterations.
+ * A count going backwards (DF set) is not run here at all.
+ *
+ * While the host's instruction runs, RSI and RDI are host addresses, RCX
+ * counts this run's iterations and R10 has the ones left for later: a
+ * fault there finds the guest's values with xd_fault_fix(). */
+static void e_rep_string(XDEmit *e, const XDInsn *in, unsigned int *bail_at,
+                         unsigned int *more_at)
+{
+    static const unsigned char split[] = {
+        0x41, 0x89, 0xC9              /* mov r9d, ecx */
+    };
+    static const unsigned char pay[] = {
+        0x45, 0x39, 0xF9,             /* cmp r9d, r15d */
+        0x45, 0x0F, 0x47, 0xCF,       /* cmova r9d, r15d */
+        0x45, 0x29, 0xCF              /* sub r15d, r9d */
+    };
+    static const unsigned char rest[] = {
+        0x41, 0x89, 0xCA,             /* mov r10d, ecx */
+        0x45, 0x29, 0xCA,             /* sub r10d, r9d */
+        0x44, 0x89, 0xC9              /* mov ecx, r9d */
+    };
+    static const unsigned char to_host_si[] = {
+        0x49, 0x8D, 0x74, 0x35, 0x00  /* lea rsi, [r13 + rsi] */
+    };
+    static const unsigned char to_host_di[] = {
+        0x49, 0x8D, 0x7C, 0x3D, 0x00  /* lea rdi, [r13 + rdi] */
+    };
+    static const unsigned char back_si[] = {
+        0x4C, 0x29, 0xEE,             /* sub rsi, r13 */
+        0x89, 0xF6                    /* mov esi, esi: 4 GiB wraps */
+    };
+    static const unsigned char back_di[] = {
+        0x4C, 0x29, 0xEF,             /* sub rdi, r13 */
+        0x89, 0xFF                    /* mov edi, edi */
+    };
+    static const unsigned char left[] = {
+        0x44, 0x89, 0xD1,             /* mov ecx, r10d */
+        0x45, 0x85, 0xD2              /* test r10d, r10d */
+    };
+    int movs = in->op == 0xA4 || in->op == 0xA5;
+
+    e_flags_save(e);
+    /* cmp dword [r14 + df], 1; jne bail */
+    e8(e, 0x41);
+    e8(e, 0x83);
+    e_env(e, 7, e->cfg->off_df);
+    e8(e, 0x01);
+    e8(e, 0x0F);
+    e8(e, 0x85);
+    *bail_at = e->n;
+    e32(e, 0);
+    e_bytes(e, split, sizeof(split));
+    if (e->b->use_budget) {
+        e_bytes(e, pay, sizeof(pay));
+    }
+    e_bytes(e, rest, sizeof(rest));
+    e_flags_restore(e);
+    if (movs) {
+        e_bytes(e, to_host_si, sizeof(to_host_si));
+    }
+    e_bytes(e, to_host_di, sizeof(to_host_di));
+    e8(e, 0xF3);
+    if (in->p66) {
+        e8(e, 0x66);
+    }
+    e8(e, in->op);
+    e_flags_save(e);
+    if (movs) {
+        e_bytes(e, back_si, sizeof(back_si));
+    }
+    e_bytes(e, back_di, sizeof(back_di));
+    e_bytes(e, left, sizeof(left));
+    e8(e, 0x0F);
+    e8(e, 0x85);
+    *more_at = e->n;
+    e32(e, 0);
+    e_flags_restore(e);
+}
+
+int xd_fault_fix(const unsigned char *host_pc, xd_reg64 *gpr, XDAddr mirror)
+{
+    xd_reg64 base = ((xd_reg64)mirror.hi << 32) | mirror.lo;
+    const unsigned char *p = host_pc;
+
+    if (*p++ != 0xF3) {
+        return 0;
+    }
+    if (*p == 0x66) {
+        p++;
+    }
+    switch (*p) {
+    case 0xA4:
+    case 0xA5:
+        gpr[6] -= base;
+        /* fall through */
+    case 0xAA:
+    case 0xAB:
+        gpr[7] -= base;
+        gpr[15] += gpr[1];
+        gpr[1] += gpr[10];
+        return 1;
+    default:
+        return 0;
+    }
 }
 
 /* Whether a store-free run's count is still checked: not when the block's
@@ -1502,6 +2375,11 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
     unsigned int off = 0;
     unsigned int fix_budget[2], fix_quiet = 0, fix_moved = 0;
     unsigned int stub[2], count_fix[2];
+    unsigned int fix_fp = 0, fp_back = 0;
+    unsigned int bail_at[XD_MAX_INSNS], more_at[XD_MAX_INSNS];
+    unsigned char bail_insn[XD_MAX_INSNS], more_insn[XD_MAX_INSNS];
+    int nbail = 0, nmore = 0, has_fp = 0, last_fip = -1, last_fdp = -1;
+    int nfp = 0;
     int n = 0, nfb = 0, nlv = 0, i, slot = 0;
     int ended = 0, stored = 0, flags_live = 1, flags_seen = 0, quiet_check;
     int countdown;
@@ -1516,8 +2394,19 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
         if (b->stop && b->stop(b->stop_opaque, b->pc + off)) {
             break;
         }
-        if (!xd_decode(b->code + off, b->code_len - off, b->pc + off, in)) {
+        if (!xd_decode(b->code + off, b->code_len - off, b->pc + off,
+                       xd_has_fp(cfg) ? b->fp : 0, cfg, in)) {
             break;
+        }
+        if (in->fp) {
+            has_fp = 1;
+            nfp++;
+        }
+        if (in->fip) {
+            last_fip = n;
+        }
+        if (in->fdp) {
+            last_fdp = n;
         }
         b->insn_pc[n] = in->pc;
         if (!flags_seen && !xd_no_fault(in)) {
@@ -1542,11 +2431,14 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             break;
         }
     }
-    if (n == 0 || (!ended && n < max)) {
+    if (n == 0 || (!ended && n < max && nfp < XD_FP_PART)) {
         /* The block is taken whole or not at all: one that stopped at an
          * instruction the translator leaves alone would hand the rest to
          * the other translator every time it runs, and the guest's state
-         * with it, which costs more than the block saves. */
+         * with it, which costs more than the block saves. But not when
+         * what it has so far is floating-point code, which the other
+         * translator runs many times slower: that part is taken, and
+         * the block ends before the instruction. */
         return 0;
     }
     countdown = b->use_budget && xd_countdown(b, off);
@@ -1558,6 +2450,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
     e->cfg = cfg;
     e->b = b;
     b->n_insns = n;
+    b->has_fp = has_fp;
     b->guest_len = off;
     b->jmp_insn[0] = b->jmp_insn[1] = -1;
     b->jmp_reset[0] = b->jmp_reset[1] = -1;
@@ -1591,7 +2484,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
      * aside for it: leaving, they are the guest's state; staying, they
      * are put back unless the block sets them before it needs them. */
     b->n_entry = (int)e->n;
-    if (b->use_budget || b->irq_check || quiet_check) {
+    if (b->use_budget || b->irq_check || quiet_check || has_fp) {
         e_flags_save(e);
     }
     if (b->use_budget) {
@@ -1626,6 +2519,18 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
         fix_quiet = e->n;
         e32(e, 0);
     }
+    if (has_fp) {
+        /* The block's floating-point instructions run on the host's
+         * state: when that is not the guest's yet, it is loaded (after
+         * the block's code), or the block is not run:
+         * cmp byte [r14 + live], 0; je load */
+        e_fp_live_cmp(e);
+        e8(e, 0x0F);
+        e8(e, 0x84);
+        fix_fp = e->n;
+        e32(e, 0);
+        fp_back = e->n;
+    }
     if (quiet_check) {
         /* mov r9d, [r14 + quiet]; sub r9d, n; mov [...], r9d; js leave */
         e_env_load(e, 9, cfg->off_quiet);
@@ -1642,7 +2547,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
         fix_quiet = e->n;
         e32(e, 0);
     }
-    if (b->use_budget || b->irq_check || quiet_check) {
+    if (b->use_budget || b->irq_check || quiet_check || has_fp) {
         if (flags_live) {
             e_flags_restore(e);
         } else {
@@ -1731,6 +2636,55 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             e_env_store_imm(e, cfg->off_df,
                             in->op == 0xFC ? 1u : 0xFFFFFFFFu);
             break;
+        case K_STR:
+            if (in->pf3) {
+                e_rep_string(e, in, &bail_at[nbail], &more_at[nmore]);
+                bail_insn[nbail++] = (unsigned char)i;
+                more_insn[nmore++] = (unsigned char)i;
+            } else {
+                e_string(e, in);
+            }
+            break;
+        case K_FPCALL:
+            /* mov r10, helper; call the thunk */
+            e8(e, 0x49);
+            e8(e, 0xBA);
+            eaddr(e, cfg->fp_helper[in->opreg]);
+            if (!e_call_abs(e, cfg->fp_call_thunk)) {
+                return 0;
+            }
+            break;
+        case K_FLDCW: {
+            /* The new control word against the one in force: one that
+             * changes the precision or an exception's mask is not loaded
+             * here (XD_FCW_KEPT). The flags are the guest's around it.
+             * movzx r10d, word [m]; fnstcw [cw]; xor r10w, [cw];
+             * test r10d, kept; jnz bail; fldcw [m] */
+            static const unsigned char ld[2] = { 0x0F, 0xB7 };
+            static const unsigned char fld[1] = { 0xD9 };
+            static const unsigned char xr[2] = { 0x66, 0x45 };
+
+            e_modrm_insn(e, in, ld, 2, H_R10, 0);
+            e_flags_save(e);
+            e_fp_area(e);
+            e_r11(e, xd_op_x87, 1, 7, (unsigned int)offsetof(XDFpArea, cw));
+            e_bytes(e, xr, 2);
+            e8(e, 0x33);
+            e8(e, 0x93);
+            e32(e, (unsigned int)offsetof(XDFpArea, cw));
+            e8(e, 0x41);
+            e8(e, 0xF7);
+            e8(e, 0xC2);
+            e32(e, XD_FCW_KEPT);
+            e8(e, 0x0F);
+            e8(e, 0x85);
+            bail_at[nbail] = e->n;
+            bail_insn[nbail++] = (unsigned char)i;
+            e32(e, 0);
+            e_flags_restore(e);
+            e_modrm_insn(e, in, fld, 1, 5, 0);
+            break;
+        }
         case K_LEA:
             e_lea_ea(e, in, xd_host_reg[in->reg], in->p66);
             break;
@@ -1810,6 +2764,25 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
         default:
             return 0;
         }
+        if (i == last_fip) {
+            /* The last x87 instruction's address and code segment, as
+             * FNSTENV and FNSAVE tell them:
+             * mov dword [r14 + fpip], pc; mov r9d, [r14 + CS];
+             * mov [r14 + fpcs], r9w */
+            e_env_store_imm(e, cfg->off_fpip, in->pc);
+            e_env_load(e, 9, cfg->off_seg_sel + SEG_CS * cfg->seg_stride);
+            e8(e, 0x66);
+            e_env_store(e, 9, cfg->off_fpcs);
+        }
+        if (i == last_fdp) {
+            /* ... and its operand's: lea r9d, [m]; mov [r14 + fpdp], r9d;
+             * mov r9d, [r14 + its segment]; mov [r14 + fpds], r9w */
+            e_lea_ea(e, in, 9, 0);
+            e_env_store(e, 9, cfg->off_fpdp);
+            e_env_load(e, 9, cfg->off_seg_sel + in->seg * cfg->seg_stride);
+            e8(e, 0x66);
+            e_env_store(e, 9, cfg->off_fpds);
+        }
         if (i == n - 1 && !ended) {
             e_leave(e, lv, &nlv, &slot, next, -1);
         }
@@ -1863,6 +2836,92 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
                 return 0;
             }
         }
+    }
+    /* An instruction that is not run here after all: the instructions
+     * from it on back on the budget, the guest's state stored, and the
+     * caller runs it another way */
+    for (i = 0; i < nbail; i++) {
+        e_patch32(e, bail_at[i]);
+        e_flags_restore(e);
+        if (b->use_budget) {
+            /* lea r15d, [r15 + the instructions not run] */
+            e8(e, 0x45);
+            e8(e, 0x8D);
+            e8(e, 0x7F);
+            e8(e, (unsigned int)(n - bail_insn[i]));
+        }
+        e_env_store_imm(e, cfg->off_eip, ins[bail_insn[i]].pc);
+        if (!e_call_abs(e, cfg->spill)) {
+            return 0;
+        }
+        if (b->use_budget) {
+            e_budget_publish(e);
+        }
+        e_call_env_tb(e, cfg->bail);
+    }
+    /* REP MOVS, REP STOS with iterations left that the budget does not
+     * pay for now: back at the instruction with RF set, as the other
+     * translator leaves between iterations, and its block of that goes
+     * on (the lookup's: no block of the translator's is entered so) */
+    for (i = 0; i < nmore; i++) {
+        e_patch32(e, more_at[i]);
+        e_flags_restore(e);
+        if (b->use_budget) {
+            e8(e, 0x45);
+            e8(e, 0x8D);
+            e8(e, 0x7F);
+            e8(e, (unsigned int)(n - more_insn[i]));
+        }
+        e_env_store_imm(e, cfg->off_eip, ins[more_insn[i]].pc);
+        /* or dword [r14 + eflags], RF */
+        e8(e, 0x41);
+        e8(e, 0x81);
+        e_env(e, 1, cfg->off_eflags);
+        e32(e, 0x10000);
+        if (!e_call_abs(e, cfg->spill)) {
+            return 0;
+        }
+        if (b->use_budget) {
+            e_budget_publish(e);
+        }
+        e_call_env_tb(e, cfg->lookup);
+        if (b->use_budget) {
+            e_budget_reload(e);
+        }
+        e8(e, 0xFF);
+        e8(e, 0xE0);
+    }
+    if (has_fp) {
+        /* The floating-point state from the CPU state (the thunk keeps
+         * the registers and the flags put aside): call load; jnz back.
+         * Or it may not be the host's now: the block leaves before its
+         * first instruction, which the caller runs another way. */
+        unsigned int d;
+
+        e_patch32(e, fix_fp);
+        if (!e_call_abs(e, cfg->fp_fill_thunk)) {
+            return 0;
+        }
+        e8(e, 0x0F);
+        e8(e, 0x85);
+        d = fp_back - (e->n + 4);
+        e32(e, d);
+        if (b->use_budget) {
+            /* add r15d, n */
+            e8(e, 0x41);
+            e8(e, 0x81);
+            e8(e, 0xC7);
+            e32(e, (unsigned int)n);
+        }
+        e_flags_restore(e);
+        e_env_store_imm(e, cfg->off_eip, b->pc);
+        if (!e_call_abs(e, cfg->spill)) {
+            return 0;
+        }
+        if (b->use_budget) {
+            e_budget_publish(e);
+        }
+        e_call_env_tb(e, cfg->bail);
     }
     b->insn_end[n - 1] = (unsigned short)e->n;
 

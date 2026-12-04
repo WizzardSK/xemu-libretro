@@ -62,6 +62,11 @@ void xd_mirror_flush(void);
 void xd_mirror_protect(const void *host, size_t len);
 /* Whether anything is mapped (the callers' quick way out). */
 int xd_mirror_busy(void);
+/* For the log: the pages the host refused to map (they stay the other
+ * translator's), the times it was out of mappings and every page was
+ * unmapped to make room, and its last error code. */
+void xd_mirror_counts(unsigned long *map_failures,
+                      unsigned long *full_flushes, unsigned long *os_error);
 
 /* Faults on the mirror from code in [code_lo, code_hi) continue at stub
  * with the registers of the fault in *save. */

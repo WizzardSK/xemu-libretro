@@ -90,6 +90,12 @@ TCG block.
   mapped once (the first version of this core mapped them 2,000 times,
   a fault each).
 
+`libretro/tests/test-xd-host-win.c` is the mirror's test on Windows:
+pages shown to read and then to write, protected and written again, the
+page between two mapped pages, unmapping and flushing, with no mapping
+refused and no other page lost. `run.sh` builds and runs it wherever it
+tests the DLL (natively, and under Wine in CI).
+
 Dead or Alive 3 has been run on Linux from power-on to its menus (4,500
 frames with scripted input, OpenGL on a software rasteriser). The Windows
 path (placeholders, a vectored exception handler) is built but has not

@@ -22,6 +22,18 @@
  * goes through is the one to patch. The pushbuffer is written through the
  * kernel's contiguous mapping, 0x80000000 + its physical address
  * (MmAllocateContiguousMemory).
+ *
+ * The Vblank strategy finds where the game's present interval is read (a
+ * game that flips every second vblank, 30 fps): D3D's vblank interrupt, or
+ * its Swap, compares the vblanks gone by with the interval (2), which the
+ * game gave in D3DPRESENT_PARAMETERS or D3DRS_PRESENTATIONINTERVAL. Nothing
+ * of it goes through the pushbuffer, so the XBE's image is watched for reads
+ * instead, once, for a few frames: an instruction of its code that reads a
+ * dword holding 2 about once a vblank or once a flip is a candidate. The
+ * candidate chosen gets the read replaced by the constant 1 in memory right
+ * away (mov reg,[mem] by mov reg,1; cmp reg,[mem] by cmp reg,1), so whether
+ * the game now flips every vblank shows at once, and Alt+F10 writes the
+ * same bytes as a patch.
  */
 
 #include "qemu/osdep.h"
@@ -35,7 +47,8 @@
 #include "nv2a_int.h"
 #include "debug.h"
 
-int nv2a_dro_skip; /* the core option (ui/libretro.c) */
+int nv2a_dro_skip;     /* the core options (ui/libretro.c) */
+int nv2a_dro_strategy; /* 0 post-processing passes, 1 vblank */
 
 #define CONTIG_BASE 0x80000000u
 #define DRO_RET 12          /* code addresses kept per write */
@@ -98,6 +111,33 @@ static bool counting;
 static QemuMutex lock;
 static char patch_rec[64];
 static int patch_pass;
+
+/* Vblank: the reads of a dword holding 2 by the XBE's code during the watch
+ * (vCPU thread), and the candidates made of them (under lock) */
+#define DRO_READS 256
+#define DRO_VB_ARMED 3      /* flips watched */
+typedef struct DroRead {
+    uint32_t pc;
+    unsigned hits;
+} DroRead;
+static DroRead rd[DRO_READS];
+static int nrd;
+static uint64_t vb_start;          /* vblanks raised when the watch began */
+static unsigned vb_flips;          /* flips during it (PFIFO thread) */
+typedef struct DroCand {
+    uint32_t pc;
+    uint8_t len, orig[8], rep[8];
+} DroCand;
+static DroCand cand[DRO_PASSES];
+static int ncand;
+static int cand_applied;           /* in memory now (vCPU thread, lock) */
+static int vb_want;                /* asked of the vCPU (PFIFO thread) */
+static int vb_state;               /* 0 waiting, 1 watching, 2 done */
+static int vb_frames;
+static CPUWatchpoint *vb_wp;
+int nv2a_dro_every_vblank;         /* the game already flips every vblank */
+int nv2a_dro_cands;                /* candidates found, for the screen */
+extern uint64_t xemu_lr_vblanks_raised;
 
 static void lock_once(void)
 {
@@ -250,6 +290,213 @@ static void disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     }
 }
 
+/* vCPU thread, from cpu_check_watchpoint: a dword of the XBE's image read
+ * while the Vblank watch is on; kept when it holds 2 and its reader is code
+ * of the XBE */
+static void dro_read(CPUState *cs, vaddr addr, vaddr len, uintptr_t ra)
+{
+    uint32_t v;
+    if (len != 4 || cpu_memory_rw_debug(cs, addr, &v, 4, false) || v != 2) {
+        return;
+    }
+    CPUX86State *env = cpu_env(cs);
+    target_ulong eip = env->eip;
+    int cc_op = env->cc_op;
+    cpu_restore_state(cs, ra);
+    uint32_t pc = env->eip + env->segs[R_CS].base;
+    env->eip = eip;
+    env->cc_op = cc_op;
+    if (!section_of(pc)) {
+        return;
+    }
+    for (int i = 0; i < nrd; i++) {
+        if (rd[i].pc == pc) {
+            rd[i].hits++;
+            return;
+        }
+    }
+    if (nrd < DRO_READS) {
+        rd[nrd].pc = pc;
+        rd[nrd++].hits = 1;
+    }
+}
+
+/* The read at c (mov r32,[mem] or cmp r32,[mem]) with the constant 1 in
+ * place of the memory, as many bytes as it has: its length, 0 if it is
+ * neither or too short for the replacement */
+static int const_read(const uint8_t *c, uint8_t *rep)
+{
+    if (c[0] == 0xa1) { /* mov eax,[abs] */
+        static const uint8_t r[5] = { 0xb8, 1, 0, 0, 0 };
+        memcpy(rep, r, 5);
+        return 5;
+    }
+    if (c[0] != 0x8b && c[0] != 0x3b) {
+        return 0;
+    }
+    const int mod = c[1] >> 6, reg = (c[1] >> 3) & 7, rm = c[1] & 7;
+    int len = 2;
+    if (mod == 3) {
+        return 0;
+    }
+    if (rm == 4) {
+        len++;
+        if (mod == 0 && (c[2] & 7) == 5) {
+            len += 4;
+        }
+    }
+    if (mod == 0 && rm == 5) {
+        len += 4;
+    } else if (mod == 1) {
+        len += 1;
+    } else if (mod == 2) {
+        len += 4;
+    }
+    memset(rep, 0x90, len);
+    if (c[0] == 0x8b) { /* mov r32,1 */
+        if (len < 5) {
+            return 0;
+        }
+        rep[0] = 0xb8 + reg;
+        rep[1] = 1;
+        rep[2] = rep[3] = rep[4] = 0;
+    } else { /* cmp r32,1 */
+        if (len < 3) {
+            return 0;
+        }
+        rep[0] = 0x83;
+        rep[1] = 0xf8 + reg;
+        rep[2] = 1;
+    }
+    return len;
+}
+
+static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
+{
+    if (vb_wp) {
+        return;
+    }
+    read_xbe(cs);
+    uint32_t base = 0, size = 0;
+    cpu_memory_rw_debug(cs, 0x10000 + 0x104, &base, 4, false);
+    cpu_memory_rw_debug(cs, 0x10000 + 0x10c, &size, 4, false);
+    if (!nsec || base != 0x10000 || !size || size > 0x4000000) {
+        return;
+    }
+    nrd = 0;
+    vb_start = qatomic_read(&xemu_lr_vblanks_raised);
+    cpu_watchpoint_trace_hook = dro_read;
+    cpu_watchpoint_insert(cs, base, size, BP_MEM_READ | BP_XEMU_TRACE,
+                          &vb_wp);
+}
+
+/* the watch over: its reads ranked by how close their count comes to the
+ * vblanks or the flips it lasted, the new ones added as candidates */
+static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
+{
+    if (!vb_wp) {
+        return;
+    }
+    cpu_watchpoint_remove_by_ref(cs, vb_wp);
+    vb_wp = NULL;
+    const unsigned v = qatomic_read(&xemu_lr_vblanks_raised) - vb_start;
+    const unsigned f = qatomic_read(&vb_flips);
+    qatomic_set(&nv2a_dro_every_vblank, v && f * 4 > v * 3);
+    unsigned score[DRO_READS];
+    for (int i = 0; i < nrd; i++) {
+        const unsigned dv = rd[i].hits > v ? rd[i].hits - v : v - rd[i].hits;
+        const unsigned df = rd[i].hits > f ? rd[i].hits - f : f - rd[i].hits;
+        score[i] = MIN(dv, df);
+        /* far from both: read for something else */
+        if (score[i] * 2 > MAX(f, 1u)) {
+            score[i] = UINT_MAX;
+        }
+    }
+    lock_once();
+    qemu_mutex_lock(&lock);
+    for (;;) {
+        int best = -1;
+        for (int i = 0; i < nrd; i++) {
+            if (score[i] != UINT_MAX && (best < 0 || score[i] < score[best])) {
+                best = i;
+            }
+        }
+        if (best < 0 || ncand >= DRO_PASSES) {
+            break;
+        }
+        score[best] = UINT_MAX;
+        bool known = false;
+        for (int k = 0; k < ncand && !known; k++) {
+            known = cand[k].pc == rd[best].pc;
+        }
+        uint8_t code[16];
+        DroCand *c = &cand[ncand];
+        if (known || cpu_memory_rw_debug(cs, rd[best].pc, code, sizeof(code),
+                                         false)) {
+            continue;
+        }
+        const int len = const_read(code, c->rep);
+        if (!len) {
+            continue;
+        }
+        c->pc = rd[best].pc;
+        c->len = len;
+        memcpy(c->orig, code, len);
+        ncand++;
+    }
+    qatomic_set(&nv2a_dro_cands, ncand);
+    qemu_mutex_unlock(&lock);
+}
+
+/* the candidate asked for (0 none) in memory, the last one put back */
+static void vb_apply_on_cpu(CPUState *cs, run_on_cpu_data data)
+{
+    const int want = data.host_int;
+    lock_once();
+    qemu_mutex_lock(&lock);
+    if (cand_applied) {
+        const DroCand *c = &cand[cand_applied - 1];
+        cpu_memory_rw_debug(cs, c->pc, (void *)c->orig, c->len, true);
+        cand_applied = 0;
+    }
+    if (want > 0 && want <= ncand) {
+        const DroCand *c = &cand[want - 1];
+        if (!cpu_memory_rw_debug(cs, c->pc, (void *)c->rep, c->len, true)) {
+            cand_applied = want;
+        }
+    }
+    qemu_mutex_unlock(&lock);
+}
+
+/* PFIFO thread, at each flip with the Vblank strategy (want: the candidate
+ * chosen, 0 for none): one watch once the game runs, again while it found
+ * nothing in a game that does not flip every vblank already */
+static void vb_flip(CPUState *cs, int want)
+{
+    if (want != vb_want) {
+        vb_want = want;
+        async_safe_run_on_cpu(cs, vb_apply_on_cpu, RUN_ON_CPU_HOST_INT(want));
+    }
+    if (vb_state == 1) {
+        qatomic_inc(&vb_flips);
+        if (++vb_frames >= DRO_VB_ARMED) {
+            vb_state = 2;
+            vb_frames = 0;
+            async_run_on_cpu(cs, vb_disarm_on_cpu, RUN_ON_CPU_NULL);
+        }
+    } else if (vb_state == 0 && ++vb_frames >= DRO_WARMUP) {
+        vb_state = 1;
+        vb_frames = 0;
+        qatomic_set(&vb_flips, 0);
+        async_run_on_cpu(cs, vb_arm_on_cpu, RUN_ON_CPU_NULL);
+    } else if (vb_state == 2 && !qatomic_read(&nv2a_dro_cands) &&
+               !qatomic_read(&nv2a_dro_every_vblank) &&
+               ++vb_frames >= DRO_PAUSE) {
+        vb_state = 0;
+        vb_frames = DRO_WARMUP;
+    }
+}
+
 static bool read_code(uint32_t va, void *buf, size_t len)
 {
     CPUState *cs = qemu_get_cpu(0);
@@ -329,7 +576,23 @@ static int patch_line(char *buf, size_t len, uint32_t r, uint32_t target,
 static void make_patch(void)
 {
     char line[sizeof(patch_rec)] = "";
-    if (skip_now > 0 && found) {
+    if (qatomic_read(&nv2a_dro_strategy) == 1 && skip_now > 0) {
+        lock_once();
+        qemu_mutex_lock(&lock);
+        if (skip_now <= ncand) {
+            const DroCand *c = &cand[skip_now - 1];
+            const DroSection *s = section_of(c->pc);
+            if (s && c->pc - s->va < s->rsize) {
+                int n = snprintf(line, sizeof(line), "0x%08X:",
+                                 s->raw + (c->pc - s->va));
+                for (int i = 0; i < c->len; i++) {
+                    n += snprintf(line + n, sizeof(line) - n, "%02X",
+                                  c->rep[i]);
+                }
+            }
+        }
+        qemu_mutex_unlock(&lock);
+    } else if (skip_now > 0 && found) {
         int best = -1, first = -1;
         uint32_t target;
         for (int i = 0; i < found_w.nret; i++) {
@@ -395,6 +658,21 @@ void nv2a_dro_flip(void)
     }
     if (!cs) {
         return;
+    }
+    if (qatomic_read(&nv2a_dro_strategy) == 1) {
+        /* the pass watch, if one was on, ends; the passes stay drawn */
+        if (armed) {
+            armed = false;
+            async_run_on_cpu(cs, disarm_on_cpu, RUN_ON_CPU_NULL);
+        }
+        frames = 0;
+        vb_flip(cs, MAX(skip, 0));
+        make_patch();
+        return;
+    }
+    if (vb_want) {
+        vb_want = 0;
+        async_safe_run_on_cpu(cs, vb_apply_on_cpu, RUN_ON_CPU_HOST_INT(0));
     }
     if (skip <= 0) {
         if (armed) {
@@ -539,7 +817,8 @@ static bool dro_pass(const uint32_t key[12], const DroWrite *rec)
  * target it draws into (its clip, in pixels before antialiasing). */
 bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
 {
-    if (qatomic_read(&nv2a_dro_skip) <= 0) {
+    if (qatomic_read(&nv2a_dro_skip) <= 0 ||
+        qatomic_read(&nv2a_dro_strategy) != 0) {
         return false;
     }
     PGRAPHState *pg = &d->pgraph;
@@ -586,7 +865,8 @@ bool nv2a_dro_draw(NV2AState *d, const uint32_t *word)
  * Evolution copy their frame through one and lose the resolution scale). */
 bool nv2a_dro_blit(NV2AState *d, const uint32_t *word)
 {
-    if (qatomic_read(&nv2a_dro_skip) <= 0) {
+    if (qatomic_read(&nv2a_dro_skip) <= 0 ||
+        qatomic_read(&nv2a_dro_strategy) != 0) {
         return false;
     }
     const ImageBlitState *ib = &d->pgraph.image_blit;

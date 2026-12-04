@@ -2066,8 +2066,19 @@ static void update_variables(void)
         opt_prof_hdd = on[6];
     }
 
-    /* Patch Debug: the full-screen pass not drawn (draw_origin.c); each
-     * change says which of the passes found so far it is (NNshi) */
+    /* Patch Debug: what Memory Address looks for (draw_origin.c) */
+    var.key = "xemu_patch_strategy";
+    var.value = NULL;
+    qatomic_set(&nv2a_dro_strategy,
+                environ_cb &&
+                        environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                        var.value && !strcmp(var.value, "vblank")
+                    ? 1
+                    : 0);
+
+    /* Patch Debug: the full-screen pass not drawn, or the interval read made
+     * to read 1 (draw_origin.c); each change says which of those found so
+     * far it is (NNshi) */
     var.key = "xemu_patch_skip_pass";
     var.value = NULL;
     {
@@ -2078,7 +2089,20 @@ static void update_variables(void)
                 ? atoi(var.value)
                 : 0;
         qatomic_set(&nv2a_dro_skip, skip);
-        if (skip != last_skip && last_skip >= 0 && skip > 0) {
+        const bool vblank = qatomic_read(&nv2a_dro_strategy) == 1;
+        if (skip != last_skip && last_skip >= 0 && skip > 0 && vblank) {
+            const int found = qatomic_read(&nv2a_dro_cands);
+            g_autofree char *msg =
+                !found && qatomic_read(&nv2a_dro_every_vblank)
+                    ? g_strdup("Patch Debug: the game already presents every "
+                               "vblank")
+                : skip <= found
+                    ? g_strdup_printf("Patch Debug: interval read %d of %d "
+                                      "found reads 1", skip, found)
+                    : g_strdup_printf("Patch Debug: interval read %d has not "
+                                      "been found (%d so far)", skip, found);
+            lr_notify(msg, 2500);
+        } else if (skip != last_skip && last_skip >= 0 && skip > 0) {
             const int found = qatomic_read(&nv2a_dro_count);
             g_autofree char *msg =
                 skip <= found
@@ -4238,22 +4262,30 @@ void xemu_lr_renderdoc_flip(void)
 
 static void lr_notify(const char *text, int ms);
 
-/* Alt+F10: the pass Patch Debug skips, written as a Jay's Magic Patcher
- * patch to system/xemu/patches/<game> {Pass N}.jmp, named so that the Patch
- * Manager lists it for the game (the part in braces is free to rename); its
- * line takes out the game's call that issues the pass (draw_origin.c) */
+/* Alt+F10: the pass Patch Debug skips, or the interval read it makes read 1,
+ * written as a Jay's Magic Patcher patch to system/xemu/patches/<game>
+ * {Pass N}.jmp or {Vblank N}.jmp, named so that the Patch Manager lists it
+ * for the game (the part in braces is free to rename); its line takes out
+ * the game's call that issues the pass, or puts 1 in place of the read
+ * (draw_origin.c) */
 static void patch_debug_write(void)
 {
     char line[64], name[48];
     int pass;
     uint32_t tid, version, region;
+    const bool vblank = qatomic_read(&nv2a_dro_strategy) == 1;
+    const char *kind = vblank ? "Vblank" : "Pass";
     if (qatomic_read(&nv2a_dro_skip) <= 0) {
-        lr_notify("Patch Debug: no pass is skipped", 2000);
+        lr_notify(vblank ? "Patch Debug: no interval read is chosen"
+                         : "Patch Debug: no pass is skipped",
+                  2000);
         return;
     }
     if (!nv2a_dro_patch(&pass, line, sizeof(line), name, sizeof(name), &tid,
                         &version, &region) || !name[0] || !system_dir[0]) {
-        lr_notify("Patch Debug: the pass's code is not found yet", 2000);
+        lr_notify(vblank ? "Patch Debug: that interval read has not been found"
+                         : "Patch Debug: the pass's code is not found yet",
+                  2000);
         return;
     }
     for (char *c = name; *c; c++) {
@@ -4273,13 +4305,13 @@ static void patch_debug_write(void)
     }
     g_autofree char *dir = g_build_filename(system_dir, "xemu", "patches", NULL);
     g_mkdir_with_parents(dir, 0755);
-    g_autofree char *file = g_strdup_printf("%s {Pass %d}.jmp", name, pass);
+    g_autofree char *file = g_strdup_printf("%s {%s %d}.jmp", name, kind, pass);
     g_autofree char *path = g_build_filename(dir, file, NULL);
     g_autofree char *text = g_strdup_printf(
         "system=Xbox\ngame-title=%s\nregion=%s\nversion=%08X (version %08X)\n"
-        "notes=Pass %d, written by Patch Debug\n#Pass %d\n%s\n",
-        name, regions->len ? regions->str : "All Regions", tid, version, pass,
-        pass, line);
+        "notes=%s %d, written by Patch Debug\n#%s %d\n%s\n",
+        name, regions->len ? regions->str : "All Regions", tid, version, kind,
+        pass, kind, pass, line);
     g_string_free(regions, true);
     g_autofree char *msg = NULL;
     if (g_file_set_contents(path, text, -1, NULL)) {
@@ -5073,8 +5105,8 @@ RETRO_API void retro_run(void)
     }
 
     /* F10 turns Profiler (F10) on or off (NNshi); Shift+F10 captures one
-     * guest frame in RenderDoc (xemu_lr_renderdoc_flip); Alt+F10 writes the
-     * pass Patch Debug skips as a patch (patch_debug_write) */
+     * guest frame in RenderDoc (xemu_lr_renderdoc_flip); Alt+F10 writes what
+     * Patch Debug has chosen as a patch (patch_debug_write) */
     if (input_state_cb) {
         static bool f10_down;
         const bool down = input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_F10) != 0;

@@ -551,10 +551,24 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "disabled"
     },
     {
-        "xemu_patch_skip_pass",
-        "Skip Pass",
+        "xemu_patch_strategy",
+        "Strategy",
         NULL,
-        "A pass is a draw of at most 6 vertices with a texture at least as large as the target it draws into (ghosting, glow and the like), or a 2D image blit of at least 256x192 (a frame copied through the blitter, which loses the internal resolution). Each pass gets a number the first time it is drawn and keeps it for the rest of the run; the one chosen here is not drawn, and a change of the number says which of the passes found so far it is. Choose them one by one until the effect is gone, then press Alt+F10: the core writes a patch that takes out the game's call issuing the pass, as system/xemu/patches/<game> {Pass N}.jmp, which the Patch Manager lists for the game after a restart (rename the part in braces to say what it does; lines of several files can go into one). To find the call, the core watches the game's writes to the GPU for 4 frames every 2 seconds, and the game stutters then; Alt+F10 before the first watch has found it says so. Takes effect right away.",
+        "What Memory Address looks for. Post-Processing: full-screen passes (ghosting, glow), the draw taken out. Vblank: the reads of the present interval in a 30 fps game, made to read 1 so that it presents every vblank (60 fps). Takes effect right away.",
+        NULL,
+        "patch",
+        {
+            { "postprocess", "Post-Processing" },
+            { "vblank",      "Vblank" },
+            { NULL, NULL },
+        },
+        "postprocess"
+    },
+    {
+        "xemu_patch_skip_pass",
+        "Memory Address",
+        NULL,
+        "With Post-Processing, a pass is a draw of at most 6 vertices with a texture at least as large as the target it draws into (ghosting, glow and the like), or a 2D image blit of at least 256x192 (a frame copied through the blitter, which loses the internal resolution). Each pass gets a number the first time it is drawn and keeps it for the rest of the run; the one chosen here is not drawn, and a change of the number says which of the passes found so far it is. Choose them one by one until the effect is gone, then press Alt+F10: the core writes a patch that takes out the game's call issuing the pass, as system/xemu/patches/<game> {Pass N}.jmp, which the Patch Manager lists for the game after a restart (rename the part in braces to say what it does; lines of several files can go into one). To find the call, the core watches the game's writes to the GPU for 4 frames every 2 seconds, and the game stutters then; Alt+F10 before the first watch has found it says so. With Vblank, each number is a place in the game's code that reads the present interval (2: a new frame every second vblank, 30 fps), found by watching what the game reads for 3 frames a second after Vblank is chosen (the game stalls for a moment then, and again every 4 seconds while nothing is found). The chosen one reads 1 instead, right away: when the game then runs at 60 fps, Alt+F10 writes it as {Vblank N}.jmp. A game whose logic follows its frame rate then runs twice as fast; its tick rate needs a patch of its own. Takes effect right away."
         NULL,
         "patch",
         {

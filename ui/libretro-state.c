@@ -86,7 +86,45 @@ static bool disk_snapshot_exists(BlockDriverState *bs, const char *name)
     return bdrv_snapshot_find(bs, &sn, name) >= 0;
 }
 
-/* Only the newest LR_DISK_SNAPSHOTS of the core's own are kept */
+/* When this session saved a state with a snapshot, or loaded one: a
+ * snapshot's last use, which its date is until then. RetroArch saves a state
+ * before every load (for Undo Load State), which makes a snapshot whenever
+ * the game wrote since; by date, loading the same state a few times took the
+ * snapshot of the state loaded out of the kept ones (NNshi). */
+#define LR_DISK_USED 16
+static struct {
+    char name[LR_DISK_NAME_LEN];
+    int64_t us;
+} disk_used[LR_DISK_USED];
+
+static void disk_snapshot_used(const char *name)
+{
+    int slot = 0;
+    for (int i = 0; i < LR_DISK_USED; i++) {
+        if (!strcmp(disk_used[i].name, name)) {
+            slot = i;
+            break;
+        }
+        if (disk_used[i].us < disk_used[slot].us) {
+            slot = i;
+        }
+    }
+    pstrcpy(disk_used[slot].name, LR_DISK_NAME_LEN, name);
+    disk_used[slot].us = g_get_real_time();
+}
+
+static int64_t disk_snapshot_last_use(const QEMUSnapshotInfo *sn)
+{
+    int64_t us = sn->date_sec * 1000000 + sn->date_nsec / 1000;
+    for (int i = 0; i < LR_DISK_USED; i++) {
+        if (!strcmp(disk_used[i].name, sn->name)) {
+            return MAX(us, disk_used[i].us);
+        }
+    }
+    return us;
+}
+
+/* Only the LR_DISK_SNAPSHOTS of the core's own used last are kept */
 static void disk_snapshots_trim(BlockDriverState *bs)
 {
     QEMUSnapshotInfo *sn = NULL;
@@ -101,9 +139,8 @@ static void disk_snapshots_trim(BlockDriverState *bs)
                 continue;
             }
             count++;
-            if (oldest < 0 || sn[i].date_sec < sn[oldest].date_sec ||
-                (sn[i].date_sec == sn[oldest].date_sec &&
-                 sn[i].date_nsec < sn[oldest].date_nsec)) {
+            if (oldest < 0 || disk_snapshot_last_use(&sn[i]) <
+                              disk_snapshot_last_use(&sn[oldest])) {
                 oldest = i;
             }
         }
@@ -131,6 +168,7 @@ static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
         last_write == disk_snap_write_us &&
         disk_snapshot_exists(bs, disk_snap_name)) {
         memcpy(name, disk_snap_name, LR_DISK_NAME_LEN);
+        disk_snapshot_used(name);
         return true;
     }
 
@@ -151,6 +189,7 @@ static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
         error_setg_errno(errp, -ret, "the game cache's snapshot failed");
         return false;
     }
+    disk_snapshot_used(sn.name);
     disk_snapshots_trim(bs);
 
     memset(name, 0, LR_DISK_NAME_LEN);
@@ -338,6 +377,7 @@ bool lr_state_load(const void *data, size_t size, Error **errp)
             return false;
         }
         memcpy(disk_snap_name, disk_name, LR_DISK_NAME_LEN);
+        disk_snapshot_used(disk_name);
         disk_snap_write_us = qatomic_read(&xemu_hdd_last_write_us);
         disk_snap_bs = game;
     }

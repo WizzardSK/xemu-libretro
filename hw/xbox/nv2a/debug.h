@@ -229,6 +229,8 @@ bool nv2a_dro_draw(struct NV2AState *d, const uint32_t *word);
 bool nv2a_dro_blit(struct NV2AState *d, const uint32_t *word);
 extern int nv2a_dro_count;
 void nv2a_dro_flip(void);
+void nv2a_dro_reset(void);
+void nv2a_dro_state_loaded(void);
 bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
                     size_t name_len, uint32_t *tid, uint32_t *version,
                     uint32_t *region);

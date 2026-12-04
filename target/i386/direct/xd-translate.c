@@ -759,6 +759,10 @@ typedef struct XDEmit {
     unsigned int n;
     const XDConfig *cfg;
     XDBlock *b;
+    /* rel32s to the computed jumps' count, and what follows each */
+    unsigned int count_at[8];
+    unsigned char count_after[8];
+    int ncount;
 } XDEmit;
 
 static void e8(XDEmit *e, unsigned int v)
@@ -1310,8 +1314,8 @@ static int e_leave_r10(XDEmit *e)
      * cmp [r9], r11; jne miss */
     e8(e, 0x4D);
     e8(e, 0x8B);
-    e8(e, 0x5B);
-    e8(e, 0xF8);
+    e8(e, 0x9B);
+    e32(e, (unsigned int)(-8 * (e->b->ret_id + 1)));
     e8(e, 0x4D);
     e8(e, 0x09);
     e8(e, 0xD3);
@@ -1336,6 +1340,78 @@ ask:
     }
     if (e->b->use_budget) {
         e_budget_publish(e);
+    }
+    if (e->b->ret_cache && e->ncount + 2 <= 8) {
+        /* Not a direct block's address, or none known: the other
+         * translator's blocks have the table's second half, looked in
+         * the same way now that the guest's state is the CPU state's.
+         * Found there, the way out is counted as the lookup counts it
+         * (XDConfig.left), and at the count's end is the lookup's. */
+        unsigned int miss2, go, slow;
+
+        e_env_load(e, 0, e->cfg->off_eip);
+        /* mov r9d, eax; and r9d, mask; shl r9d, 4 */
+        e8(e, 0x41);
+        e8(e, 0x89);
+        e8(e, 0xC1);
+        e8(e, 0x41);
+        e8(e, 0x81);
+        e8(e, 0xE1);
+        e32(e, (1u << e->cfg->ret_cache_bits) - 1);
+        e8(e, 0x41);
+        e8(e, 0xC1);
+        e8(e, 0xE1);
+        e8(e, 0x04);
+        /* mov r11, table; lea r9, [r9 + r11 + its half]; mov r11,
+         * [r11 - 8]; or r11, rax; cmp [r9], r11; jne miss */
+        e8(e, 0x49);
+        e8(e, 0xBB);
+        eaddr(e, e->cfg->ret_cache);
+        e8(e, 0x4F);
+        e8(e, 0x8D);
+        e8(e, 0x8C);
+        e8(e, 0x19);
+        e32(e, 16u << e->cfg->ret_cache_bits);
+        e8(e, 0x4D);
+        e8(e, 0x8B);
+        e8(e, 0x9B);
+        e32(e, (unsigned int)(-8 * (e->b->ret_id + 1)));
+        e8(e, 0x49);
+        e8(e, 0x09);
+        e8(e, 0xC3);
+        e8(e, 0x4D);
+        e8(e, 0x39);
+        e8(e, 0x19);
+        e8(e, 0x75);
+        miss2 = e->n;
+        e8(e, 0);
+        /* sub dword [rip + count], 1; jnz go; mov dword [rip + count], 1;
+         * jmp miss; go: jmp [r9 + 8] */
+        e8(e, 0x83);
+        e8(e, 0x2D);
+        e->count_at[e->ncount] = e->n;
+        e->count_after[e->ncount++] = 1;
+        e32(e, 0);
+        e8(e, 0x01);
+        e8(e, 0x75);
+        go = e->n;
+        e8(e, 0);
+        e8(e, 0xC7);
+        e8(e, 0x05);
+        e->count_at[e->ncount] = e->n;
+        e->count_after[e->ncount++] = 4;
+        e32(e, 0);
+        e32(e, 1);
+        e8(e, 0xEB);
+        slow = e->n;
+        e8(e, 0);
+        e->p[go] = (unsigned char)(e->n - go - 1);
+        e8(e, 0x41);
+        e8(e, 0xFF);
+        e8(e, 0x61);
+        e8(e, 0x08);
+        e->p[miss2] = (unsigned char)(e->n - miss2 - 1);
+        e->p[slow] = (unsigned char)(e->n - slow - 1);
     }
     e_call_env_tb(e, e->cfg->lookup);
     if (e->b->use_budget) {
@@ -1399,6 +1475,24 @@ static int xd_quiet_checked(const XDInsn *ins, int n)
     return 1;
 }
 
+/* Whether the block of len bytes is a delay loop: a count on the stack
+ * taken down to zero, four instructions an iteration and nothing else
+ *
+ *     mov eax, [esp + d]; dec eax; mov [esp + d], eax; jne (the mov)
+ *
+ * (every game's Direct3D waits for the GPU in one). The translator runs
+ * as many of its iterations at once as the budget pays for: the guest's
+ * registers, flags, memory and time are the ones it would have reached
+ * one iteration at a time. */
+static int xd_countdown(const XDBlock *b, unsigned int len)
+{
+    const unsigned char *c = b->code;
+
+    return len == 11 && c[0] == 0x8B && c[1] == 0x44 && c[2] == 0x24 &&
+           c[4] == 0x48 && c[5] == 0x89 && c[6] == 0x44 && c[7] == 0x24 &&
+           c[8] == c[3] && c[9] == 0x75 && c[10] == 0xF5;
+}
+
 int xd_translate(const XDConfig *cfg, XDBlock *b)
 {
     XDInsn ins[XD_MAX_INSNS];
@@ -1410,6 +1504,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
     unsigned int stub[2], count_fix[2];
     int n = 0, nfb = 0, nlv = 0, i, slot = 0;
     int ended = 0, stored = 0, flags_live = 1, flags_seen = 0, quiet_check;
+    int countdown;
     int max = b->max_insns;
 
     if (max > XD_MAX_INSNS) {
@@ -1454,10 +1549,12 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
          * with it, which costs more than the block saves. */
         return 0;
     }
+    countdown = b->use_budget && xd_countdown(b, off);
     quiet_check = b->quiet == 2 && xd_quiet_checked(ins, n);
 
     e->p = b->out;
     e->n = 0;
+    e->ncount = 0;
     e->cfg = cfg;
     e->b = b;
     b->n_insns = n;
@@ -1560,6 +1657,36 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
         const XDInsn *in = &ins[i];
         unsigned int next = in->pc + in->len;
 
+        if (i == 0 && countdown) {
+            /* The count is loaded and stored back (a store that fails
+             * leaves before anything changed: the ones not run could
+             * not fail either), then taken down by the iterations the
+             * count and the budget both still have, less this one; the
+             * budget by their instructions. The DEC that follows makes
+             * the flags the last of them left, but for CF, kept here. */
+            static const unsigned char load[1] = { 0x8B };
+            static const unsigned char store[1] = { 0x89 };
+            static const unsigned char skip[] = {
+                0x44, 0x89, 0xD0,           /* mov eax, r10d */
+                0x41, 0x0F, 0x92, 0xC3,     /* setc r11b */
+                0x45, 0x8D, 0x42, 0xFF,     /* lea r8d, [r10 - 1] */
+                0x45, 0x89, 0xF9,           /* mov r9d, r15d */
+                0x41, 0xC1, 0xE9, 0x02,     /* shr r9d, 2 */
+                0x45, 0x39, 0xC8,           /* cmp r8d, r9d */
+                0x45, 0x0F, 0x47, 0xC1,     /* cmova r8d, r9d */
+                0x44, 0x29, 0xC0,           /* sub eax, r8d */
+                0x41, 0xC1, 0xE0, 0x02,     /* shl r8d, 2 */
+                0x45, 0x29, 0xC7,           /* sub r15d, r8d */
+                0x41, 0x80, 0xC3, 0xFF      /* add r11b, 0xFF */
+            };
+
+            (void)next;
+            e_modrm_insn(e, in, load, 1, H_R10, 0);
+            e_modrm_insn(e, in, store, 1, H_R10, 0);
+            e_bytes(e, skip, sizeof(skip));
+            b->insn_end[0] = (unsigned short)e->n;
+            continue;
+        }
         if (in->mem_write && !stored && b->quiet) {
             stored = 1;
             e_env_store_imm(e, cfg->off_quiet, (unsigned int)cfg->quiet_reset);
@@ -1787,6 +1914,12 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             e->p[count_fix[i] + 1] = (unsigned char)(d >> 8);
         }
         e32(e, XD_LEAVES);
+    }
+    for (i = 0; i < e->ncount; i++) {
+        unsigned int d = e->n - e->count_at[i] - 4 - e->count_after[i];
+
+        e->p[e->count_at[i]] = (unsigned char)d;
+        e->p[e->count_at[i] + 1] = (unsigned char)(d >> 8);
     }
     e32(e, XD_LEAVES);
     e32(e, 0);

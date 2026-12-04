@@ -36,10 +36,13 @@ void xd_ret_cache_purge(void);
 uint64_t xd_ret_cache_generation(void);
 void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
                       const TranslationBlock *tb);
+void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
+                      const TranslationBlock *tb);
 /* helper_lookup_tb_ptr() for the computed jump of direct block from
  * (cpu-exec.c); xd_left_by_lookup() when what it found is not one. */
 const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from);
 void xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb);
+void xd_lookup_count(int to_tcg, int cached);
 
 /* The soft TLB's answer for an access to addr, with no fault raised and
  * nothing marked dirty: its flags (0: plain RAM, at *phost). */

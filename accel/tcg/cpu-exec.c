@@ -642,9 +642,17 @@ const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from)
     }
     if (!tb->xd_entry) {
         xd_left_by_lookup(env, from);
-    } else if (s.cflags == cpu->tcg_cflags &&
-               QTAILQ_EMPTY(&cpu->breakpoints)) {
-        xd_ret_cache_put(generation, s.pc, s.flags, tb);
+    }
+    xd_lookup_count(!tb->xd_entry,
+                    s.cflags == cpu->tcg_cflags &&
+                    QTAILQ_EMPTY(&cpu->breakpoints) && s.cs_base == 0);
+    if (s.cflags == cpu->tcg_cflags && QTAILQ_EMPTY(&cpu->breakpoints) &&
+        s.cs_base == 0) {
+        if (tb->xd_entry) {
+            xd_ret_cache_put(generation, s.pc, s.flags, tb);
+        } else {
+            xd_tcg_cache_put(generation, s.pc, s.flags, tb);
+        }
     }
     return tb->tc.ptr;
 }

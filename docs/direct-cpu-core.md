@@ -49,6 +49,15 @@ are, unless they have to be:
 - a change of the memory map, a reset or a loaded state drops every
   page, as before.
 
+A return or any other computed jump looks its target up in a table of
+the direct blocks entered that way (64,000 entries, keyed by the address
+and by the form of the CPU state's flags the block was made for - the
+processor mode, the FPU's lazy-switching bits) and jumps to its code;
+failing that, once the registers are stored, in a second table of the
+recompiler's blocks entered from direct ones; failing that it asks the
+recompiler's lookup, which fills them in. Both are forgotten whenever a
+block is invalidated.
+
 TCG also runs what the translator does not take: x87, MMX and SSE, string
 instructions, DIV and IDIV, anything privileged, far control transfers,
 16-bit addressing, and code outside 32-bit flat ring 0 protected mode. A
@@ -94,18 +103,34 @@ of anonymous memory).
 On an integer workload (calls, loads, stores, shifts, conditional jumps)
 the direct core takes about 0.58 of the recompiler's time on the same
 host. On a workload that mixes x87 into every loop it takes the same
-time as the recompiler (the first version: 1.46 times as long). On a
-guest that flushes its TLB 100 times a frame with 1,024 pages in use,
-the same (the first version: 26 times as long).
+time as the recompiler; on a guest that flushes its TLB 100 times a frame
+with 1,024 pages in use, the same.
 
-Dead or Alive 3, power-on to the menus: the same wall time as the
-recompiler, within the noise of the machine it was measured on, whose
-software rasteriser takes most of each frame (the first version: 1.36
-times as long). Most of what the game runs hot is floating point, which
-the recompiler still runs. The direct core is not a gain in this game
-yet; it is no longer a loss.
+Dead or Alive 3, power-on to the menus, 4,500 frames with scripted input
+on Linux, measured with the renderer's draw calls left out so that the
+emulation thread is the limit (with a software rasteriser drawing, both
+cores take the rasteriser's time): 48.5 s under the direct core, 48.6 s
+under the recompiler; the emulation thread's CPU time 44.6 s and 44.5 s.
+The same. A profile of that thread under the direct core says why:
+
+| where | share |
+|---|---|
+| the core's C code: the sound processors' emulation, devices, the game's patches | 44% |
+| the recompiler's blocks (floating point and what goes with it) | 25% |
+| the sound processors' own translated code | 18% |
+| direct blocks | 7% |
+| the C library and the dynamic linker | 6% |
+
+The game's own code is a third of the thread, and the direct core runs
+the smaller part of that third. Until it runs x87, MMX and SSE directly
+it cannot be faster than the recompiler in this game, and when it does,
+the most it can take off the thread is the better part of the 25%.
+
+What made both cores 1.4 times as fast in the same measurement is not
+the direct core's: Direct3D's delay loop, 38% of the thread before, run
+many iterations at a time (`xd_countdown` here, `xemu_countdown_candidate`
+in the recompiler with CPU Boost).
 
 What is left, largest first: x87/MMX/SSE run directly with their state
-kept in the host's between blocks, which is what the games' hot code
-needs; string instructions; the per-block budget check, which saves and
-restores the flags around it.
+kept in the host's between blocks; string instructions; the per-block
+budget check, which saves and restores the flags around it.

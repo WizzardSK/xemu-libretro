@@ -68,9 +68,12 @@ typedef struct XDConfig {
     XDAddr moved;        /* void (*)(env): XDBlock.pc_guard failed; it does
                             not come back */
     /* The blocks entered by a computed jump: 1 << ret_cache_bits pairs of
-     * 64-bit words, a key and the address of that block's second way in.
-     * A key is the guest address, with the high half of the 64-bit word
-     * before the table above it: changing that word forgets them all. */
+     * 64-bit words, a key and the address of that block's second way in;
+     * then as many for the caller's other blocks (entered once the
+     * guest's state is spilled), a key and the address of the code.
+     * A key is the guest address, with the high half of a 64-bit word
+     * above it: the word XDBlock.ret_id + 1 words before the table.
+     * Changing the words forgets them all. */
     XDAddr ret_cache;
     int ret_cache_bits;
     /* xd_emit_thunks()'s */
@@ -95,6 +98,7 @@ typedef struct XDBlock {
                                   entry and kept so at every exit): it
                                   then leaves through XDConfig.moved */
     XDAddr tb;                 /* the exit value's block pointer */
+    int ret_id;                /* ... under this number (below) */
     int ret_cache;             /* computed jumps look in XDConfig.ret_cache
                                   (the block's kind is the table's) */
     XDStopFn stop;             /* optional: nonzero ends the block before pc */

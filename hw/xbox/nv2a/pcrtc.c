@@ -72,12 +72,9 @@ void pcrtc_write(void *opaque, hwaddr addr, uint64_t val, unsigned int size)
         nv2a_update_irq(d);
 #ifdef LIBRETRO
         if (val & NV_PCRTC_INTR_0_VBLANK) {
-            extern uint64_t xemu_lr_vblanks_raised, xemu_lr_vblanks_acked,
-                xemu_lr_vblank_acks;
+            extern uint64_t xemu_lr_vblanks_raised, xemu_lr_vblanks_acked;
             qatomic_set(&xemu_lr_vblanks_acked,
                         qatomic_read(&xemu_lr_vblanks_raised));
-            /* each one the guest handled (Patch Debug, draw_origin.c) */
-            qatomic_inc(&xemu_lr_vblank_acks);
         }
 #endif
         break;

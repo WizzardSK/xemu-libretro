@@ -115,16 +115,15 @@ static int patch_pass;
 /* Vblank: the reads of a dword holding 2 by the XBE's code during the watch
  * (vCPU thread), and the candidates made of them (under lock) */
 #define DRO_READS 256
-#define DRO_VB_ARMED 8      /* flips watched */
+#define DRO_VB_ARMED 3      /* flips watched */
 typedef struct DroRead {
     uint32_t pc;
     unsigned hits;
 } DroRead;
 static DroRead rd[DRO_READS];
 static int nrd;
-/* vblanks the guest handled and flips its vblank code released, when the
- * watch began (vCPU thread), and when the measure before it began (PFIFO) */
-static uint64_t vb_acks0, vb_incs0, vb_meas_acks, vb_meas_incs;
+static uint64_t vb_start;          /* vblanks raised when the watch began */
+static unsigned vb_flips;          /* flips during it (PFIFO thread) */
 typedef struct DroCand {
     uint32_t pc;
     uint8_t len, orig[8], rep[8];
@@ -138,7 +137,7 @@ static int vb_frames;
 static CPUWatchpoint *vb_wp;
 int nv2a_dro_every_vblank;         /* the game already flips every vblank */
 int nv2a_dro_cands;                /* candidates found, for the screen */
-extern uint64_t xemu_lr_vblank_acks, xemu_lr_flip_increments;
+extern uint64_t xemu_lr_vblanks_raised;
 
 static void lock_once(void)
 {
@@ -385,17 +384,14 @@ static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
         return;
     }
     nrd = 0;
-    vb_acks0 = qatomic_read(&xemu_lr_vblank_acks);
-    vb_incs0 = qatomic_read(&xemu_lr_flip_increments);
+    vb_start = qatomic_read(&xemu_lr_vblanks_raised);
     cpu_watchpoint_trace_hook = dro_read;
     cpu_watchpoint_insert(cs, base, size, BP_MEM_READ | BP_XEMU_TRACE,
                           &vb_wp);
 }
 
 /* the watch over: its reads ranked by how close their count comes to the
- * vblanks the guest handled or the flips it released meanwhile (the watch
- * slows the game down, so these, not the vblanks raised), the new ones added
- * as candidates */
+ * vblanks or the flips it lasted, the new ones added as candidates */
 static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
     if (!vb_wp) {
@@ -403,8 +399,9 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     }
     cpu_watchpoint_remove_by_ref(cs, vb_wp);
     vb_wp = NULL;
-    const unsigned v = qatomic_read(&xemu_lr_vblank_acks) - vb_acks0;
-    const unsigned f = qatomic_read(&xemu_lr_flip_increments) - vb_incs0;
+    const unsigned v = qatomic_read(&xemu_lr_vblanks_raised) - vb_start;
+    const unsigned f = qatomic_read(&vb_flips);
+    qatomic_set(&nv2a_dro_every_vblank, v && f * 4 > v * 3);
     unsigned score[DRO_READS];
     for (int i = 0; i < nrd; i++) {
         const unsigned dv = rd[i].hits > v ? rd[i].hits - v : v - rd[i].hits;
@@ -481,44 +478,23 @@ static void vb_flip(CPUState *cs, int want)
         async_safe_run_on_cpu(cs, vb_apply_on_cpu, RUN_ON_CPU_HOST_INT(want));
     }
     if (vb_state == 1) {
+        qatomic_inc(&vb_flips);
         if (++vb_frames >= DRO_VB_ARMED) {
             vb_state = 2;
             vb_frames = 0;
             async_run_on_cpu(cs, vb_disarm_on_cpu, RUN_ON_CPU_NULL);
         }
-        return;
-    }
-    if (vb_state == 2) {
-        /* watched again while nothing is found */
-        if (qatomic_read(&nv2a_dro_cands) || ++vb_frames < DRO_PAUSE) {
-            return;
-        }
+    } else if (vb_state == 0 && ++vb_frames >= DRO_WARMUP) {
+        vb_state = 1;
+        vb_frames = 0;
+        qatomic_set(&vb_flips, 0);
+        async_run_on_cpu(cs, vb_arm_on_cpu, RUN_ON_CPU_NULL);
+    } else if (vb_state == 2 && !qatomic_read(&nv2a_dro_cands) &&
+               !qatomic_read(&nv2a_dro_every_vblank) &&
+               ++vb_frames >= DRO_PAUSE) {
         vb_state = 0;
-        vb_frames = 0;
+        vb_frames = DRO_WARMUP;
     }
-    /* before a watch, at the game's own speed: whether it presents every
-     * vblank, from the vblanks it handled and the flips it released */
-    if (vb_frames++ == 0) {
-        vb_meas_acks = qatomic_read(&xemu_lr_vblank_acks);
-        vb_meas_incs = qatomic_read(&xemu_lr_flip_increments);
-        return;
-    }
-    if (vb_frames < DRO_WARMUP) {
-        return;
-    }
-    const uint64_t v = qatomic_read(&xemu_lr_vblank_acks) - vb_meas_acks;
-    const uint64_t f = qatomic_read(&xemu_lr_flip_increments) - vb_meas_incs;
-    const bool every = v && f * 4 > v * 3;
-    qatomic_set(&nv2a_dro_every_vblank, every);
-    if (every) {
-        /* nothing to find: measured again after a pause */
-        vb_state = 2;
-        vb_frames = 0;
-        return;
-    }
-    vb_state = 1;
-    vb_frames = 0;
-    async_run_on_cpu(cs, vb_arm_on_cpu, RUN_ON_CPU_NULL);
 }
 
 static bool read_code(uint32_t va, void *buf, size_t len)

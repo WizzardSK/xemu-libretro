@@ -278,8 +278,6 @@ uint64_t xemu_lr_flip_increments;
  * (pcrtc.c), which is where it points the display at the frame it flipped:
  * retro_run takes the picture once the one it raised is handled */
 uint64_t xemu_lr_vblanks_raised, xemu_lr_vblanks_acked;
-/* vblank interrupts the guest acknowledged, one by one (pcrtc.c) */
-uint64_t xemu_lr_vblank_acks;
 #endif
 
 static void nv2a_vga_gfx_update(void *opaque)

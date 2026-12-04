@@ -58,15 +58,17 @@ static XDFault xd_fault;
  * word before the table is the generation its keys carry: a new one
  * forgets every entry, from any thread. */
 #define XD_RET_BITS 14
-static retro_atomic_64_t xd_ret_cache[1 + (2 << XD_RET_BITS)];
-static uint32_t xd_ret_flags;
-static bool xd_ret_flags_set;
+#define XD_RET_IDS 64
+static retro_atomic_64_t xd_ret_cache[XD_RET_IDS + (4 << XD_RET_BITS)];
+static uint32_t xd_ret_flags[XD_RET_IDS];
+static int xd_ret_ids;
 
 /* What the core did, for the tests (xd_stats_report): counted where a
  * block is made or a fault is taken, never where a block runs. */
 static struct {
     uint64_t blocks, insns, refused, maps, dirtied, steps, sites, left;
     uint64_t flushes, kept;
+    uint64_t lookups, lookups_tcg, purges, nocache;
 } xd_stats;
 
 /* Instructions that left their block for TCG: by address, how often.
@@ -491,41 +493,105 @@ static void xd_fault_enter(CPUX86State *env)
     xd_step_tcg(env, (flags & TLB_MMIO) != 0);
 }
 
+void xd_lookup_count(int to_tcg, int cached)
+{
+    xd_stats.lookups++;
+    xd_stats.lookups_tcg += to_tcg;
+    xd_stats.nocache += !cached;
+}
+
+/* The words before the table: for each form of the CPU state's flags
+ * blocks were made for (XD_RET_IDS of them at most; a block's computed
+ * jumps look with their form's), the keys' high half - the generation,
+ * 24 bits, under the form's number. */
+#define XD_RET_W(id) xd_ret_cache[XD_RET_IDS - 1 - (id)]
+#define XD_RET_T(i)  xd_ret_cache[XD_RET_IDS + (i)]
+
+static int xd_ret_id(uint32_t flags, bool make)
+{
+    int i;
+
+    flags &= ~XEMU_TB_CF_ANY;
+    for (i = 0; i < xd_ret_ids; i++) {
+        if (xd_ret_flags[i] == flags) {
+            return i;
+        }
+    }
+    if (!make || xd_ret_ids == XD_RET_IDS) {
+        return -1;
+    }
+    xd_ret_flags[xd_ret_ids] = flags;
+    return xd_ret_ids++;
+}
+
 void xd_ret_cache_purge(void)
 {
-    /* (the generation is the word's high half) */
-    if ((uint32_t)((uint64_t)retro_atomic_fetch_add_64(
-                       &xd_ret_cache[0], (int64_t)1 << 32) >> 32) ==
-        UINT32_MAX) {
+    int id;
+    bool wrapped = false;
+
+    xd_stats.purges++;
+    for (id = 0; id < XD_RET_IDS; id++) {
+        uint64_t was = (uint64_t)retro_atomic_fetch_add_64(
+                           &XD_RET_W(id), (int64_t)1 << 32);
+
+        if (((was >> 32) & 0xFFFFFF) == 0xFFFFFF) {
+            /* (the count went into the number: back out of it) */
+            retro_atomic_store_relaxed_64(&XD_RET_W(id),
+                                          (int64_t)((uint64_t)id << 56));
+            wrapped = true;
+        }
+    }
+    if (wrapped) {
         /* every generation was used once: none of them is left in a key */
         size_t i;
 
-        for (i = 0; i < (size_t)1 << XD_RET_BITS; i++) {
-            retro_atomic_store_relaxed_64(&xd_ret_cache[1 + 2 * i], 0);
+        for (i = 0; i < (size_t)2 << XD_RET_BITS; i++) {
+            retro_atomic_store_relaxed_64(&XD_RET_T(2 * i), 0);
         }
     }
 }
 
 uint64_t xd_ret_cache_generation(void)
 {
-    return (uint64_t)retro_atomic_load_acquire_64(&xd_ret_cache[0]);
+    return (uint64_t)retro_atomic_load_acquire_64(&XD_RET_W(0));
 }
 
 void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
                       const TranslationBlock *tb)
 {
     retro_atomic_64_t *e;
+    int id = xd_ret_id(flags, false);
 
-    if (!tb->xd_entry || pc != xd_block_pc(tb) || !xd_ret_flags_set ||
-        (flags & ~XEMU_TB_CF_ANY) != xd_ret_flags) {
+    if (!tb->xd_entry || pc != xd_block_pc(tb) || id < 0) {
         return;
     }
     /* the code first: a key that matches has its code */
-    e = &xd_ret_cache[1 + 2 * (pc & ((1u << XD_RET_BITS) - 1))];
+    e = &XD_RET_T(2 * (pc & ((1u << XD_RET_BITS) - 1)));
     retro_atomic_store_relaxed_64(&e[0], 0);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)((uintptr_t)tb->tc.ptr +
                                                    tb->xd_entry));
-    retro_atomic_store_release_64(&e[0], (int64_t)(pc | generation));
+    retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +
+                                                   ((uint64_t)id << 56))));
+}
+
+/* The same for a block of TCG's a direct block's computed jump went to:
+ * the table's second half, looked in once the guest's state is the CPU
+ * state's (whose flags are then always in the one form). */
+void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
+                      const TranslationBlock *tb)
+{
+    retro_atomic_64_t *e;
+    int id = xd_ret_id(flags, false);
+
+    if (tb->xd_entry || id < 0) {
+        return;
+    }
+    e = &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) +
+                       (pc & ((1u << XD_RET_BITS) - 1))));
+    retro_atomic_store_relaxed_64(&e[0], 0);
+    retro_atomic_store_relaxed_64(&e[1], (int64_t)(uintptr_t)tb->tc.ptr);
+    retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +
+                                                   ((uint64_t)id << 56))));
 }
 
 static uint8_t *xd_chain_at(TranslationBlock *tb, int n, uint8_t **stub)
@@ -608,8 +674,16 @@ size_t xd_prologue(void *buf, const void *tb_ret)
     xd_cfg.flags_sync = xd_addr(xd_flags_sync);
     xd_cfg.moved = xd_addr(xd_moved);
     xd_cfg.left = xd_addr(xd_left);
-    retro_atomic_store_relaxed_64(&xd_ret_cache[0], (int64_t)1 << 32);
-    xd_cfg.ret_cache = xd_addr(&xd_ret_cache[1]);
+    {
+        int id;
+
+        for (id = 0; id < XD_RET_IDS; id++) {
+            retro_atomic_store_relaxed_64(
+                &XD_RET_W(id), (int64_t)(((uint64_t)id << 56) |
+                                         ((uint64_t)1 << 32)));
+        }
+    }
+    xd_cfg.ret_cache = xd_addr(&XD_RET_T(0));
     xd_cfg.ret_cache_bits = XD_RET_BITS;
     n += xd_emit_thunks(&xd_cfg, (uint8_t *)buf + n,
                         xd_addr((uint8_t *)buf + n));
@@ -763,11 +837,8 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
     b->same_page_only = 1;
     /* a block of a page, not of an address, knows its address from EIP */
     b->pc_guard = (cflags & CF_PCREL) != 0;
-    if (!xd_ret_flags_set) {
-        xd_ret_flags = flags & ~XEMU_TB_CF_ANY;
-        xd_ret_flags_set = true;
-    }
-    b->ret_cache = (flags & ~XEMU_TB_CF_ANY) == xd_ret_flags;
+    b->ret_id = xd_ret_id(flags, true);
+    b->ret_cache = b->ret_id >= 0;
     b->tb = xd_addr(tb);
     b->stop = xd_site_stop;
     return true;
@@ -814,6 +885,11 @@ void xd_stats_report(void)
                     xd_stats.maps, xd_stats.steps, xd_stats.sites,
                     xd_stats.dirtied, xd_stats.left, xd_stats.flushes,
                     xd_stats.kept);
+        info_report("CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
+                    "up (%" PRIu64 " to the recompiler's blocks, %" PRIu64
+                    " not kept), %" PRIu64 " times all forgotten",
+                    xd_stats.lookups, xd_stats.lookups_tcg, xd_stats.nocache,
+                    xd_stats.purges);
     }
 }
 

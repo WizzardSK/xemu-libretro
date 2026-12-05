@@ -422,7 +422,54 @@ bool lr_state_save(void *data, size_t size, Error **errp)
     return ret == 0;
 }
 
+/* The snapshot of RetroArch's undo save just before a load (saved with no
+ * frame since, moments ago) goes, unless the load takes the machine back to
+ * it; whether the load worked or not: a refused load left it, one more than
+ * kept, and the next save or load deleted the snapshot used longest ago for
+ * it (NNshi saw the number jump after a refused load) */
+static void drop_undo_snapshot(BlockDriverState *game, const char *loading)
+{
+    if (game && undo_snap_name[0] &&
+        (!loading || strcmp(undo_snap_name, loading)) &&
+        qatomic_read(&lr_frames) == undo_snap_frames &&
+        g_get_real_time() - undo_snap_us < LR_UNDO_SAVE_US) {
+        Error *err = NULL;
+        int dret;
+        {
+            GRAPH_RDLOCK_GUARD_MAINLOOP();
+            dret = bdrv_snapshot_delete(game, NULL, undo_snap_name, &err);
+        }
+        if (dret < 0) {
+            error_free(err);
+        } else {
+            lr_state_log("[xemu] game cache snapshot %s deleted (made by "
+                         "RetroArch's undo save right before this load)\n",
+                         undo_snap_name);
+            if (!strcmp(disk_snap_name, undo_snap_name)) {
+                disk_snap_name[0] = '\0';
+            }
+        }
+    }
+    undo_snap_name[0] = '\0';
+}
+
+void lr_state_load_refused(void)
+{
+    drop_undo_snapshot(lr_game_disk(), NULL);
+}
+
+static bool state_load(const void *data, size_t size, Error **errp);
+
 bool lr_state_load(const void *data, size_t size, Error **errp)
+{
+    if (state_load(data, size, errp)) {
+        return true;
+    }
+    drop_undo_snapshot(lr_game_disk(), NULL);
+    return false;
+}
+
+static bool state_load(const void *data, size_t size, Error **errp)
 {
     MigrationIncomingState *mis = migration_incoming_get_current();
     LRStateHeader hdr;
@@ -492,24 +539,7 @@ bool lr_state_load(const void *data, size_t size, Error **errp)
         disk_snapshot_used(disk_name);
         /* the snapshot of RetroArch's undo save just before this load:
          * saved with no frame since, moments ago */
-        if (undo_snap_name[0] && strcmp(undo_snap_name, disk_name) &&
-            qatomic_read(&lr_frames) == undo_snap_frames &&
-            g_get_real_time() - undo_snap_us < LR_UNDO_SAVE_US) {
-            Error *err = NULL;
-            int dret;
-            {
-                GRAPH_RDLOCK_GUARD_MAINLOOP();
-                dret = bdrv_snapshot_delete(game, NULL, undo_snap_name, &err);
-            }
-            if (dret < 0) {
-                error_free(err);
-            } else {
-                lr_state_log("[xemu] game cache snapshot %s deleted (made by "
-                             "RetroArch's undo save right before this "
-                             "load)\n", undo_snap_name);
-            }
-        }
-        undo_snap_name[0] = '\0';
+        drop_undo_snapshot(game, disk_name);
         disk_snapshots_trim(game, LR_DISK_SNAPSHOTS, disk_name);
         disk_snapshots_note(game, disk_name, "loaded", false);
     }

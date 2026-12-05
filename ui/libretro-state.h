@@ -11,6 +11,9 @@ size_t lr_state_size(void);
 /* The emulation thread, under the BQL */
 bool lr_state_save(void *data, size_t size, Error **errp);
 bool lr_state_load(const void *data, size_t size, Error **errp);
+/* A load refused before lr_state_load: drops the snapshot of RetroArch's
+ * undo save made just before it */
+void lr_state_load_refused(void);
 /* What the last save or load did with the game cache's snapshots, for a
  * notification ("" when the state has none); read after either returns */
 extern char lr_state_note[160];

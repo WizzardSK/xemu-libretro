@@ -201,6 +201,7 @@ enum {
     SNAPSHOT_NONE = 0,
     SNAPSHOT_SAVE,
     SNAPSHOT_LOAD,
+    SNAPSHOT_LOAD_REFUSED,
 };
 static volatile int snapshot_request = SNAPSHOT_NONE;
 static void load_pending_state(void);
@@ -2582,6 +2583,9 @@ static void *emu_thread_func(void *opaque)
                 ok = lr_state_save(snapshot_buf, snapshot_len, &snap_err);
             } else if (req == SNAPSHOT_LOAD) {
                 ok = lr_state_load(snapshot_buf, snapshot_len, &snap_err);
+            } else if (req == SNAPSHOT_LOAD_REFUSED) {
+                lr_state_load_refused();
+                ok = true;
             }
             snapshot_error[0] = '\0';
             if (!ok && snap_err) {
@@ -5451,6 +5455,7 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
     if (hdd_recently_written()) {
         hdd_save_refused = false;
         hdd_guard_notify("loaded");
+        snapshot_dispatch(SNAPSHOT_LOAD_REFUSED, NULL, 0, 5000);
         return false;
     }
     if (!snapshot_dispatch(SNAPSHOT_LOAD, (void *)data, size, 30000)) {

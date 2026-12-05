@@ -1751,6 +1751,20 @@ static void resolve_unit_sampler(PGRAPHState *pg, int texture_idx,
      * image key, as on GL: one image serves every sampler it is read with. */
     r->texture_unit_sampler[texture_idx] = sampler_cache_get(
         pg, state, filter, address, border_color_pack32, max_anisotropy);
+
+    if (qatomic_read(&nv2a_prof_surf_on)) {
+        TextureBinding *b = r->texture_bindings[texture_idx];
+        int src = !b->from_surface ? 0 : b->s2t_borrowed ? 2 :
+                  state->cubemap ? 3 : 1;
+        nv2a_tex_bind_note(texture_idx,
+            (uint32_t)pgraph_get_texture_phys_addr(pg, texture_idx),
+            (uint32_t)pgraph_get_texture_length(pg, (TextureShape *)state),
+            state->color_format,
+            state->width, state->height, state->levels,
+            state->min_mipmap_level, state->max_mipmap_level,
+            kelvin_color_format_info_map[state->color_format].linear,
+            filter, address, src, b->seq, (uint32_t)pg->frame_time);
+    }
 }
 
 /* Every input comes from the shape and the four sampler registers. */

@@ -449,6 +449,48 @@ void nv2a_surf_evict_note(const char *why, uint32_t addr, unsigned w,
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
+typedef struct TexBind {
+    int unit, src;
+    uint32_t addr, len, filter, address;
+    unsigned fmt, w, h, levels, min_mip, max_mip;
+    bool linear;
+    uint64_t seq, count;
+    uint32_t first_frame, last_frame;
+} TexBind;
+static TexBind tex_bind[96];
+static int tex_bind_n;
+
+void nv2a_tex_bind_note(int unit, uint32_t addr, uint32_t len, unsigned fmt,
+                        unsigned w, unsigned h, unsigned levels,
+                        unsigned min_mip, unsigned max_mip, bool linear,
+                        uint32_t filter, uint32_t address, int src,
+                        uint64_t seq, uint32_t frame)
+{
+    if (!qatomic_read(&nv2a_prof_surf_on)) {
+        return;
+    }
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < tex_bind_n; i++) {
+        TexBind *e = &tex_bind[i];
+        if (e->unit == unit && e->addr == addr && e->len == len &&
+            e->fmt == fmt && e->w == w && e->h == h && e->levels == levels &&
+            e->filter == filter && e->address == address && e->src == src &&
+            e->seq == seq) {
+            e->count++;
+            e->last_frame = frame;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (tex_bind_n < (int)ARRAY_SIZE(tex_bind)) {
+        tex_bind[tex_bind_n++] = (TexBind){
+            unit, src, addr, len, filter, address, fmt, w, h, levels,
+            min_mip, max_mip, linear, seq, 1, frame, frame };
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
 void nv2a_s2t_miss_reset(void)
 {
     s2t_miss_lock_once();
@@ -460,6 +502,7 @@ void nv2a_s2t_miss_reset(void)
     surf_1x_n = 0;
     surf_handoff_n = 0;
     blit_note_n = 0;
+    tex_bind_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
@@ -493,6 +536,24 @@ void nv2a_s2t_miss_dump(FILE *f)
                 e->surf_addr, e->surf_size, e->sfmt,
                 e->color ? "color" : "zeta", e->swizzle ? " swizzled" : "",
                 e->sw, e->sh, e->spitch, e->sbpp);
+    }
+    if (qatomic_read(&nv2a_prof_surf_on)) {
+        static const char *const srcs[] = { "RAM", "copy of target",
+                                            "target in place", "cube" };
+        fprintf(f, "# textures bound (count over the run; unit, address+"
+                   "length, format, size, levels and mip range, linear, "
+                   "TEXFILTER and TEXADDRESS registers, source, node seq, "
+                   "first-last frame)%s\n", tex_bind_n ? "" : ": none");
+        for (int i = 0; i < tex_bind_n; i++) {
+            TexBind *e = &tex_bind[i];
+            fprintf(f, "tex-bind %" PRIu64 " unit %d %08x+%x fmt %02x %ux%u "
+                       "levels %u mip %u-%u%s filter %08x address %08x %s "
+                       "seq %" PRIu64 " frames %u-%u\n",
+                    e->count, e->unit, e->addr, e->len, e->fmt, e->w, e->h,
+                    e->levels, e->min_mip, e->max_mip,
+                    e->linear ? " linear" : "", e->filter, e->address,
+                    srcs[e->src & 3], e->seq, e->first_frame, e->last_frame);
+        }
     }
     if (qatomic_read(&nv2a_prof_surf_on) && !surf_site_n) {
         fprintf(f, "# surface downloads and uploads: none\n");

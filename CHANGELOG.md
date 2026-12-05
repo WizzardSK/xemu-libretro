@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Debug > Profiler: Surface Downloads and Uploads also lists the textures bound: unit, address, format, size, mip levels, the filter and wrap registers and whether the texture came from RAM or a render target (NNshi: in LotR: The Return of the King a texture is sampled clamped and without mipmaps the first time, and right after loading a state wrapped with them).
 - Savestates: every game cache snapshot is kept, none deleted as the oldest, so a state stays loadable whatever slots are used (NNshi). Only the snapshot RetroArch's undo save makes right before a load is deleted by that load, also when the load is refused, so Undo Load State is refused.
 - R: Racing Evolution: the Internal Resolution Scale is no longer set again 2 s after the game starts. That worked around frames the game drew at native resolution; with its frame now taken from the render target on the GPU (above), it upscales without it (NNshi).
 - A render target sampled as a texture larger than itself at its start, with its pitch (R: Racing Evolution draws its frame at 512x448 and samples it as 640x480) is taken from the render target on the GPU at the internal resolution, what the target does not cover black. It was read down to RAM at 1x and uploaded, so the game's transitions lost the resolution scale (NNshi).

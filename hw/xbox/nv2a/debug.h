@@ -212,6 +212,15 @@ void nv2a_blit_cpu_note(int why, unsigned op, uint32_t src, unsigned sw,
                         unsigned sh, bool sswz, uint32_t dst, unsigned dw,
                         unsigned dh, bool dswz, unsigned w, unsigned h,
                         unsigned bpp);
+/* With the surface list on: a texture bound to a unit (counted per distinct
+ * unit, texture and sampler state; src 0 RAM, 1 copied from a render target,
+ * 2 a render target read in place, 3 cube built from targets) - which
+ * sampler a draw got (LotR, NNshi) */
+void nv2a_tex_bind_note(int unit, uint32_t addr, uint32_t len, unsigned fmt,
+                        unsigned w, unsigned h, unsigned levels,
+                        unsigned min_mip, unsigned max_mip, bool linear,
+                        uint32_t filter, uint32_t address, int src,
+                        uint64_t seq, uint32_t frame);
 void nv2a_s2t_miss_dump(FILE *f);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);

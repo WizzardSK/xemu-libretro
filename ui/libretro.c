@@ -4881,6 +4881,7 @@ RETRO_API void retro_run(void)
     }
 
     run_count++;
+    lr_state_frame();
     /* the 300-run lines only while Profiler (F10) is on (NNshi): a frame
      * presentation benchmark switched with it */
     const bool frame_log = __atomic_load_n(&opt_internal_fps, __ATOMIC_RELAXED);

@@ -2192,6 +2192,11 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
     NV2A_VK_DPRINTF("Cache miss");
 
+    /* A node rebuilt in place (its borrowed surface image released above,
+     * or evicted resources) is a new instance: without a new seq,
+     * bind_textures saw the same node and seq and kept the descriptors of
+     * the image it had before (LotR RotK, NNshi). */
+    snode->seq = ++r->texture_binding_seq;
     memcpy(&snode->key, &key, sizeof(key));
     snode->current_layout = VK_IMAGE_LAYOUT_UNDEFINED;
     snode->possibly_dirty = false;

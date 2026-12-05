@@ -175,6 +175,11 @@ typedef struct PGRAPHRenderer {
     } ops;
 } PGRAPHRenderer;
 
+typedef struct PGRAPHSavedTarget {
+    uint64_t addr;
+    uint32_t pitch, width, height;
+} PGRAPHSavedTarget;
+
 typedef struct PGRAPHState {
     QemuMutex lock;
     QemuMutex renderer_lock;
@@ -224,6 +229,16 @@ typedef struct PGRAPHState {
     /* NV097_SET_TWO_SIDE_LIGHT_EN (0x17C4): hardware register mapping
      * unknown, tracked as state like texture_matrix_enable. */
     bool two_side_light_en;
+
+    /* The color targets' sizes at the last save (render thread), and on a
+     * load those of the snapshot: a target is sized by the clip of the
+     * draw that creates it, so after a load the first draw, often clipped
+     * to the picture inside a letterboxed frame, would create a smaller
+     * target than the game had (LotR: 608x464 instead of 640x480). A
+     * target recreated at the same place takes its saved size once. */
+#define PGRAPH_SAVED_TARGETS 16
+    PGRAPHSavedTarget saved_target[PGRAPH_SAVED_TARGETS];
+    uint32_t saved_target_count;
     /* NV097_SET_LINE_WIDTH (0x0380): hardware register mapping unknown,
      * tracked as state. Units are 1/8 pixel:
      * D3DDevice_SetRenderState_LineWidth emits

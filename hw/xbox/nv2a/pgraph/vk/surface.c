@@ -619,6 +619,22 @@ void pgraph_vk_download_dirty_surfaces(NV2AState *d)
         pgraph_vk_surface_download_if_dirty(d, surface);
     }
 
+    /* the color targets' sizes, for the snapshot (pgraph.h) */
+    PGRAPHState *pg = &d->pgraph;
+    pg->saved_target_count = 0;
+    QTAILQ_FOREACH(surface, &r->surfaces, entry) {
+        if (pg->saved_target_count == PGRAPH_SAVED_TARGETS) {
+            break;
+        }
+        if (surface->color && !surface->swizzle) {
+            unsigned int i = pg->saved_target_count++;
+            pg->saved_target[i].addr = surface->vram_addr;
+            pg->saved_target[i].pitch = surface->pitch;
+            pg->saved_target[i].width = surface->width;
+            pg->saved_target[i].height = surface->height;
+        }
+    }
+
     qatomic_set(&r->download_dirty_surfaces_pending, false);
     qemu_event_set(&r->dirty_surfaces_download_complete);
 }
@@ -2587,6 +2603,25 @@ static void populate_surface_binding_target(NV2AState *d, bool color,
             height += pg->surface_shape.clip_y;
         }
         pgraph_bound_surface_to_format(pg, &width, &height);
+        /* After a load, a target recreated where the snapshot had a
+         * larger one takes that size, once (pgraph.h, saved_target). */
+        if (color && pg->saved_target_count &&
+            pg->surface_type != NV097_SET_SURFACE_FORMAT_TYPE_SWIZZLE &&
+            !xemu_lr_off("saved")) {
+            hwaddr addr = nv_dma_load(d, pg->dma_color).address +
+                          pg->surface_color.offset;
+            for (unsigned int i = 0; i < pg->saved_target_count; i++) {
+                if (pg->saved_target[i].addr == addr &&
+                    pg->saved_target[i].pitch == pg->surface_color.pitch &&
+                    pg->saved_target[i].width >= width &&
+                    pg->saved_target[i].height >= height) {
+                    width = pg->saved_target[i].width;
+                    height = pg->saved_target[i].height;
+                    pg->saved_target[i].addr = ~0ULL;
+                    break;
+                }
+            }
+        }
     } else {
         width = r->color_binding->width;
         height = r->color_binding->height;

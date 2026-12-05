@@ -560,6 +560,7 @@ static int nv2a_pre_load(void *opaque)
     nv2a_lock_fifo(d);
     /* Off unless the snapshot says otherwise (vmstate_nv2a_two_side). */
     d->pgraph.two_side_light_en = false;
+    d->pgraph.saved_target_count = 0;
     return 0;
 }
 
@@ -602,6 +603,41 @@ static const VMStateDescription vmstate_nv2a_two_side = {
     .needed = nv2a_two_side_needed,
     .fields = (const VMStateField[]) {
         VMSTATE_BOOL(pgraph.two_side_light_en, NV2AState),
+        VMSTATE_END_OF_LIST()
+    },
+};
+
+static bool nv2a_saved_targets_needed(void *opaque)
+{
+    NV2AState *d = opaque;
+    return d->pgraph.saved_target_count > 0;
+}
+
+static const VMStateDescription vmstate_nv2a_saved_target = {
+    .name = "nv2a/saved-target",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT64(addr, PGRAPHSavedTarget),
+        VMSTATE_UINT32(pitch, PGRAPHSavedTarget),
+        VMSTATE_UINT32(width, PGRAPHSavedTarget),
+        VMSTATE_UINT32(height, PGRAPHSavedTarget),
+        VMSTATE_END_OF_LIST()
+    },
+};
+
+/* The color targets' sizes (pgraph.h, saved_target) */
+static const VMStateDescription vmstate_nv2a_saved_targets = {
+    .name = "nv2a/saved-targets",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .needed = nv2a_saved_targets_needed,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT32(pgraph.saved_target_count, NV2AState),
+        VMSTATE_STRUCT_ARRAY(pgraph.saved_target, NV2AState,
+                             PGRAPH_SAVED_TARGETS, 1,
+                             vmstate_nv2a_saved_target,
+                             PGRAPHSavedTarget),
         VMSTATE_END_OF_LIST()
     },
 };
@@ -736,6 +772,7 @@ static const VMStateDescription vmstate_nv2a = {
     },
     .subsections = (const VMStateDescription * const []) {
         &vmstate_nv2a_two_side,
+        &vmstate_nv2a_saved_targets,
         NULL
     },
 };

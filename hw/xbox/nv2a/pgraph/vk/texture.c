@@ -1752,6 +1752,10 @@ static void resolve_unit_sampler(PGRAPHState *pg, int texture_idx,
     r->texture_unit_sampler[texture_idx] = sampler_cache_get(
         pg, state, filter, address, border_color_pack32, max_anisotropy);
 
+    r->texture_unit_sampler_regs[texture_idx][0] =
+        pgraph_reg_r(pg, NV_PGRAPH_TEXFILTER0 + texture_idx * 4);
+    r->texture_unit_sampler_regs[texture_idx][1] = address;
+
     if (qatomic_read(&nv2a_prof_surf_on)) {
         TextureBinding *b = r->texture_bindings[texture_idx];
         int src = !b->from_surface ? 0 : b->s2t_borrowed ? 2 :

@@ -221,6 +221,14 @@ void nv2a_tex_bind_note(int unit, uint32_t addr, uint32_t len, unsigned fmt,
                         unsigned min_mip, unsigned max_mip, bool linear,
                         uint32_t filter, uint32_t address, int src,
                         uint64_t seq, uint32_t frame);
+/* With the surface list on: a draw whose descriptor set does not hold what
+ * the unit's registers ask for (why: 1 the sampler in the set was resolved
+ * from other filter/wrap registers, 2 the set holds another texture node,
+ * 4 the unit's own sampler is stale too); the registers now and those of
+ * the sampler in the set, whether the unit was marked dirty */
+void nv2a_stale_sampler_note(int unit, int why, uint32_t addr, uint32_t filter,
+                             uint32_t address, uint32_t set_filter,
+                             uint32_t set_address, bool dirty, uint32_t frame);
 void nv2a_s2t_miss_dump(FILE *f);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);

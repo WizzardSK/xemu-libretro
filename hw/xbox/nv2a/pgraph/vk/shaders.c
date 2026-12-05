@@ -212,6 +212,9 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
         VkSampler smp = r->texture_unit_sampler[i] ?
                             r->texture_unit_sampler[i] :
                             r->texture_bindings[i]->sampler;
+        r->written_sampler_regs[i][0] = r->texture_unit_sampler_regs[i][0];
+        r->written_sampler_regs[i][1] = r->texture_unit_sampler_regs[i][1];
+        r->written_seq[i] = r->texture_bindings[i]->seq;
         image_infos[i] = (VkDescriptorImageInfo){
             .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
             .imageView = r->texture_bindings[i]->image_view,

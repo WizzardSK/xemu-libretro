@@ -457,7 +457,46 @@ typedef struct TexBind {
     uint64_t seq, count;
     uint32_t first_frame, last_frame;
 } TexBind;
-static TexBind tex_bind[96];
+static TexBind tex_bind[512];
+
+typedef struct StaleSampler {
+    int unit, why;
+    uint32_t addr, filter, address, set_filter, set_address;
+    bool dirty;
+    uint64_t count;
+    uint32_t first_frame, last_frame;
+} StaleSampler;
+static StaleSampler stale_sampler[64];
+static int stale_sampler_n;
+
+void nv2a_stale_sampler_note(int unit, int why, uint32_t addr, uint32_t filter,
+                             uint32_t address, uint32_t set_filter,
+                             uint32_t set_address, bool dirty, uint32_t frame)
+{
+    if (!qatomic_read(&nv2a_prof_surf_on)) {
+        return;
+    }
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < stale_sampler_n; i++) {
+        StaleSampler *e = &stale_sampler[i];
+        if (e->unit == unit && e->why == why && e->addr == addr &&
+            e->filter == filter && e->address == address &&
+            e->set_filter == set_filter && e->set_address == set_address &&
+            e->dirty == dirty) {
+            e->count++;
+            e->last_frame = frame;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (stale_sampler_n < (int)ARRAY_SIZE(stale_sampler)) {
+        stale_sampler[stale_sampler_n++] = (StaleSampler){
+            unit, why, addr, filter, address, set_filter, set_address, dirty,
+            1, frame, frame };
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
 static int tex_bind_n;
 
 void nv2a_tex_bind_note(int unit, uint32_t addr, uint32_t len, unsigned fmt,
@@ -503,6 +542,7 @@ void nv2a_s2t_miss_reset(void)
     surf_handoff_n = 0;
     blit_note_n = 0;
     tex_bind_n = 0;
+    stale_sampler_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
@@ -544,6 +584,20 @@ void nv2a_s2t_miss_dump(FILE *f)
                    "length, format, size, levels and mip range, linear, "
                    "TEXFILTER and TEXADDRESS registers, source, node seq, "
                    "first-last frame)%s\n", tex_bind_n ? "" : ": none");
+        fprintf(f, "# draws whose descriptor set does not match the unit's "
+                   "registers (count; unit, why: 1 sampler from other "
+                   "registers, 2 other texture, 4 unit sampler stale; "
+                   "texture address, filter/address now, filter/address of "
+                   "the sampler in the set, unit dirty, first-last frame)%s\n",
+                stale_sampler_n ? "" : ": none");
+        for (int i = 0; i < stale_sampler_n; i++) {
+            StaleSampler *e = &stale_sampler[i];
+            fprintf(f, "stale-sampler %" PRIu64 " unit %d why %d %08x "
+                       "now %08x/%08x set %08x/%08x%s frames %u-%u\n",
+                    e->count, e->unit, e->why, e->addr, e->filter,
+                    e->address, e->set_filter, e->set_address,
+                    e->dirty ? " dirty" : "", e->first_frame, e->last_frame);
+        }
         for (int i = 0; i < tex_bind_n; i++) {
             TexBind *e = &tex_bind[i];
             fprintf(f, "tex-bind %" PRIu64 " unit %d %08x+%x fmt %02x %ux%u "

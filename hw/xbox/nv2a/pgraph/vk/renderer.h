@@ -688,6 +688,12 @@ typedef struct PGRAPHVkState {
     /* Split samplers: sampler state leaves the image cache key; each
      * unit's sampler is resolved at bind time. */
     VkSampler texture_unit_sampler[NV2A_MAX_TEXTURES];
+    /* Profiler (surface list): the game's filter and wrap registers each
+     * unit's sampler was resolved from, and those in the descriptor set
+     * last written (LotR sampled with another unit's sampler, NNshi) */
+    uint32_t texture_unit_sampler_regs[NV2A_MAX_TEXTURES][2];
+    uint32_t written_sampler_regs[NV2A_MAX_TEXTURES][2];
+    uint64_t written_seq[NV2A_MAX_TEXTURES];
     /* The renderer's samplers: a handful of distinct sampler states per
      * game, tiny objects, never evicted (destroyed at finalize). */
     struct {

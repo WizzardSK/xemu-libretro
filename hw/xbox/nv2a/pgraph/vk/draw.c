@@ -2577,6 +2577,37 @@ static void bind_descriptor_sets(PGRAPHState *pg)
     PGRAPHVkState *r = pg->vk_renderer_state;
     assert(r->descriptor_set_index >= 1);
 
+    /* Profiler: a draw whose descriptor set holds a sampler other than the
+     * game's registers ask for, or another texture than the unit's binding */
+    if (qatomic_read(&nv2a_prof_surf_on)) {
+        for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
+            if (!pgraph_is_texture_enabled(pg, i) || !r->texture_bindings[i]) {
+                continue;
+            }
+            uint32_t f = pgraph_reg_r(pg, NV_PGRAPH_TEXFILTER0 + i * 4);
+            uint32_t a = pgraph_reg_r(pg, NV_PGRAPH_TEXADDRESS0 + i * 4);
+            int why = 0;
+            if (f != r->written_sampler_regs[i][0] ||
+                a != r->written_sampler_regs[i][1]) {
+                why |= 1;
+            }
+            if (r->texture_bindings[i]->seq != r->written_seq[i]) {
+                why |= 2;
+            }
+            if (f != r->texture_unit_sampler_regs[i][0] ||
+                a != r->texture_unit_sampler_regs[i][1]) {
+                why |= 4;
+            }
+            if (why) {
+                nv2a_stale_sampler_note(
+                    i, why, (uint32_t)pgraph_get_texture_phys_addr(pg, i),
+                    f, a, r->written_sampler_regs[i][0],
+                    r->written_sampler_regs[i][1],
+                    pg->texture_dirty[i], (uint32_t)pg->frame_time);
+            }
+        }
+    }
+
     vkCmdBindDescriptorSets(r->command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                             r->pipeline_binding->layout, 0, 1,
                             &r->descriptor_sets[r->descriptor_set_index - 1], 0,

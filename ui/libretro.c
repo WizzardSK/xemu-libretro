@@ -211,7 +211,6 @@ static void *snapshot_buf;
 static size_t snapshot_len;
 static volatile bool snapshot_done = false;
 static volatile bool snapshot_result = false;
-static char snapshot_error[256]; /* why the last save or load failed */
 /* The emu thread posts it when it has handled a snapshot request. QEMU's
  * semaphore rather than a Win32 event, so it builds everywhere. */
 static QemuSemaphore snapshot_done_sem;
@@ -2587,15 +2586,10 @@ static void *emu_thread_func(void *opaque)
                 lr_state_load_refused();
                 ok = true;
             }
-            snapshot_error[0] = '\0';
             if (!ok && snap_err) {
                 LRLOG_ERROR("[xemu] savestate %s failed: %s\n",
                             req == SNAPSHOT_SAVE ? "save" : "load",
                             error_get_pretty(snap_err));
-                snprintf(snapshot_error, sizeof(snapshot_error),
-                         "State not %s: %s",
-                         req == SNAPSHOT_SAVE ? "saved" : "loaded",
-                         error_get_pretty(snap_err));
                 error_free(snap_err);
             }
 
@@ -4176,19 +4170,6 @@ void xemu_lr_renderdoc_flip(void)
     }
 }
 
-void lr_state_log(const char *fmt, ...)
-{
-    if (!log_cb) {
-        return;
-    }
-    va_list ap;
-    va_start(ap, fmt);
-    char *line = g_strdup_vprintf(fmt, ap);
-    va_end(ap);
-    log_cb(RETRO_LOG_INFO, "%s", line);
-    g_free(line);
-}
-
 static void lr_notify(const char *text, int ms)
 {
     struct retro_message_ext msg = {
@@ -4210,8 +4191,7 @@ static void lr_notify(const char *text, int ms)
     }
 }
 
-/* A content refused at load, or a state at its load: the reason as a
- * notification and in the log */
+/* A content refused at load: the reason as a notification and in the log */
 static void load_refused(const char *text)
 {
     struct retro_message_ext msg = {
@@ -5460,15 +5440,7 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
     }
     if (!snapshot_dispatch(SNAPSHOT_LOAD, (void *)data, size, 30000)) {
         LRLOG_INFO("[xemu] retro_unserialize: load failed\n");
-        /* RetroArch says only that the slot was loaded, whatever the core
-         * returns (NNshi) */
-        if (snapshot_error[0]) {
-            load_refused(snapshot_error);
-        }
         return false;
-    }
-    if (lr_state_note[0]) {
-        lr_notify(lr_state_note, 4000);
     }
     return true;
 }

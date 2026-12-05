@@ -106,81 +106,6 @@ static bool disk_snapshot_exists(BlockDriverState *bs, const char *name)
     return bdrv_snapshot_find(bs, &sn, name) >= 0;
 }
 
-char lr_state_note[160];
-
-/* The core's snapshots of the cache image, oldest first; *n of them */
-static QEMUSnapshotInfo *disk_snapshots_list(BlockDriverState *bs, int *n)
-{
-    QEMUSnapshotInfo *sn = NULL;
-    int all;
-    {
-        GRAPH_RDLOCK_GUARD_MAINLOOP();
-        all = bdrv_snapshot_list(bs, &sn);
-    }
-    int k = 0;
-    for (int i = 0; i < all; i++) {
-        if (!strncmp(sn[i].name, LR_DISK_PREFIX, strlen(LR_DISK_PREFIX))) {
-            sn[k++] = sn[i];
-        }
-    }
-    for (int i = 1; i < k; i++) {
-        for (int j = i; j > 0 &&
-             (sn[j].date_sec < sn[j - 1].date_sec ||
-              (sn[j].date_sec == sn[j - 1].date_sec &&
-               sn[j].date_nsec < sn[j - 1].date_nsec)); j--) {
-            QEMUSnapshotInfo t = sn[j];
-            sn[j] = sn[j - 1];
-            sn[j - 1] = t;
-        }
-    }
-    *n = k;
-    return sn;
-}
-
-static void disk_snapshot_time(const QEMUSnapshotInfo *sn, char *buf,
-                               size_t len)
-{
-    time_t t = sn->date_sec;
-    struct tm tm;
-    localtime_r(&t, &tm);
-    strftime(buf, len, "%H:%M:%S", &tm);
-}
-
-/* Debugging lost snapshots (NNshi): which of the kept ones a state names,
- * numbered from the oldest, into lr_state_note, and every kept one into the
- * log. what: "saved", "loaded" */
-static void disk_snapshots_note(BlockDriverState *bs, const char *name,
-                                const char *what, bool made)
-{
-    int n = 0, at = 0;
-    QEMUSnapshotInfo *sn = disk_snapshots_list(bs, &n);
-    char when[16] = "?";
-    GString *all = g_string_new(NULL);
-
-    for (int i = 0; i < n; i++) {
-        char t[16];
-        disk_snapshot_time(&sn[i], t, sizeof(t));
-        g_string_append_printf(all, " #%d %s (%s)", i + 1, sn[i].name, t);
-        if (!strcmp(sn[i].name, name)) {
-            at = i + 1;
-            memcpy(when, t, sizeof(when));
-        }
-    }
-    if (at) {
-        snprintf(lr_state_note, sizeof(lr_state_note),
-                 "State %s: game cache snapshot #%d of %d (%s, made %s)",
-                 what, at, n, made ? "new" : "existing", when);
-    } else {
-        snprintf(lr_state_note, sizeof(lr_state_note),
-                 "State %s: its game cache snapshot %s is not among the %d "
-                 "the cache image has", what, name, n);
-    }
-    lr_state_log("[xemu] %s; the state names %s; all, oldest first:%s\n",
-                 lr_state_note, name, all->str);
-    g_string_free(all, true);
-    g_free(sn);
-}
-
 /* The name for this state's snapshot of the cache image, made now if the
  * disk was written since the last one; false on failure (errp) */
 static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
@@ -193,7 +118,6 @@ static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
         disk_snapshot_exists(bs, disk_snap_name)) {
         memcpy(name, disk_snap_name, LR_DISK_NAME_LEN);
         undo_snap_name[0] = '\0';
-        disk_snapshots_note(bs, name, "saved", false);
         return true;
     }
 
@@ -223,7 +147,6 @@ static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
     memcpy(disk_snap_name, name, LR_DISK_NAME_LEN);
     disk_snap_write_us = last_write;
     disk_snap_bs = bs;
-    disk_snapshots_note(bs, name, "saved", true);
     return true;
 }
 
@@ -265,7 +188,6 @@ bool lr_state_save(void *data, size_t size, Error **errp)
     size_t stream_len = 0;
     int ret, ret2;
 
-    lr_state_note[0] = '\0';
     if (size < sizeof(hdr)) {
         error_setg(errp, "no room for the state's header");
         return false;
@@ -362,9 +284,6 @@ static void drop_undo_snapshot(BlockDriverState *game, const char *loading)
         if (dret < 0) {
             error_free(err);
         } else {
-            lr_state_log("[xemu] game cache snapshot %s deleted (made by "
-                         "RetroArch's undo save right before this load)\n",
-                         undo_snap_name);
             if (!strcmp(disk_snap_name, undo_snap_name)) {
                 disk_snap_name[0] = '\0';
             }
@@ -399,7 +318,6 @@ static bool state_load(const void *data, size_t size, Error **errp)
     uint64_t len;
     int ret;
 
-    lr_state_note[0] = '\0';
     if (size < sizeof(hdr)) {
         error_setg(errp, "not a state of this core");
         return false;
@@ -435,7 +353,6 @@ static bool state_load(const void *data, size_t size, Error **errp)
             return false;
         }
         if (!disk_snapshot_exists(game, disk_name)) {
-            disk_snapshots_note(game, disk_name, "not loaded", false);
             error_setg(errp, "the game cache's snapshot of this state is "
                        "gone (the cache image was deleted)");
             return false;
@@ -458,7 +375,6 @@ static bool state_load(const void *data, size_t size, Error **errp)
         /* the snapshot of RetroArch's undo save just before this load:
          * saved with no frame since, moments ago */
         drop_undo_snapshot(game, disk_name);
-        disk_snapshots_note(game, disk_name, "loaded", false);
     }
     qemu_system_reset(SHUTDOWN_CAUSE_SNAPSHOT_LOAD);
 

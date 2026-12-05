@@ -1262,9 +1262,9 @@ static bool check_surface_to_texture_at(const SurfaceBinding *surface,
         ((x0 || y0) && !linear_color)) {
         return false;
     }
-    bool subrect = linear_color && x0 + shape->width <= surface->width &&
+    bool subrect = !xemu_lr_off("subrect") && linear_color && x0 + shape->width <= surface->width &&
                    y0 + shape->height <= surface->height;
-    bool superrect = linear_color && !x0 && !y0 &&
+    bool superrect = !xemu_lr_off("subrect") && linear_color && !x0 && !y0 &&
                      shape->width >= surface->width &&
                      shape->height >= surface->height;
     if ((!surface->swizzle && surface->pitch != shape->pitch) ||
@@ -1979,7 +1979,8 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     /* No live target here: a parked image still ahead of the RAM serves
      * instead of a writeback (pgraph_vk_surface_get_parked). */
     bool s2t_parked = false;
-    if (!surface && state.levels == 1 && !state.cubemap) {
+    if (!surface && state.levels == 1 && !state.cubemap &&
+        !xemu_lr_off("parked")) {
         SurfaceBinding *ps = pgraph_vk_surface_get_parked(
             d, texture_vram_offset, texture_length);
         if (ps && ps->color &&
@@ -2232,7 +2233,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     /* In-place sampling: in place for the class the copy serves, minus
      * feedback, with the surface's exact VkFormat (no MUTABLE_FORMAT). */
     bool s2t_borrow =
-        surface_to_texture &&
+        !xemu_lr_off("borrow") && surface_to_texture &&
         surface != r->color_binding &&
         /* a parked image may be recycled; a part is copied, not aliased */
         !s2t_parked &&

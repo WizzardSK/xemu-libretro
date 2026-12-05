@@ -33,6 +33,19 @@ typedef struct SurfaceShape {
     unsigned int anti_aliasing;
 } SurfaceShape;
 
+/* Diagnostics (LotR, NNshi): XEMU_LR_OFF="memo,parked,borrow,subrect"
+ * turns those paths off, to find which one the bug is in */
+static inline bool xemu_lr_off(const char *what)
+{
+    static const char *v;
+    static bool read;
+    if (!read) {
+        v = getenv("XEMU_LR_OFF");
+        read = true;
+    }
+    return v && strstr(v, what);
+}
+
 /* How the render target registers last resolved, for the surface update fast
  * path of the renderers: switching back to a target is a binding swap, not a
  * full pass. Invalidated by a shape change (shape_gen) and when the binding
@@ -56,6 +69,9 @@ static inline void *pgraph_rt_memo_match(const PGRAPHRtMemo *m, bool color,
                                          unsigned int pitch)
 {
     const PGRAPHRtMemoSlot *s = &m->slot[color][i];
+    if (xemu_lr_off("memo")) {
+        return NULL;
+    }
     if (s->binding && s->dma == dma && s->offset == offset &&
         s->pitch == pitch && s->shape_gen == m->shape_gen) {
         return s->binding;

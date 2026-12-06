@@ -1695,6 +1695,8 @@ int xemu_libretro_async_pipelines;
 int xemu_libretro_skip_inactive_stages;
 /* Copy Only Drawn Vertices (pgraph/vk/draw.c) */
 int xemu_libretro_remap_range = 1;
+/* Fog Carryover = Fast (pgraph/vertex.c) */
+int xemu_libretro_fog_carry_fast = 1;
 /* Native 2D Sampling (pgraph/glsl/psh.c) */
 int xemu_libretro_native_2d;
 /* Texture Filtering: Nearest Neighbor (Vulkan, texture.c) */
@@ -2117,6 +2119,12 @@ static void update_variables(void)
     qatomic_set(&xemu_libretro_remap_range,
                 !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
                   var.value && !strcmp(var.value, "disabled")));
+
+    var.key = "xemu_fog_carry";
+    var.value = NULL;
+    qatomic_set(&xemu_libretro_fog_carry_fast,
+                !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                  var.value && !strcmp(var.value, "upstream")));
 
     var.key = "xemu_skip_inactive_stages";
     var.value = NULL;

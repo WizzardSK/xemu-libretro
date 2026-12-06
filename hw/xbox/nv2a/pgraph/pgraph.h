@@ -261,6 +261,15 @@ typedef struct PGRAPHState {
     float vsh_carry_fog[4];
     bool vsh_carry_cache_dirty;
     Nv2aVshProgram *vsh_carry_cached_programs[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    /* Debug > Fog Carryover = Fast (vertex.c): instead of emptying the cache
+     * at every program upload, an entry keeps the words it was parsed from
+     * and is checked against them when an upload happened since; whether the
+     * program writes oFog at all is found once at parse time */
+    uint32_t vsh_carry_generation;
+    uint32_t vsh_carry_cached_generation[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    uint32_t vsh_carry_cached_length[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    bool vsh_carry_cached_writes_fog[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    uint32_t (*vsh_carry_cached_words[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH])[VSH_TOKEN_SIZE];
 
     uint32_t vsh_constants[NV2A_VERTEXSHADER_CONSTANTS][4];
     bool vsh_constants_dirty[NV2A_VERTEXSHADER_CONSTANTS];
@@ -480,7 +489,10 @@ static inline bool pgraph_is_texture_stage_active(PGRAPHState *pg, unsigned int 
 extern int xemu_libretro_skip_inactive_stages;
 /* Debug > Copy Only Drawn Vertices (ui/libretro.c, vk/draw.c) */
 extern int xemu_libretro_remap_range;
+/* Debug > Fog Carryover (ui/libretro.c, vertex.c): 1 = Fast */
+extern int xemu_libretro_fog_carry_fast;
 #else
+static int xemu_libretro_fog_carry_fast;
 static int xemu_libretro_skip_inactive_stages;
 static int xemu_libretro_remap_range = 1;
 #endif

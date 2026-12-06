@@ -160,7 +160,41 @@ void pgraph_vsh_carryover_invalidate_cache(PGRAPHState *pg)
             g_free(pg->vsh_carry_cached_programs[i]);
             pg->vsh_carry_cached_programs[i] = NULL;
         }
+        g_free(pg->vsh_carry_cached_words[i]);
+        pg->vsh_carry_cached_words[i] = NULL;
     }
+}
+
+/* Fast mode: whether the cached program at program_start still is what the
+ * transform program memory holds, checked once per upload generation */
+static bool vsh_carryover_entry_current(PGRAPHState *pg,
+                                        uint32_t program_start)
+{
+    if (pg->vsh_carry_cached_generation[program_start] ==
+        pg->vsh_carry_generation) {
+        return true;
+    }
+    uint32_t len = pg->vsh_carry_cached_length[program_start];
+    if (!pg->vsh_carry_cached_words[program_start] ||
+        program_start + len > NV2A_MAX_TRANSFORM_PROGRAM_LENGTH ||
+        memcmp(pg->vsh_carry_cached_words[program_start],
+               pg->program_data[program_start],
+               len * sizeof(pg->program_data[0]))) {
+        return false;
+    }
+    pg->vsh_carry_cached_generation[program_start] = pg->vsh_carry_generation;
+    return true;
+}
+
+static void vsh_carryover_drop_entry(PGRAPHState *pg, uint32_t program_start)
+{
+    if (pg->vsh_carry_cached_programs[program_start]) {
+        nv2a_vsh_program_destroy(pg->vsh_carry_cached_programs[program_start]);
+        g_free(pg->vsh_carry_cached_programs[program_start]);
+        pg->vsh_carry_cached_programs[program_start] = NULL;
+    }
+    g_free(pg->vsh_carry_cached_words[program_start]);
+    pg->vsh_carry_cached_words[program_start] = NULL;
 }
 
 void pgraph_vsh_carryover_reset(PGRAPHState *pg)
@@ -180,8 +214,16 @@ void pgraph_vsh_carryover_update(PGRAPHState *pg)
         return;
     }
 
+    bool fast = qatomic_read(&xemu_libretro_fog_carry_fast);
     if (pg->vsh_carry_cache_dirty) {
-        pgraph_vsh_carryover_invalidate_cache(pg);
+        /* Upstream empties the whole cache after any program upload, so a
+         * game that uploads programs during the frame parses again after
+         * each one (NNshi: PGR2 15 % slower); Fast checks an entry against
+         * its words when it is used */
+        if (!fast) {
+            pgraph_vsh_carryover_invalidate_cache(pg);
+        }
+        pg->vsh_carry_generation++;
         pg->vsh_carry_cache_dirty = false;
     }
 
@@ -197,6 +239,13 @@ void pgraph_vsh_carryover_update(PGRAPHState *pg)
         return;
     }
 
+    /* an entry parsed in Fast mode and not checked since an upload is not
+     * trusted in the upstream mode either */
+    if (pg->vsh_carry_cached_programs[program_start] &&
+        !vsh_carryover_entry_current(pg, program_start)) {
+        vsh_carryover_drop_entry(pg, program_start);
+    }
+
     if (!pg->vsh_carry_cached_programs[program_start]) {
         Nv2aVshProgram *program = g_new0(Nv2aVshProgram, 1);
         Nv2aVshParseResult result = nv2a_vsh_parse_program(
@@ -207,6 +256,40 @@ void pgraph_vsh_carryover_update(PGRAPHState *pg)
             return;
         }
         pg->vsh_carry_cached_programs[program_start] = program;
+
+        /* the words it came from, up to its final step, and whether any
+         * step writes oFog: a program that does not leaves the carried
+         * value as it is, so running it changes nothing */
+        uint32_t len = 0;
+        bool writes_fog = false;
+        for (const Nv2aVshStep *step = program->steps;
+             program_start + len < NV2A_MAX_TRANSFORM_PROGRAM_LENGTH;
+             ++step) {
+            const Nv2aVshOperation *ops[2] = { &step->mac, &step->ilu };
+            for (int o = 0; o < 2; ++o) {
+                for (int k = 0; k < 2; ++k) {
+                    if (ops[o]->outputs[k].type == NV2ART_OUTPUT &&
+                        ops[o]->outputs[k].index == NV2AOR_FOG_COORD) {
+                        writes_fog = true;
+                    }
+                }
+            }
+            ++len;
+            if (step->is_final) {
+                break;
+            }
+        }
+        pg->vsh_carry_cached_length[program_start] = len;
+        pg->vsh_carry_cached_writes_fog[program_start] = writes_fog;
+        pg->vsh_carry_cached_words[program_start] =
+            g_memdup2(pg->program_data[program_start],
+                      len * sizeof(pg->program_data[0]));
+        pg->vsh_carry_cached_generation[program_start] =
+            pg->vsh_carry_generation;
+    }
+
+    if (fast && !pg->vsh_carry_cached_writes_fog[program_start]) {
+        return;
     }
 
     Nv2aVshProgram *program = pg->vsh_carry_cached_programs[program_start];

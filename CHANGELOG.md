@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Debug > Fog Carryover (NNshi: PGR2 about 15 % slower, Burnout 3 2-3 %, since upstream's fog carryover for Blade II's shadows): Fast, the default, skips the CPU run of a vertex program after a draw when the program never writes the fog value (it leaves the carried value as it was), and no longer parses every program again after any program upload, only one whose own words changed. Upstream is the carryover as upstream xemu does it.
 - Crop Vertical Overscan: The Lord of the Rings: The Return of the King (576x448 in 640x480), Phantom Dust (592x456 in 640x480) and Triangle Again 2 (640x448 in 720x480) are on the Auto list, each cropped by its own rule, at the sides too (NNshi).
 - The Lord of the Rings: The Return of the King no longer samples a texture with another one's sampler after a long session (clamped, without its mipmaps): the Vulkan renderer's sampler cache had 512 places and once full handed a new sampler state the sampler in its place; it grows now (NNshi).
 - Savestates: the render targets keep their sizes; one made again after a load at the same address takes its saved size (The Lord of the Rings: The Return of the King came back at 608x464 instead of 640x480, NNshi).

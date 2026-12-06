@@ -639,6 +639,22 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
+    /* Fast by default on the test branch (NNshi: PGR2 15 % slower since
+     * upstream's carryover, 157277b); Upstream is that commit as it is */
+    {
+        "xemu_fog_carry",
+        "Fog Carryover",
+        NULL,
+        "The fog value a vertex program leaves is carried over to the next draw, as on the Xbox (Blade II's shadow colour). It is worked out on the CPU after every draw that uses a vertex program. Upstream runs the program for every such draw and parses the programs again after every upload, which costs speed in games with many draws (PGR2). Fast skips programs that never write the fog value, which leave it as it was, and parses a program again only when its own words changed; the result is the same. Takes effect right away.",
+        NULL,
+        "debug",
+        {
+            { "fast",     "Fast" },
+            { "upstream", "Upstream" },
+            { NULL, NULL },
+        },
+        "fast"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {

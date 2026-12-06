@@ -29,7 +29,9 @@
  * game gave in D3DPRESENT_PARAMETERS or D3DRS_PRESENTATIONINTERVAL. Nothing
  * of it goes through the pushbuffer, so the XBE's image is watched for reads
  * instead, once, for a few frames: an instruction of its code that reads a
- * dword holding 2 about once a vblank or once a flip is a candidate. The
+ * dword holding 2 about once a vblank or once a flip is a candidate. D3D
+ * keeps its copy in the device object, which is allocated apart from the
+ * XBE; it is watched too (d3d_device). The
  * candidate chosen gets the read replaced by the constant 1 in memory right
  * away (mov reg,[mem] by mov reg,1; cmp reg,[mem] by cmp reg,1), so whether
  * the game now flips every vblank shows at once, and Alt+F10 writes the
@@ -40,6 +42,7 @@
 #include "qemu/thread.h"
 #include "qemu/atomic.h"
 #include "qemu/cutils.h"
+#include "qemu/bswap.h"
 #include "hw/core/cpu.h"
 #include "exec/cpu-common.h"
 #include "exec/watchpoint.h"
@@ -135,6 +138,7 @@ static int vb_want;                /* asked of the vCPU (PFIFO thread) */
 static int vb_state;               /* 0 waiting, 1 watching, 2 done */
 static int vb_frames;
 static CPUWatchpoint *vb_wp;
+static CPUWatchpoint *vb_dev_wp; /* the D3D device object, off the image */
 int nv2a_dro_every_vblank;         /* the game already flips every vblank */
 int nv2a_dro_cands;                /* candidates found, for the screen */
 extern uint64_t xemu_lr_vblanks_raised;
@@ -371,6 +375,61 @@ static int const_read(const uint8_t *c, uint8_t *rep)
     return len;
 }
 
+/* The D3D device object: D3D's code reaches it through one global pointer,
+ * D3D__pDevice, so the absolute address its mov reg,[abs] read most often
+ * outside its code is taken for that pointer, and what it holds for the
+ * device. 0 when it does not point into the RAM. The device is allocated
+ * apart from the XBE (Blade II, Midtown Madness 3: the main thread waits on
+ * an event inside it while the GPU holds the flip for the second vblank,
+ * NNshi), so the read of its present interval is not in the image's watch. */
+#define DRO_D3D_SCAN (512 * 1024)
+#define DRO_DEVICE_SIZE 0x4000
+static uint32_t d3d_device(CPUState *cs, uint32_t img, uint32_t img_size)
+{
+    g_autoptr(GHashTable) refs = g_hash_table_new(NULL, NULL);
+    uint32_t best = 0, best_n = 0;
+    for (int i = 0; i < nsec; i++) {
+        if (strcmp(sec[i].name, "D3D")) {
+            continue;
+        }
+        const uint32_t n = MIN(sec[i].vsize, (uint32_t)DRO_D3D_SCAN);
+        g_autofree uint8_t *c = g_malloc(n);
+        if (n < 6 || cpu_memory_rw_debug(cs, sec[i].va, c, n, false)) {
+            continue;
+        }
+        for (uint32_t j = 0; j + 6 <= n; j++) {
+            uint32_t abs;
+            if (c[j] == 0xa1) {                        /* mov eax,[abs] */
+                abs = ldl_le_p(c + j + 1);
+            } else if (c[j] == 0x8b && (c[j + 1] & 0xc7) == 0x05) {
+                abs = ldl_le_p(c + j + 2);             /* mov r32,[abs] */
+            } else {
+                continue;
+            }
+            if (abs - img >= img_size || section_of(abs) || (abs & 3)) {
+                continue; /* not data of the image */
+            }
+            gpointer k = GSIZE_TO_POINTER((gsize)abs);
+            const uint32_t cnt =
+                GPOINTER_TO_SIZE(g_hash_table_lookup(refs, k)) + 1;
+            g_hash_table_insert(refs, k, GSIZE_TO_POINTER((gsize)cnt));
+            if (cnt > best_n) {
+                best_n = cnt;
+                best = abs;
+            }
+        }
+    }
+    uint32_t dev = 0;
+    if (!best || cpu_memory_rw_debug(cs, best, &dev, 4, false)) {
+        return 0;
+    }
+    /* the kernel's mapping of the RAM, or the RAM's own addresses outside
+     * the image (there the image's watch has it already) */
+    const bool ram = (dev >= CONTIG_BASE && dev < CONTIG_BASE + 0x08000000) ||
+                     (dev < 0x08000000 && dev - img >= img_size);
+    return ram && !(dev & 3) ? dev : 0;
+}
+
 static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
     if (vb_wp) {
@@ -388,6 +447,11 @@ static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
     cpu_watchpoint_trace_hook = dro_read;
     cpu_watchpoint_insert(cs, base, size, BP_MEM_READ | BP_XEMU_TRACE,
                           &vb_wp);
+    const uint32_t dev = d3d_device(cs, base, size);
+    if (dev) {
+        cpu_watchpoint_insert(cs, dev, DRO_DEVICE_SIZE,
+                              BP_MEM_READ | BP_XEMU_TRACE, &vb_dev_wp);
+    }
 }
 
 /* the watch over: its reads ranked by how close their count comes to the
@@ -399,6 +463,10 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     }
     cpu_watchpoint_remove_by_ref(cs, vb_wp);
     vb_wp = NULL;
+    if (vb_dev_wp) {
+        cpu_watchpoint_remove_by_ref(cs, vb_dev_wp);
+        vb_dev_wp = NULL;
+    }
     const unsigned v = qatomic_read(&xemu_lr_vblanks_raised) - vb_start;
     const unsigned f = qatomic_read(&vb_flips);
     qatomic_set(&nv2a_dro_every_vblank, v && f * 4 > v * 3);

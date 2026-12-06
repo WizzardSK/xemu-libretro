@@ -3495,8 +3495,11 @@ static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char
             char *end;
             const char *off_text = g_ascii_strncasecmp(s, "0x", 2) ? s : s + 2;
             const guint64 off = g_ascii_strtoull(off_text, &end, 16);
+            /* off and len checked apart: an offset too long for 64 bits
+             * comes back as G_MAXUINT64, and off + len wrapped past the
+             * check (NNshi: find:replace on one line crashed the game) */
             if (*end || end == off_text || !jmp_hex(g_strstrip(colon + 1), bytes) ||
-                off + bytes->len > size) {
+                off > size || bytes->len > size - off) {
                 return -1;
             }
             memcpy(xbe + off, bytes->data, bytes->len);

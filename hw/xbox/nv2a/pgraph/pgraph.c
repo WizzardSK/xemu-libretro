@@ -321,8 +321,10 @@ bool pgraph_blit_gpu_fits(NV2AState *d, hwaddr dest_addr,
 
     if ((ib->operation != NV09F_SET_OPERATION_SRCCOPY &&
          ib->operation != NV09F_SET_OPERATION_BLEND_AND) ||
-        cs->color_format == NV062_SET_COLOR_FORMAT_LE_X8R8G8B8 ||
-        cs->color_format == NV062_SET_COLOR_FORMAT_LE_X8R8G8B8_Z8R8G8B8 ||
+        /* a copy patches X8 alpha in RAM; a blend keeps the alpha */
+        (ib->operation == NV09F_SET_OPERATION_SRCCOPY &&
+         (cs->color_format == NV062_SET_COLOR_FORMAT_LE_X8R8G8B8 ||
+          cs->color_format == NV062_SET_COLOR_FORMAT_LE_X8R8G8B8_Z8R8G8B8)) ||
         ib->width == 0 || ib->height == 0 || cs->source_pitch != src_pitch ||
         cs->dest_pitch != dst_pitch ||
         ib->in_x + ib->width > src_width ||

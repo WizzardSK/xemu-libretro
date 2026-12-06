@@ -480,9 +480,12 @@ static inline bool pgraph_is_texture_stage_active(PGRAPHState *pg, unsigned int 
 extern int xemu_libretro_skip_inactive_stages;
 /* Debug > Copy Only Drawn Vertices (ui/libretro.c, vk/draw.c) */
 extern int xemu_libretro_remap_range;
+/* Debug > Fog Carryover (ui/libretro.c, vertex.c) */
+extern int xemu_libretro_fog_carry;
 #else
 static int xemu_libretro_skip_inactive_stages;
 static int xemu_libretro_remap_range = 1;
+static int xemu_libretro_fog_carry = 1;
 #endif
 
 static inline bool pgraph_is_texture_enabled(PGRAPHState *pg, int texture_idx)

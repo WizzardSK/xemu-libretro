@@ -731,6 +731,22 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
+    /* Off by default (NNshi: PGR1 31 % slower with upstream's 157277b,
+     * which only a few games need) */
+    {
+        "xemu_fog_carry",
+        "Fog Carryover",
+        NULL,
+        "The fog value a vertex program leaves is carried over to the next draw, as on the Xbox. Only a few games need it (Blade II's shadow colour); it runs each vertex program on the CPU after every draw and costs speed in games with many draws (PGR). Takes effect right away.",
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {

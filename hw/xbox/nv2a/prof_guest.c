@@ -1,0 +1,374 @@
+/*
+ * Profiler > vCPU: where the game's threads wait (NNshi: Blade II and
+ * Midtown Madness 3 sit in the kernel's idle loop at 30 fps, LotR: The Two
+ * Towers in Sleep, and a sample there does not say which call of the game
+ * waits).
+ *
+ * Every vCPU sample also reads the Xbox kernel's processor block (KPCR, at
+ * the FS base): which thread runs and which one is the idle thread. A
+ * thread seen running is remembered. When the idle thread runs, every other
+ * thread is waiting: for each one, its saved stack (KTHREAD.KernelStack,
+ * where the kernel left it when it switched away) is scanned for the first
+ * three return addresses into the XBE's code, the call that waits and the
+ * two above it, and that chain is counted for the thread. A sample in the
+ * kernel while a game thread runs (a wait or Sleep being entered, a system
+ * call) counts the chain on its own stack the same way.
+ *
+ * A return address is a value on the stack inside one of the XBE's
+ * executable sections right after a call instruction (E8 rel32, or FF /2);
+ * a stale value can still pass. The kernel structures are checked before
+ * use (KPCR.SelfPcr and Prcb point back at it, a thread's KernelStack lies
+ * between its StackLimit and StackBase), and nothing outside the RAM is
+ * read, so a wrong guess counts nothing instead of touching a device.
+ *
+ * Sampler thread only (ui/libretro-prof.c), between begin and report.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "qemu/osdep.h"
+#include "hw/core/cpu.h"
+#include "exec/cpu-common.h"
+#include "cpu.h"
+#include "ui/libretro-prof.h"
+
+#define PG_RAM_LIMIT 0x08000000u /* 128 MB: Chihiro and debug kits */
+#define PG_STACK 512             /* dwords of a stack scanned */
+#define PG_CHAIN 3               /* return addresses per chain */
+#define PG_THREADS 64
+#define PG_REPORT 60             /* chains in the file */
+
+typedef struct PgSection {
+    uint32_t va, vsize;
+    char name[9];
+} PgSection;
+static PgSection gsec[32];
+static int ngsec;
+
+typedef struct PgThread {
+    uint32_t kthread;
+    unsigned run, kernel, waiting, unreadable;
+} PgThread;
+static PgThread threads[PG_THREADS];
+static int nthreads;
+
+static GHashTable *chains;  /* "kind thread ret>ret>ret" -> count */
+static GHashTable *callchk; /* return address -> 1 call before it, 2 not */
+static uint64_t g_samples, g_kpcr_bad, g_idle, g_kernel;
+
+/* va..va+len, only where it is RAM */
+static bool pg_read(uint32_t va, void *buf, uint32_t len)
+{
+    CPUState *cs = first_cpu;
+    if (!cs || !len) {
+        return false;
+    }
+    for (uint32_t p = va & ~0xfffu; p - (va & ~0xfffu) < (va & 0xfff) + len;
+         p += 0x1000) {
+        hwaddr pa = cpu_get_phys_page_debug(cs, p);
+        if (pa == (hwaddr)-1 || pa >= PG_RAM_LIMIT) {
+            return false;
+        }
+    }
+    return cpu_memory_rw_debug(cs, va, buf, len, false) == 0;
+}
+
+static const PgSection *pg_section(uint32_t a)
+{
+    for (int i = 0; i < ngsec; i++) {
+        if (a - gsec[i].va < gsec[i].vsize) {
+            return &gsec[i];
+        }
+    }
+    return NULL;
+}
+
+/* a call instruction ends right before r: E8 rel32, FF /2 with any operand */
+static bool pg_after_call(uint32_t r)
+{
+    gpointer k = GSIZE_TO_POINTER((gsize)r);
+    gsize v = GPOINTER_TO_SIZE(g_hash_table_lookup(callchk, k));
+    if (v) {
+        return v == 1;
+    }
+    uint8_t c[7];
+    bool yes = false;
+    if (pg_read(r - 7, c, 7)) {
+        yes = c[2] == 0xe8 ||                                   /* rel32 */
+              (c[5] == 0xff && (c[6] & 0xf8) == 0xd0) ||        /* reg */
+              (c[5] == 0xff && (c[6] & 0x38) == 0x10 &&
+               (c[6] >> 6) == 0 && (c[6] & 7) != 4 && (c[6] & 7) != 5) ||
+              (c[4] == 0xff && (c[5] & 0x38) == 0x10 &&
+               (c[5] >> 6) == 1 && (c[5] & 7) != 4) ||          /* disp8 */
+              (c[1] == 0xff && (c[2] & 0x38) == 0x10 &&
+               (((c[2] >> 6) == 0 && (c[2] & 7) == 5) ||        /* [abs] */
+                ((c[2] >> 6) == 2 && (c[2] & 7) != 4)));        /* disp32 */
+    }
+    g_hash_table_insert(callchk, k, GSIZE_TO_POINTER(yes ? 1 : 2));
+    return yes;
+}
+
+/* the first PG_CHAIN return addresses into the XBE from sp up to top */
+static int pg_chain(uint32_t sp, uint32_t top, uint32_t *ret)
+{
+    uint32_t stack[PG_STACK];
+    uint32_t n = MIN((uint32_t)PG_STACK, (top - sp) / 4);
+    int nret = 0;
+    if (!n || !pg_read(sp, stack, n * 4)) {
+        return -1;
+    }
+    for (uint32_t i = 0; i < n && nret < PG_CHAIN; i++) {
+        if (pg_section(stack[i]) && pg_after_call(stack[i])) {
+            ret[nret++] = stack[i];
+        }
+    }
+    return nret;
+}
+
+static void pg_count(const char *kind, uint32_t thread, const uint32_t *ret,
+                     int nret)
+{
+    GString *s = g_string_new(NULL);
+    g_string_append_printf(s, "%s 0x%08x ", kind, thread);
+    for (int i = 0; i < nret; i++) {
+        g_string_append_printf(s, "%s0x%08x", i ? ">" : "", ret[i]);
+    }
+    if (!nret) {
+        g_string_append(s, "-");
+    }
+    char *k = g_string_free(s, FALSE);
+    gpointer v = g_hash_table_lookup(chains, k);
+    g_hash_table_replace(chains, k, GSIZE_TO_POINTER(GPOINTER_TO_SIZE(v) + 1));
+}
+
+static PgThread *pg_thread(uint32_t kthread)
+{
+    for (int i = 0; i < nthreads; i++) {
+        if (threads[i].kthread == kthread) {
+            return &threads[i];
+        }
+    }
+    if (nthreads == PG_THREADS) {
+        return NULL;
+    }
+    PgThread *t = &threads[nthreads++];
+    memset(t, 0, sizeof(*t));
+    t->kthread = kthread;
+    return t;
+}
+
+void xemu_lr_prof_guest_begin(void)
+{
+    uint32_t hdr[0x178 / 4];
+
+    ngsec = nthreads = 0;
+    g_samples = g_kpcr_bad = g_idle = g_kernel = 0;
+    chains = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    callchk = g_hash_table_new(NULL, NULL);
+    if (!pg_read(0x10000, hdr, sizeof(hdr)) || hdr[0] != 0x48454258) {
+        return; /* no XBE (XBEH) */
+    }
+    uint32_t n = hdr[0x11c / 4], at = hdr[0x120 / 4];
+    for (uint32_t i = 0; i < n && ngsec < (int)ARRAY_SIZE(gsec); i++) {
+        uint32_t s[14];
+        if (!pg_read(at + i * 56, s, sizeof(s))) {
+            break;
+        }
+        if (!(s[0] & 4)) { /* not executable */
+            continue;
+        }
+        PgSection *d = &gsec[ngsec++];
+        d->va = s[1];
+        d->vsize = s[2];
+        memset(d->name, 0, sizeof(d->name));
+        pg_read(s[5], d->name, sizeof(d->name) - 1);
+        for (int k = 0; k < (int)sizeof(d->name) - 1; k++) {
+            if (d->name[k] && (d->name[k] < 33 || d->name[k] > 126)) {
+                d->name[k] = '?';
+            }
+        }
+    }
+}
+
+/* The vCPU is stopped: its registers only, nothing that could wait */
+void xemu_lr_prof_guest_regs(XemuLrGuestRegs *r)
+{
+    CPUState *cs = first_cpu;
+    r->ok = false;
+    if (!cs) {
+        return;
+    }
+    CPUX86State *env = cpu_env(cs);
+    r->esp = env->regs[R_ESP];
+    r->fs = env->segs[R_FS].base;
+    r->eip = env->eip + env->segs[R_CS].base;
+    r->ok = true;
+}
+
+/* After the vCPU went on: what its registers said, counted */
+void xemu_lr_prof_guest_sample(const XemuLrGuestRegs *r)
+{
+    uint32_t pcr[0x34 / 4], ret[PG_CHAIN];
+
+    if (!chains || !r->ok || !ngsec) {
+        return;
+    }
+    g_samples++;
+    /* KPCR: NT_TIB, SelfPcr 0x1c, Prcb 0x20 (= its PrcbData at 0x28),
+     * Irql 0x24, PrcbData: CurrentThread 0x28, NextThread 0x2c,
+     * IdleThread 0x30 */
+    if (!pg_read(r->fs, pcr, sizeof(pcr)) || pcr[0x1c / 4] != r->fs ||
+        pcr[0x20 / 4] != r->fs + 0x28) {
+        g_kpcr_bad++;
+        return;
+    }
+    const uint32_t cur = pcr[0x28 / 4], idle = pcr[0x30 / 4];
+    if (cur != idle) {
+        PgThread *t = pg_thread(cur);
+        if (t) {
+            t->run++;
+        }
+        if (r->eip >= 0x80000000u) {
+            g_kernel++;
+            if (t) {
+                t->kernel++;
+            }
+            uint32_t k[2]; /* KTHREAD: StackBase 0x1c, StackLimit 0x20 */
+            const uint32_t sp = r->esp & ~3u;
+            int n = -1;
+            if (pg_read(cur + 0x1c, k, sizeof(k)) && sp >= k[1] &&
+                sp < k[0]) {
+                n = pg_chain(sp, k[0], ret);
+            }
+            if (n >= 0) {
+                pg_count("kernel", cur, ret, n);
+            }
+        }
+        return;
+    }
+    g_idle++;
+    for (int i = 0; i < nthreads; i++) {
+        PgThread *t = &threads[i];
+        uint32_t k[3]; /* KTHREAD: StackBase 0x1c, StackLimit 0x20,
+                        * KernelStack 0x24 */
+        if (t->kthread == idle) {
+            continue;
+        }
+        if (!pg_read(t->kthread + 0x1c, k, sizeof(k)) || k[2] < k[1] ||
+            k[2] >= k[0] || k[0] - k[1] > 0x100000) {
+            t->unreadable++;
+            continue;
+        }
+        int n = pg_chain(k[2], k[0], ret);
+        if (n < 0) {
+            t->unreadable++;
+            continue;
+        }
+        t->waiting++;
+        pg_count("wait", t->kthread, ret, n);
+    }
+}
+
+typedef struct PgEntry {
+    const char *key;
+    uint64_t count;
+} PgEntry;
+
+static gint pg_cmp(gconstpointer a, gconstpointer b)
+{
+    const PgEntry *x = a, *y = b;
+    return x->count < y->count ? 1 : x->count > y->count ? -1 : 0;
+}
+
+static gint pg_thread_cmp(gconstpointer a, gconstpointer b)
+{
+    const PgThread *x = a, *y = b;
+    return x->run < y->run ? 1 : x->run > y->run ? -1 : 0;
+}
+
+/* The section to the file (f may be NULL), the summary to the log; then
+ * everything freed */
+void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
+{
+    if (!chains) {
+        return;
+    }
+    log("vCPU profile: guest waits: %" PRIu64 " samples read, idle thread "
+        "%" PRIu64 ", kernel %" PRIu64 ", KPCR not readable %" PRIu64 ", %d "
+        "threads\n", g_samples, g_idle, g_kernel, g_kpcr_bad, nthreads);
+    if (f) {
+        GArray *a = g_array_new(FALSE, FALSE, sizeof(PgEntry));
+        GHashTableIter it;
+        gpointer k, v;
+        GHashTable *rets = g_hash_table_new(NULL, NULL);
+
+        fprintf(f, "# xemu guest waits: %" PRIu64 " vCPU samples read, idle "
+                "thread %" PRIu64 ", kernel %" PRIu64 ", KPCR not readable %"
+                PRIu64 "\n", g_samples, g_idle, g_kernel, g_kpcr_bad);
+        fprintf(f, "# thread: samples it ran, in the kernel, waiting (idle "
+                "thread ran), stack unreadable\n");
+        qsort(threads, nthreads, sizeof(threads[0]), pg_thread_cmp);
+        for (int i = 0; i < nthreads; i++) {
+            fprintf(f, "thread 0x%08x run %u kernel %u waiting %u "
+                    "unreadable %u\n", threads[i].kthread, threads[i].run,
+                    threads[i].kernel, threads[i].waiting,
+                    threads[i].unreadable);
+        }
+        for (int i = 0; i < ngsec; i++) {
+            fprintf(f, "section %s 0x%08x 0x%x\n", gsec[i].name, gsec[i].va,
+                    gsec[i].vsize);
+        }
+        fprintf(f, "# wait/kernel thread count: the XBE's return addresses, "
+                "innermost call first\n");
+        g_hash_table_iter_init(&it, chains);
+        while (g_hash_table_iter_next(&it, &k, &v)) {
+            PgEntry e = { k, GPOINTER_TO_SIZE(v) };
+            g_array_append_val(a, e);
+        }
+        g_array_sort(a, pg_cmp);
+        for (unsigned i = 0; i < a->len; i++) {
+            PgEntry *e = &g_array_index(a, PgEntry, i);
+            /* "kind 0xthread chain" -> "kind 0xthread count chain" */
+            const char *sp = strchr(e->key, ' ');
+            const char *sp2 = sp ? strchr(sp + 1, ' ') : NULL;
+            if (!sp2) {
+                continue;
+            }
+            fprintf(f, "%.*s %" PRIu64 "%s\n", (int)(sp2 - e->key), e->key,
+                    e->count, sp2);
+            for (const char *p = sp2 + 1; i < PG_REPORT && *p == '0';) {
+                uint32_t r = strtoul(p, NULL, 16);
+                g_hash_table_add(rets, GSIZE_TO_POINTER((gsize)r));
+                p = strchr(p, '>');
+                if (!p) {
+                    break;
+                }
+                p++;
+            }
+        }
+        /* the bytes around each return address: the call is before it */
+        g_hash_table_iter_init(&it, rets);
+        while (g_hash_table_iter_next(&it, &k, NULL)) {
+            uint32_t r = GPOINTER_TO_SIZE(k);
+            uint8_t c[48];
+            const PgSection *s = pg_section(r);
+            if (!pg_read(r - 32, c, sizeof(c))) {
+                continue;
+            }
+            fprintf(f, "retcode 0x%08x %s ", r, s ? s->name : "?");
+            for (int j = 0; j < 32; j++) {
+                fprintf(f, "%02x", c[j]);
+            }
+            fprintf(f, "|");
+            for (int j = 32; j < 48; j++) {
+                fprintf(f, "%02x", c[j]);
+            }
+            fprintf(f, "\n");
+        }
+        g_hash_table_destroy(rets);
+        g_array_free(a, TRUE);
+    }
+    g_hash_table_destroy(chains);
+    g_hash_table_destroy(callchk);
+    chains = callchk = NULL;
+}

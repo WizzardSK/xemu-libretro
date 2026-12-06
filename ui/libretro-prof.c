@@ -11,6 +11,11 @@
  * the unstripped build (llvm-symbolizer). The sampling itself slows the
  * vCPU a little: compare runs with the overlay on in both.
  *
+ * With the vCPU, the Xbox kernel's own state is read too: which game
+ * thread runs, and where each waiting thread waits, as the return
+ * addresses into the XBE on its saved stack (hw/xbox/nv2a/prof_guest.c).
+ * That section follows the vCPU's, from "# xemu guest waits" on.
+ *
  * Two more things go to the file. A sample in Windows (a wait or a system
  * call) is also counted by where in the core it came from: the first three
  * return addresses into the core's code on the vCPU stack, copied while the
@@ -164,6 +169,7 @@ static void prof_count(GHashTable *t, uint64_t key)
 static void prof_sample(ProfTarget *t)
 {
     CONTEXT ctx = { .ContextFlags = CONTEXT_CONTROL };
+    XemuLrGuestRegs gr = { .ok = false };
     uintptr_t pc = 0;
     size_t words = 0;
 
@@ -174,6 +180,9 @@ static void prof_sample(ProfTarget *t)
         /* the context is only certain once the thread really stopped */
         if (GetThreadContext(t->h, &ctx)) {
             pc = (uintptr_t)ctx.Rip;
+            if (t == &prof_vcpu) {
+                xemu_lr_prof_guest_regs(&gr);
+            }
             /* outside the core and the translated code: keep the top of
              * the stack, to find the core's call that led here */
             /* The stack it is on now: a coroutine runs on a fiber of
@@ -198,6 +207,10 @@ static void prof_sample(ProfTarget *t)
             }
         }
         ResumeThread(t->h);
+    }
+    if (gr.ok) {
+        /* the guest's memory is read with the vCPU going again */
+        xemu_lr_prof_guest_sample(&gr);
     }
     if (!pc) {
         t->failed++;
@@ -304,6 +317,9 @@ void xemu_lr_prof_start(void)
     g_ptr_array_add(prof_modules, g_strdup("(no module)"));
     prof_bases = g_array_new(FALSE, TRUE, sizeof(uintptr_t));
     g_array_set_size(prof_bases, 1);
+    if (prof_vcpu_run) {
+        xemu_lr_prof_guest_begin();
+    }
     prof_stop = 0;
     prof_start_us = g_get_monotonic_time();
     prof_thread = CreateThread(NULL, 0, prof_fn, NULL, 0, NULL);
@@ -455,6 +471,7 @@ void xemu_lr_prof_stop(XemuLrProfLog log, const char *path,
     }
     if (prof_vcpu_run) {
         prof_report(&prof_vcpu, log, f);
+        xemu_lr_prof_guest_report(log, f);
     }
     if (!prof_pfifo_run) {
         /* off in Debug: no section */

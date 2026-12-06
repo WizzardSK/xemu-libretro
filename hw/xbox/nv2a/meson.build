@@ -11,6 +11,7 @@ specific_ss.add(files(
 	'prmdio.c',
 	'prmvio.c',
 	'ptimer.c',
+	'prof_guest.c',
 	'pvideo.c',
 	'stubs.c',
 	'user.c',

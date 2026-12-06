@@ -21,6 +21,10 @@
  * between its StackLimit and StackBase), and nothing outside the RAM is
  * read, so a wrong guess counts nothing instead of touching a device.
  *
+ * The report also dumps what reading D3D's flip offline needs: the D3D
+ * section's code, the dwords its code reads by absolute address with their
+ * values, and 16 KB around the object the threads wait on most.
+ *
  * Sampler thread only (ui/libretro-prof.c), between begin and report.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -30,6 +34,7 @@
 #include "hw/core/cpu.h"
 #include "exec/cpu-common.h"
 #include "cpu.h"
+#include "qemu/bswap.h"
 #include "ui/libretro-prof.h"
 
 #define PG_RAM_LIMIT 0x08000000u /* 128 MB: Chihiro and debug kits */
@@ -53,6 +58,7 @@ static PgThread threads[PG_THREADS];
 static int nthreads;
 
 static GHashTable *chains;  /* "kind thread ret>ret>ret" -> count */
+static GHashTable *objs;    /* first argument of a waiting call -> count */
 static GHashTable *callchk; /* return address -> 1 call before it, 2 not */
 static uint64_t g_samples, g_kpcr_bad, g_idle, g_kernel;
 
@@ -108,8 +114,10 @@ static bool pg_after_call(uint32_t r)
     return yes;
 }
 
-/* the first PG_CHAIN return addresses into the XBE from sp up to top */
-static int pg_chain(uint32_t sp, uint32_t top, uint32_t *ret)
+/* the first PG_CHAIN return addresses into the XBE from sp up to top, and
+ * the dword after the first one: the call's first argument (for a wait, the
+ * object waited on) */
+static int pg_chain(uint32_t sp, uint32_t top, uint32_t *ret, uint32_t *arg)
 {
     uint32_t stack[PG_STACK];
     uint32_t n = MIN((uint32_t)PG_STACK, (top - sp) / 4);
@@ -119,6 +127,9 @@ static int pg_chain(uint32_t sp, uint32_t top, uint32_t *ret)
     }
     for (uint32_t i = 0; i < n && nret < PG_CHAIN; i++) {
         if (pg_section(stack[i]) && pg_after_call(stack[i])) {
+            if (!nret && arg) {
+                *arg = i + 1 < n ? stack[i + 1] : 0;
+            }
             ret[nret++] = stack[i];
         }
     }
@@ -165,6 +176,7 @@ void xemu_lr_prof_guest_begin(void)
     g_samples = g_kpcr_bad = g_idle = g_kernel = 0;
     chains = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     callchk = g_hash_table_new(NULL, NULL);
+    objs = g_hash_table_new(NULL, NULL);
     if (!pg_read(0x10000, hdr, sizeof(hdr)) || hdr[0] != 0x48454258) {
         return; /* no XBE (XBEH) */
     }
@@ -238,7 +250,7 @@ void xemu_lr_prof_guest_sample(const XemuLrGuestRegs *r)
             int n = -1;
             if (pg_read(cur + 0x1c, k, sizeof(k)) && sp >= k[1] &&
                 sp < k[0]) {
-                n = pg_chain(sp, k[0], ret);
+                n = pg_chain(sp, k[0], ret, NULL);
             }
             if (n >= 0) {
                 pg_count("kernel", cur, ret, n);
@@ -259,13 +271,19 @@ void xemu_lr_prof_guest_sample(const XemuLrGuestRegs *r)
             t->unreadable++;
             continue;
         }
-        int n = pg_chain(k[2], k[0], ret);
+        uint32_t obj = 0;
+        int n = pg_chain(k[2], k[0], ret, &obj);
         if (n < 0) {
             t->unreadable++;
             continue;
         }
         t->waiting++;
         pg_count("wait", t->kthread, ret, n);
+        if (n > 0 && obj) {
+            gpointer ko = GSIZE_TO_POINTER((gsize)obj);
+            g_hash_table_insert(objs, ko, GSIZE_TO_POINTER(
+                GPOINTER_TO_SIZE(g_hash_table_lookup(objs, ko)) + 1));
+        }
     }
 }
 
@@ -284,6 +302,84 @@ static gint pg_thread_cmp(gconstpointer a, gconstpointer b)
 {
     const PgThread *x = a, *y = b;
     return x->run < y->run ? 1 : x->run > y->run ? -1 : 0;
+}
+
+static void pg_hex(FILE *f, const char *kind, uint32_t va, uint32_t len)
+{
+    uint8_t b[64];
+    for (uint32_t o = 0; o < len; o += sizeof(b)) {
+        const uint32_t n = MIN((uint32_t)sizeof(b), len - o);
+        if (!pg_read(va + o, b, n)) {
+            continue;
+        }
+        fprintf(f, "%s 0x%08x ", kind, va + o);
+        for (uint32_t j = 0; j < n; j++) {
+            fprintf(f, "%02x", b[j]);
+        }
+        fprintf(f, "\n");
+    }
+}
+
+/* For reading D3D's flip and vblank code offline (NNshi: Blade II and
+ * Midtown Madness 3 keep 30 fps with no present interval of 2 found): the
+ * D3D section's code; the value of every dword of the image its code reads
+ * or compares by absolute address; and 16 KB around the object waited on
+ * most (the D3D device's event, the device around it) */
+static void pg_dump_d3d(FILE *f)
+{
+    g_autoptr(GHashTable) globals = g_hash_table_new(NULL, NULL);
+    for (int i = 0; i < ngsec; i++) {
+        if (strcmp(gsec[i].name, "D3D")) {
+            continue;
+        }
+        const uint32_t n = MIN(gsec[i].vsize, 512u * 1024);
+        g_autofree uint8_t *c = g_malloc(n);
+        if (!pg_read(gsec[i].va, c, n)) {
+            continue;
+        }
+        fprintf(f, "# D3D code, 64 bytes a line\n");
+        pg_hex(f, "d3d", gsec[i].va, n);
+        for (uint32_t j = 0; j + 6 <= n; j++) {
+            uint32_t abs = 0;
+            if (c[j] == 0xa1 || c[j] == 0xa3) {        /* mov eax,[abs] / mov [abs],eax */
+                abs = ldl_le_p(c + j + 1);
+            } else if ((c[j] == 0x8b || c[j] == 0x89 || c[j] == 0x3b ||
+                        c[j] == 0x39 || c[j] == 0x83 || c[j] == 0xff ||
+                        c[j] == 0xc7 || c[j] == 0x81) &&
+                       (c[j + 1] & 0xc7) == 0x05) {
+                abs = ldl_le_p(c + j + 2);
+            }
+            if (abs && !(abs & 3) && !pg_section(abs) && abs >= 0x10000 &&
+                abs < 0x04000000) {
+                g_hash_table_add(globals, GSIZE_TO_POINTER((gsize)abs));
+            }
+        }
+    }
+    GHashTableIter it;
+    gpointer k, v;
+    fprintf(f, "# dwords D3D's code reads by absolute address, their values\n");
+    g_hash_table_iter_init(&it, globals);
+    while (g_hash_table_iter_next(&it, &k, NULL)) {
+        uint32_t a = GPOINTER_TO_SIZE(k), val;
+        if (pg_read(a, &val, 4)) {
+            fprintf(f, "global 0x%08x 0x%08x\n", a, val);
+        }
+    }
+    uint32_t best = 0, best_n = 0;
+    g_hash_table_iter_init(&it, objs);
+    while (g_hash_table_iter_next(&it, &k, &v)) {
+        fprintf(f, "waitobj 0x%08x %u\n", (uint32_t)GPOINTER_TO_SIZE(k),
+                (unsigned)GPOINTER_TO_SIZE(v));
+        if (GPOINTER_TO_SIZE(v) > best_n) {
+            best_n = GPOINTER_TO_SIZE(v);
+            best = GPOINTER_TO_SIZE(k);
+        }
+    }
+    if (best) {
+        const uint32_t lo = (best & ~0xfffu) - 0x3000;
+        fprintf(f, "# 16 KB around wait object 0x%08x\n", best);
+        pg_hex(f, "mem", lo, 0x4000);
+    }
 }
 
 /* The section to the file (f may be NULL), the summary to the log; then
@@ -367,8 +463,10 @@ void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
         }
         g_hash_table_destroy(rets);
         g_array_free(a, TRUE);
+        pg_dump_d3d(f);
     }
     g_hash_table_destroy(chains);
     g_hash_table_destroy(callchk);
-    chains = callchk = NULL;
+    g_hash_table_destroy(objs);
+    chains = callchk = objs = NULL;
 }

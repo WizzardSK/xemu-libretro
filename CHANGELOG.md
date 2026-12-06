@@ -4,6 +4,9 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Crop Vertical Overscan: The Lord of the Rings: The Return of the King (576x448 in 640x480), Phantom Dust (592x456 in 640x480) and Triangle Again 2 (640x448 in 720x480) are on the Auto list, each cropped by its own rule, at the sides too (NNshi).
+- The Lord of the Rings: The Return of the King no longer samples a texture with another one's sampler after a long session (clamped, without its mipmaps): the Vulkan renderer's sampler cache had 512 places and once full handed a new sampler state the sampler in its place; it grows now (NNshi).
+- Savestates: the render targets keep their sizes; one made again after a load at the same address takes its saved size (The Lord of the Rings: The Return of the King came back at 608x464 instead of 640x480, NNshi).
 - Savestates: every game cache snapshot is kept, none deleted as the oldest, so a state stays loadable whatever slots are used (NNshi). Only the snapshot RetroArch's undo save makes right before a load is deleted by that load, also when the load is refused, so Undo Load State is refused.
 - R: Racing Evolution: the Internal Resolution Scale is no longer set again 2 s after the game starts. That worked around frames the game drew at native resolution; with its frame now taken from the render target on the GPU (above), it upscales without it (NNshi).
 - A render target sampled as a texture larger than itself at its start, with its pitch (R: Racing Evolution draws its frame at 512x448 and samples it as 640x480) is taken from the render target on the GPU at the internal resolution, what the target does not cover black. It was read down to RAM at 1x and uploaded, so the game's transitions lost the resolution scale (NNshi).

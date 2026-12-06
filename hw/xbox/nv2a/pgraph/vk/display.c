@@ -1350,16 +1350,21 @@ static void copy_display_to_frame(PGRAPHState *pg, VkCommandBuffer cmd)
                         VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                         VK_PIPELINE_STAGE_TRANSFER_BIT);
 
-    /* Crop Vertical Overscan: the same lines off the top and the bottom,
-     * the rest stretched to the full height */
-    const int crop = (int)disp->height *
-                     qatomic_read(&xemu_libretro_overscan_crop) / 480;
-    if (crop > 0 && 2 * crop < (int)disp->height) {
+    /* Crop Vertical Overscan: the same lines off the top and the bottom (and
+     * columns off the left and the right), the rest stretched to the frame */
+    const int ox = qatomic_read(&xemu_libretro_overscan_crop_x);
+    const int oy = qatomic_read(&xemu_libretro_overscan_crop_y);
+    const int cx = (ox & 0xffff) ? (int)disp->width * (ox >> 16) /
+                                   (ox & 0xffff) : 0;
+    const int cy = (oy & 0xffff) ? (int)disp->height * (oy >> 16) /
+                                   (oy & 0xffff) : 0;
+    if ((cx > 0 || cy > 0) && 2 * cx < (int)disp->width &&
+        2 * cy < (int)disp->height) {
         VkImageBlit blit = {
             .srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
             .srcSubresource.layerCount = 1,
-            .srcOffsets = { { 0, crop, 0 },
-                            { disp->width, disp->height - crop, 1 } },
+            .srcOffsets = { { cx, cy, 0 },
+                            { disp->width - cx, disp->height - cy, 1 } },
             .dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
             .dstSubresource.layerCount = 1,
             .dstOffsets = { { 0, 0, 0 }, { disp->width, disp->height, 1 } },

@@ -229,6 +229,9 @@ void nv2a_tex_bind_note(int unit, uint32_t addr, uint32_t len, unsigned fmt,
 void nv2a_stale_sampler_note(int unit, int why, uint32_t addr, uint32_t filter,
                              uint32_t address, uint32_t set_filter,
                              uint32_t set_address, bool dirty, uint32_t frame);
+/* Distinct sampler states the Vulkan renderer has made since it started
+ * (the sampler cache's entries; printed with the surface list) */
+extern unsigned nv2a_vk_sampler_states;
 void nv2a_s2t_miss_dump(FILE *f);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);

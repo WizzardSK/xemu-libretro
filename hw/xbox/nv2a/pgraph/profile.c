@@ -458,6 +458,7 @@ typedef struct TexBind {
     uint32_t first_frame, last_frame;
 } TexBind;
 static TexBind tex_bind[512];
+unsigned nv2a_vk_sampler_states;
 
 typedef struct StaleSampler {
     int unit, why;
@@ -584,6 +585,9 @@ void nv2a_s2t_miss_dump(FILE *f)
                    "length, format, size, levels and mip range, linear, "
                    "TEXFILTER and TEXADDRESS registers, source, node seq, "
                    "first-last frame)%s\n", tex_bind_n ? "" : ": none");
+        fprintf(f, "# sampler states made since start: %u (a fixed table of "
+                   "512 handed out wrong samplers once full)\n",
+                qatomic_read(&nv2a_vk_sampler_states));
         fprintf(f, "# draws whose descriptor set does not match the unit's "
                    "registers (count; unit, why: 1 sampler from other "
                    "registers, 2 other texture, 4 unit sampler stale; "

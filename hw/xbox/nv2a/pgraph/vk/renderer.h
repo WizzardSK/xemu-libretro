@@ -432,6 +432,7 @@ typedef struct VkSamplerCacheKey {
     uint8_t min_mip, max_mip;
 } VkSamplerCacheKey;
 
+/* initial size; the table doubles when three quarters full */
 #define VK_SAMPLER_CACHE_SIZE 512
 
 typedef struct PGRAPHVkState {
@@ -694,13 +695,17 @@ typedef struct PGRAPHVkState {
     uint32_t texture_unit_sampler_regs[NV2A_MAX_TEXTURES][2];
     uint32_t written_sampler_regs[NV2A_MAX_TEXTURES][2];
     uint64_t written_seq[NV2A_MAX_TEXTURES];
-    /* The renderer's samplers: a handful of distinct sampler states per
-     * game, tiny objects, never evicted (destroyed at finalize). */
-    struct {
+    /* The renderer's samplers, never evicted (destroyed at finalize): a
+     * sampler may still be in a descriptor set in flight. The key holds the
+     * LOD bias, border colour and mip range, so a long session can see more
+     * than a few hundred states; the table grows (LotR: The Return of the
+     * King, a full fixed table handed a draw another state's sampler). */
+    struct VkSamplerCacheEntry {
         bool used;
         VkSamplerCacheKey key;
         VkSampler sampler;
-    } sampler_cache[VK_SAMPLER_CACHE_SIZE];
+    } *sampler_cache;
+    unsigned sampler_cache_size;
     unsigned sampler_cache_n;
     TextureBinding dummy_texture;
     bool texture_bindings_changed;

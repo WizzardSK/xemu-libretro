@@ -1673,10 +1673,38 @@ static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
     k.levels = state->levels;
     k.min_mip = state->min_mipmap_level;
     k.max_mip = state->max_mipmap_level;
-    unsigned h = (unsigned)(fast_hash((const uint8_t *)&k, sizeof(k)) %
-                            VK_SAMPLER_CACHE_SIZE);
-    for (unsigned i = 0; i < VK_SAMPLER_CACHE_SIZE; i++) {
-        unsigned s = (h + i) % VK_SAMPLER_CACHE_SIZE;
+    /* Room for one more below three quarters: grown (doubled, every entry
+     * moved to its slot in the new table) before the probe, so the probe
+     * always ends at the key or at a free slot. A full table used to hand
+     * out its home slot's sampler: another state's (ClampEdge without mips
+     * for a wrapped, mipmapped texture). */
+    if (!r->sampler_cache ||
+        (r->sampler_cache_n + 1) * 4 > r->sampler_cache_size * 3) {
+        unsigned size = r->sampler_cache ? r->sampler_cache_size * 2 :
+                                           VK_SAMPLER_CACHE_SIZE;
+        struct VkSamplerCacheEntry *t = g_new0(struct VkSamplerCacheEntry,
+                                               size);
+        for (unsigned i = 0; r->sampler_cache && i < r->sampler_cache_size;
+             i++) {
+            if (!r->sampler_cache[i].used) {
+                continue;
+            }
+            unsigned s = (unsigned)(fast_hash(
+                (const uint8_t *)&r->sampler_cache[i].key,
+                sizeof(VkSamplerCacheKey)) % size);
+            while (t[s].used) {
+                s = (s + 1) % size;
+            }
+            t[s] = r->sampler_cache[i];
+        }
+        g_free(r->sampler_cache);
+        r->sampler_cache = t;
+        r->sampler_cache_size = size;
+    }
+
+    unsigned s = (unsigned)(fast_hash((const uint8_t *)&k, sizeof(k)) %
+                            r->sampler_cache_size);
+    for (;; s = (s + 1) % r->sampler_cache_size) {
         if (!r->sampler_cache[s].used) {
             r->sampler_cache[s].used = true;
             r->sampler_cache[s].key = k;
@@ -1684,33 +1712,27 @@ static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
                 pg, state, filter, address, border_color_pack32,
                 max_anisotropy);
             r->sampler_cache_n++;
+            qatomic_set(&nv2a_vk_sampler_states, r->sampler_cache_n);
             return r->sampler_cache[s].sampler;
         }
         if (memcmp(&r->sampler_cache[s].key, &k, sizeof(k)) == 0) {
             return r->sampler_cache[s].sampler;
         }
     }
-    /* Table full (not expected): a one-off sampler would leak, so the home
-     * slot's sampler is reused, degraded, with one warning. */
-    static bool warned;
-    if (!warned) {
-        warned = true;
-        fprintf(stderr, "nv2a: vk sampler cache full (%u)\n",
-                r->sampler_cache_n);
-    }
-    return r->sampler_cache[h].sampler;
 }
 
 static void sampler_cache_destroy(PGRAPHVkState *r)
 {
-    for (unsigned i = 0; i < VK_SAMPLER_CACHE_SIZE; i++) {
+    for (unsigned i = 0; r->sampler_cache && i < r->sampler_cache_size; i++) {
         if (r->sampler_cache[i].used) {
             vkDestroySampler(r->device, r->sampler_cache[i].sampler, NULL);
-            r->sampler_cache[i].used = false;
-            r->sampler_cache[i].sampler = VK_NULL_HANDLE;
         }
     }
+    g_free(r->sampler_cache);
+    r->sampler_cache = NULL;
+    r->sampler_cache_size = 0;
     r->sampler_cache_n = 0;
+    qatomic_set(&nv2a_vk_sampler_states, 0);
 }
 
 /* Resolve the unit's sampler for the texture just bound. Both exits of

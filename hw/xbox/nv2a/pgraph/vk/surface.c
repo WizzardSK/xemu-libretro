@@ -2606,8 +2606,7 @@ static void populate_surface_binding_target(NV2AState *d, bool color,
         /* After a load, a target recreated where the snapshot had a
          * larger one takes that size, once (pgraph.h, saved_target). */
         if (color && pg->saved_target_count &&
-            pg->surface_type != NV097_SET_SURFACE_FORMAT_TYPE_SWIZZLE &&
-            !xemu_lr_off("saved")) {
+            pg->surface_type != NV097_SET_SURFACE_FORMAT_TYPE_SWIZZLE) {
             hwaddr addr = nv_dma_load(d, pg->dma_color).address +
                           pg->surface_color.offset;
             for (unsigned int i = 0; i < pg->saved_target_count; i++) {

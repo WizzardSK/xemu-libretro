@@ -175,6 +175,11 @@ void pgraph_vsh_carryover_reset(PGRAPHState *pg)
 
 void pgraph_vsh_carryover_update(PGRAPHState *pg)
 {
+    /* Debug > Fog Carryover off: the carried value stays as it is, as
+     * before 157277b */
+    if (!qatomic_read(&xemu_libretro_fog_carry)) {
+        return;
+    }
     if (!pg->draw_arrays_length && !pg->inline_elements_length &&
         !pg->inline_buffer_length && !pg->inline_array_length) {
         return;

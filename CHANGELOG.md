@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Debug > Fog Carryover, off by default: the fog value a vertex program leaves is carried over to the next draw only when it is on. Upstream's carryover (Blade II's shadow colour) runs each vertex program on the CPU after every draw, which cost PGR 31 % of its speed (NNshi).
 - Crop Vertical Overscan: The Lord of the Rings: The Return of the King (576x448 in 640x480), Phantom Dust (592x456 in 640x480) and Triangle Again 2 (640x448 in 720x480) are on the Auto list, each cropped by its own rule, at the sides too (NNshi).
 - The Lord of the Rings: The Return of the King no longer samples a texture with another one's sampler after a long session (clamped, without its mipmaps): the Vulkan renderer's sampler cache had 512 places and once full handed a new sampler state the sampler in its place; it grows now (NNshi).
 - Savestates: the render targets keep their sizes; one made again after a load at the same address takes its saved size (The Lord of the Rings: The Return of the King came back at 608x464 instead of 640x480, NNshi).

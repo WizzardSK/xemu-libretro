@@ -175,11 +175,12 @@ static void parked_owed_settled(NV2AState *d, SurfaceBinding *s);
 __thread const char *vk_surf_site_func;
 __thread int vk_surf_site_line;
 
-void (pgraph_vk_download_surfaces_in_range_if_dirty)(PGRAPHState *pg,
+bool (pgraph_vk_download_surfaces_in_range_if_dirty)(PGRAPHState *pg,
                                                    hwaddr start, hwaddr size)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
     SurfaceBinding *surface;
+    bool downloaded = false;
 
     /* A texture is built from this RAM: settle its owed lazy writebacks,
      * first, as a parked image is older than any live target over it. */
@@ -187,11 +188,13 @@ void (pgraph_vk_download_surfaces_in_range_if_dirty)(PGRAPHState *pg,
                              size);
     QTAILQ_FOREACH(surface, &r->surfaces, entry) {
         if (check_surface_overlaps_range(surface, start, size)) {
+            downloaded |= surface->draw_dirty;
             /* not the macro: the site stays the caller's */
             (pgraph_vk_surface_download_if_dirty)(
                 container_of(pg, NV2AState, pgraph), surface);
         }
     }
+    return downloaded;
 }
 
 static void download_surface_to_buffer(NV2AState *d, SurfaceBinding *surface,

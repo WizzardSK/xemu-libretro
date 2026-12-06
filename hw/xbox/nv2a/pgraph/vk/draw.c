@@ -4068,8 +4068,15 @@ static void sync_vertex_ram_buffer(PGRAPHState *pg)
 
         NV2A_VK_DPRINTF("- %d: %08"HWADDR_PRIx" %zd bytes", i, addr, size);
 
+        /* Vertices the GPU rendered into a surface: written back first and
+         * taken as a guest write, so they are not read stale from the mirror
+         * (the Vulkan side of upstream bf45c03, GL only there) */
+        bool downloaded =
+            pgraph_vk_download_surfaces_in_range_if_dirty(pg, addr, size);
+
         bool dirty = memory_region_test_and_clear_dirty(d->vram, addr, size,
                                                         DIRTY_MEMORY_NV2A);
+        dirty |= downloaded;
         bool stale = find_next_bit(r->vertex_stale_bitmap, end_bit,
                                    start_bit) < end_bit;
         bool consumed = find_next_bit(r->vertex_consumed_bitmap, end_bit,

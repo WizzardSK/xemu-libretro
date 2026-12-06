@@ -175,11 +175,12 @@ static void parked_owed_settled(NV2AState *d, SurfaceBinding *s);
 __thread const char *vk_surf_site_func;
 __thread int vk_surf_site_line;
 
-void (pgraph_vk_download_surfaces_in_range_if_dirty)(PGRAPHState *pg,
+bool (pgraph_vk_download_surfaces_in_range_if_dirty)(PGRAPHState *pg,
                                                    hwaddr start, hwaddr size)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
     SurfaceBinding *surface;
+    bool downloaded = false;
 
     /* A texture is built from this RAM: settle its owed lazy writebacks,
      * first, as a parked image is older than any live target over it. */
@@ -187,11 +188,13 @@ void (pgraph_vk_download_surfaces_in_range_if_dirty)(PGRAPHState *pg,
                              size);
     QTAILQ_FOREACH(surface, &r->surfaces, entry) {
         if (check_surface_overlaps_range(surface, start, size)) {
+            downloaded |= surface->draw_dirty;
             /* not the macro: the site stays the caller's */
             (pgraph_vk_surface_download_if_dirty)(
                 container_of(pg, NV2AState, pgraph), surface);
         }
     }
+    return downloaded;
 }
 
 static void download_surface_to_buffer(NV2AState *d, SurfaceBinding *surface,
@@ -617,6 +620,22 @@ void pgraph_vk_download_dirty_surfaces(NV2AState *d)
     }
     QTAILQ_FOREACH(surface, &r->surfaces, entry) {
         pgraph_vk_surface_download_if_dirty(d, surface);
+    }
+
+    /* the color targets' sizes, for the snapshot (pgraph.h) */
+    PGRAPHState *pg = &d->pgraph;
+    pg->saved_target_count = 0;
+    QTAILQ_FOREACH(surface, &r->surfaces, entry) {
+        if (pg->saved_target_count == PGRAPH_SAVED_TARGETS) {
+            break;
+        }
+        if (surface->color && !surface->swizzle) {
+            unsigned int i = pg->saved_target_count++;
+            pg->saved_target[i].addr = surface->vram_addr;
+            pg->saved_target[i].pitch = surface->pitch;
+            pg->saved_target[i].width = surface->width;
+            pg->saved_target[i].height = surface->height;
+        }
     }
 
     qatomic_set(&r->download_dirty_surfaces_pending, false);
@@ -1272,6 +1291,14 @@ static void kind_finalize(PGRAPHVkState *r)
             r->kind.render_pass[i] = VK_NULL_HANDLE;
         }
     }
+    if (r->kind.blend_pipeline) {
+        vkDestroyPipeline(r->device, r->kind.blend_pipeline, NULL);
+        vkDestroyRenderPass(r->device, r->kind.blend_render_pass, NULL);
+        vkDestroyPipelineLayout(r->device, r->kind.blend_layout, NULL);
+        r->kind.blend_pipeline = VK_NULL_HANDLE;
+        r->kind.blend_render_pass = VK_NULL_HANDLE;
+        r->kind.blend_layout = VK_NULL_HANDLE;
+    }
     if (r->kind.pipeline_layout) {
         vkDestroyPipelineLayout(r->device, r->kind.pipeline_layout, NULL);
         vkDestroyDescriptorPool(r->device, r->kind.pool, NULL);
@@ -1433,6 +1460,291 @@ static void surface_kind_switch(PGRAPHState *pg, SurfaceBinding *src,
         pgraph_vk_trash_push(r, &e1);
     }
     dst->draw_time = src->draw_time;
+}
+
+/* NV09F BLEND_AND between two B8G8R8A8 colour targets at the same scale:
+ * dst.rgb = src.rgb * beta + dst.rgb * (1 - beta), alpha kept, as the RAM
+ * path's perform_blit (blit.c) does, drawn at the internal resolution
+ * (NNshi: Blade II's frame blend kept the game at 1x). */
+bool pgraph_vk_surface_blend_ok(PGRAPHVkState *r, const SurfaceBinding *src,
+                                const SurfaceBinding *dst)
+{
+    return src != dst && src->color && dst->color && src->image &&
+           dst->image && !src->swizzle && !dst->swizzle &&
+           src->scale == dst->scale && kind_dst_index(dst) == 0 &&
+           kind_dst_index(src) == 0 &&
+           src->shape.anti_aliasing == dst->shape.anti_aliasing;
+}
+
+static const char blend_frag_glsl[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform sampler2D src_tex;\n"
+    "layout(push_constant) uniform PC { ivec2 offset; } pc;\n"
+    "layout(location = 0) out vec4 out_color;\n"
+    "void main()\n"
+    "{\n"
+    "    out_color = texelFetch(src_tex,\n"
+    "        ivec2(gl_FragCoord.xy) + pc.offset, 0);\n"
+    "}\n";
+
+static void blend_init_pipeline(PGRAPHVkState *r)
+{
+    if (r->kind.blend_pipeline) {
+        return;
+    }
+    kind_init_common(r);
+
+    VkImageLayout layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    /* blended over what is there: loaded */
+    VkAttachmentDescription att = {
+        .format = VK_FORMAT_B8G8R8A8_UNORM,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+        .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+        .initialLayout = layout,
+        .finalLayout = layout,
+    };
+    VkAttachmentReference ref = { 0, layout };
+    VkSubpassDescription subpass = {
+        .pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &ref,
+    };
+    VkSubpassDependency deps[2] = {
+        {
+            .srcSubpass = VK_SUBPASS_EXTERNAL,
+            .dstSubpass = 0,
+            .srcStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+            .dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+            .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_SHADER_READ_BIT |
+                             VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+        },
+        {
+            .srcSubpass = 0,
+            .dstSubpass = VK_SUBPASS_EXTERNAL,
+            .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+            .dstStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+            .srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT |
+                             VK_ACCESS_MEMORY_WRITE_BIT,
+        },
+    };
+    VkRenderPassCreateInfo rpci = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+        .attachmentCount = 1,
+        .pAttachments = &att,
+        .subpassCount = 1,
+        .pSubpasses = &subpass,
+        .dependencyCount = 2,
+        .pDependencies = deps,
+    };
+    VK_CHECK(vkCreateRenderPass(r->device, &rpci, NULL,
+                                &r->kind.blend_render_pass));
+
+    VkPushConstantRange pcr = { VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                                2 * sizeof(int32_t) };
+    VkPipelineLayoutCreateInfo plci = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount = 1,
+        .pSetLayouts = &r->kind.set_layout,
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &pcr,
+    };
+    VK_CHECK(vkCreatePipelineLayout(r->device, &plci, NULL,
+                                    &r->kind.blend_layout));
+
+    ShaderModuleInfo *frag = pgraph_vk_create_shader_module_from_glsl(
+        r, VK_SHADER_STAGE_FRAGMENT_BIT, blend_frag_glsl);
+    VkPipelineShaderStageCreateInfo stages[2] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_VERTEX_BIT,
+            .module = r->quad_vert_module->module,
+            .pName = "main",
+        },
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+            .module = frag->module,
+            .pName = "main",
+        },
+    };
+    VkPipelineVertexInputStateCreateInfo vi = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+    };
+    VkPipelineInputAssemblyStateCreateInfo ia = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+        .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+    };
+    VkPipelineViewportStateCreateInfo vp = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+        .viewportCount = 1,
+        .scissorCount = 1,
+    };
+    VkPipelineRasterizationStateCreateInfo rs = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .polygonMode = VK_POLYGON_MODE_FILL,
+        .cullMode = VK_CULL_MODE_NONE,
+        .frontFace = VK_FRONT_FACE_CLOCKWISE,
+        .lineWidth = 1.0f,
+    };
+    VkPipelineMultisampleStateCreateInfo ms = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+    };
+    /* rgb only: perform_blit leaves the alpha byte */
+    VkPipelineColorBlendAttachmentState cba = {
+        .blendEnable = VK_TRUE,
+        .srcColorBlendFactor = VK_BLEND_FACTOR_CONSTANT_COLOR,
+        .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR,
+        .colorBlendOp = VK_BLEND_OP_ADD,
+        .srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO,
+        .dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
+        .alphaBlendOp = VK_BLEND_OP_ADD,
+        .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                          VK_COLOR_COMPONENT_B_BIT,
+    };
+    VkPipelineColorBlendStateCreateInfo cb = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+        .attachmentCount = 1,
+        .pAttachments = &cba,
+    };
+    VkDynamicState dyn[] = { VK_DYNAMIC_STATE_VIEWPORT,
+                             VK_DYNAMIC_STATE_SCISSOR,
+                             VK_DYNAMIC_STATE_BLEND_CONSTANTS };
+    VkPipelineDynamicStateCreateInfo dy = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+        .dynamicStateCount = 3,
+        .pDynamicStates = dyn,
+    };
+    VkGraphicsPipelineCreateInfo gci = {
+        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+        .stageCount = 2,
+        .pStages = stages,
+        .pVertexInputState = &vi,
+        .pInputAssemblyState = &ia,
+        .pViewportState = &vp,
+        .pRasterizationState = &rs,
+        .pMultisampleState = &ms,
+        .pColorBlendState = &cb,
+        .pDynamicState = &dy,
+        .layout = r->kind.blend_layout,
+        .renderPass = r->kind.blend_render_pass,
+    };
+    VK_CHECK(vkCreateGraphicsPipelines(r->device, r->vk_pipeline_cache, 1,
+                                       &gci, NULL, &r->kind.blend_pipeline));
+    pgraph_vk_destroy_shader_module(r, frag);
+}
+
+void pgraph_vk_surface_blend_blit(PGRAPHState *pg, SurfaceBinding *src,
+                                  SurfaceBinding *dst, unsigned int in_x,
+                                  unsigned int in_y, unsigned int out_x,
+                                  unsigned int out_y, unsigned int w,
+                                  unsigned int h, float beta)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+
+    if (r->kind.pipeline_layout && pgraph_vk_kind_needs_finish(r)) {
+        pgraph_vk_finish(pg, VK_FINISH_REASON_NEED_BUFFER_SPACE);
+    }
+    blend_init_pipeline(r);
+
+    unsigned int fw = dst->width, fh = dst->height;
+    surface_scale_dims(dst, &fw, &fh);
+    unsigned int scale = dst->scale;
+
+    VkDescriptorSet set = r->kind.sets[r->kind.set_index++];
+    VkDescriptorImageInfo ii = { r->kind.sampler, src->image_view,
+                                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    VkWriteDescriptorSet wr = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = set,
+        .dstBinding = 0,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .pImageInfo = &ii,
+    };
+    vkUpdateDescriptorSets(r->device, 1, &wr, 0, NULL);
+
+    VkFramebufferCreateInfo fci = {
+        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+        .renderPass = r->kind.blend_render_pass,
+        .attachmentCount = 1,
+        .pAttachments = &dst->image_view,
+        .width = fw,
+        .height = fh,
+        .layers = 1,
+    };
+    VkFramebuffer fb;
+    VK_CHECK(vkCreateFramebuffer(r->device, &fci, NULL, &fb));
+
+    VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
+    pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
+
+    bool src_in_place = src->in_shader_read;
+    if (!src_in_place) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, src->image, src->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
+    if (dst->in_shader_read) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, dst->image, dst->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        pgraph_vk_surface_left_shader_read(pg, dst);
+    }
+
+    VkRect2D area = { { (int32_t)(out_x * scale), (int32_t)(out_y * scale) },
+                      { w * scale, h * scale } };
+    if (area.offset.x + area.extent.width > fw) {
+        area.extent.width = fw - MIN(fw, (unsigned)area.offset.x);
+    }
+    if (area.offset.y + area.extent.height > fh) {
+        area.extent.height = fh - MIN(fh, (unsigned)area.offset.y);
+    }
+    VkRenderPassBeginInfo rbi = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass = r->kind.blend_render_pass,
+        .framebuffer = fb,
+        .renderArea = area,
+    };
+    vkCmdBeginRenderPass(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      r->kind.blend_pipeline);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            r->kind.blend_layout, 0, 1, &set, 0, NULL);
+    int32_t off[2] = { ((int32_t)in_x - (int32_t)out_x) * (int32_t)scale,
+                       ((int32_t)in_y - (int32_t)out_y) * (int32_t)scale };
+    vkCmdPushConstants(cmd, r->kind.blend_layout,
+                       VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(off), off);
+    float bc[4] = { beta, beta, beta, beta };
+    vkCmdSetBlendConstants(cmd, bc);
+    VkViewport viewport = { 0, 0, fw, fh, 0.0f, 1.0f };
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &area);
+    if (area.extent.width && area.extent.height) {
+        vkCmdDraw(cmd, 3, 1, 0, 0);
+    }
+    vkCmdEndRenderPass(cmd);
+
+    if (!src_in_place) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, src->image, src->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    }
+    pgraph_vk_end_debug_marker(r, cmd);
+    pgraph_vk_end_nondraw_commands(pg, cmd);
+
+    struct XemuVkTrashEntry e = { .framebuffer = fb };
+    pgraph_vk_trash_push(r, &e);
 }
 
 static void invalidate_overlapping_surfaces(NV2AState *d,
@@ -2587,6 +2899,24 @@ static void populate_surface_binding_target(NV2AState *d, bool color,
             height += pg->surface_shape.clip_y;
         }
         pgraph_bound_surface_to_format(pg, &width, &height);
+        /* After a load, a target recreated where the snapshot had a
+         * larger one takes that size, once (pgraph.h, saved_target). */
+        if (color && pg->saved_target_count &&
+            pg->surface_type != NV097_SET_SURFACE_FORMAT_TYPE_SWIZZLE) {
+            hwaddr addr = nv_dma_load(d, pg->dma_color).address +
+                          pg->surface_color.offset;
+            for (unsigned int i = 0; i < pg->saved_target_count; i++) {
+                if (pg->saved_target[i].addr == addr &&
+                    pg->saved_target[i].pitch == pg->surface_color.pitch &&
+                    pg->saved_target[i].width >= width &&
+                    pg->saved_target[i].height >= height) {
+                    width = pg->saved_target[i].width;
+                    height = pg->saved_target[i].height;
+                    pg->saved_target[i].addr = ~0ULL;
+                    break;
+                }
+            }
+        }
     } else {
         width = r->color_binding->width;
         height = r->color_binding->height;

@@ -15,8 +15,13 @@
  * A snapshot costs nearly nothing when made; the image keeps the old
  * version of each cluster changed after it. A state saved while the disk
  * has not been written since the last snapshot names that one again
- * (rewind saves every frame), and only the last LR_DISK_SNAPSHOTS are
- * kept: a state whose snapshot is gone is not loaded. The common image
+ * (rewind saves every frame). Every snapshot is kept, so a state stays
+ * loadable whatever slots are used (NNshi); a state whose snapshot is gone
+ * (the cache image deleted) is not loaded.
+ * RetroArch saves a state for Undo Load State right before every load; the
+ * snapshot that save made is deleted by the load, so loads don't pile up
+ * snapshots no slot names (NNshi). Undo Load State then has no snapshot
+ * and is refused. The common image
  * (dashboard, saved games, F:) is not snapshotted.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -61,7 +66,6 @@ typedef struct LRStateHeader {
 #define LR_STATE_DISK_SNAPSHOT 1u
 #define LR_DISK_NAME_LEN 32
 #define LR_DISK_PREFIX "lrstate-"
-#define LR_DISK_SNAPSHOTS 5
 
 BlockDriverState *xbox_split_game_bs(BlockDriverState *bs);
 extern int64_t xemu_hdd_last_write_us; /* hw/ide/core.c */
@@ -71,6 +75,22 @@ extern int64_t xemu_hdd_last_write_us; /* hw/ide/core.c */
 static char disk_snap_name[LR_DISK_NAME_LEN];
 static int64_t disk_snap_write_us;
 static BlockDriverState *disk_snap_bs;
+
+/* retro_run calls since the core started: a state saved with none since
+ * and loaded right after was RetroArch's undo save before the load */
+static uint64_t lr_frames;
+
+void lr_state_frame(void)
+{
+    qatomic_inc(&lr_frames);
+}
+
+/* The snapshot the last save made, if it made one (a new snapshot is named
+ * only by that state), with the frame count and time then */
+static char undo_snap_name[LR_DISK_NAME_LEN];
+static uint64_t undo_snap_frames;
+static int64_t undo_snap_us;
+#define LR_UNDO_SAVE_US (2 * G_USEC_PER_SEC)
 
 static BlockDriverState *lr_game_disk(void)
 {
@@ -86,40 +106,6 @@ static bool disk_snapshot_exists(BlockDriverState *bs, const char *name)
     return bdrv_snapshot_find(bs, &sn, name) >= 0;
 }
 
-/* Only the newest LR_DISK_SNAPSHOTS of the core's own are kept */
-static void disk_snapshots_trim(BlockDriverState *bs)
-{
-    QEMUSnapshotInfo *sn = NULL;
-    GRAPH_RDLOCK_GUARD_MAINLOOP();
-    int n = bdrv_snapshot_list(bs, &sn);
-
-    for (;;) {
-        int count = 0, oldest = -1;
-        for (int i = 0; i < n; i++) {
-            if (!sn[i].name[0] || strncmp(sn[i].name, LR_DISK_PREFIX,
-                                          strlen(LR_DISK_PREFIX))) {
-                continue;
-            }
-            count++;
-            if (oldest < 0 || sn[i].date_sec < sn[oldest].date_sec ||
-                (sn[i].date_sec == sn[oldest].date_sec &&
-                 sn[i].date_nsec < sn[oldest].date_nsec)) {
-                oldest = i;
-            }
-        }
-        if (count <= LR_DISK_SNAPSHOTS || oldest < 0) {
-            break;
-        }
-        Error *err = NULL;
-        if (bdrv_snapshot_delete(bs, NULL, sn[oldest].name, &err) < 0) {
-            error_free(err);
-            break;
-        }
-        sn[oldest].name[0] = '\0';
-    }
-    g_free(sn);
-}
-
 /* The name for this state's snapshot of the cache image, made now if the
  * disk was written since the last one; false on failure (errp) */
 static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
@@ -131,6 +117,7 @@ static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
         last_write == disk_snap_write_us &&
         disk_snapshot_exists(bs, disk_snap_name)) {
         memcpy(name, disk_snap_name, LR_DISK_NAME_LEN);
+        undo_snap_name[0] = '\0';
         return true;
     }
 
@@ -151,10 +138,12 @@ static bool disk_snapshot_for_state(BlockDriverState *bs, char *name,
         error_setg_errno(errp, -ret, "the game cache's snapshot failed");
         return false;
     }
-    disk_snapshots_trim(bs);
 
     memset(name, 0, LR_DISK_NAME_LEN);
     pstrcpy(name, LR_DISK_NAME_LEN, sn.name);
+    memcpy(undo_snap_name, name, LR_DISK_NAME_LEN);
+    undo_snap_frames = qatomic_read(&lr_frames);
+    undo_snap_us = g_get_real_time();
     memcpy(disk_snap_name, name, LR_DISK_NAME_LEN);
     disk_snap_write_us = last_write;
     disk_snap_bs = bs;
@@ -275,7 +264,51 @@ bool lr_state_save(void *data, size_t size, Error **errp)
     return ret == 0;
 }
 
+/* The snapshot of RetroArch's undo save just before a load (saved with no
+ * frame since, moments ago) goes, unless the load takes the machine back to
+ * it; whether the load worked or not: a refused load left it, one more than
+ * kept, and the next save or load deleted the snapshot used longest ago for
+ * it (NNshi saw the number jump after a refused load) */
+static void drop_undo_snapshot(BlockDriverState *game, const char *loading)
+{
+    if (game && undo_snap_name[0] &&
+        (!loading || strcmp(undo_snap_name, loading)) &&
+        qatomic_read(&lr_frames) == undo_snap_frames &&
+        g_get_real_time() - undo_snap_us < LR_UNDO_SAVE_US) {
+        Error *err = NULL;
+        int dret;
+        {
+            GRAPH_RDLOCK_GUARD_MAINLOOP();
+            dret = bdrv_snapshot_delete(game, NULL, undo_snap_name, &err);
+        }
+        if (dret < 0) {
+            error_free(err);
+        } else {
+            if (!strcmp(disk_snap_name, undo_snap_name)) {
+                disk_snap_name[0] = '\0';
+            }
+        }
+    }
+    undo_snap_name[0] = '\0';
+}
+
+void lr_state_load_refused(void)
+{
+    drop_undo_snapshot(lr_game_disk(), NULL);
+}
+
+static bool state_load(const void *data, size_t size, Error **errp);
+
 bool lr_state_load(const void *data, size_t size, Error **errp)
+{
+    if (state_load(data, size, errp)) {
+        return true;
+    }
+    drop_undo_snapshot(lr_game_disk(), NULL);
+    return false;
+}
+
+static bool state_load(const void *data, size_t size, Error **errp)
 {
     MigrationIncomingState *mis = migration_incoming_get_current();
     LRStateHeader hdr;
@@ -321,8 +354,7 @@ bool lr_state_load(const void *data, size_t size, Error **errp)
         }
         if (!disk_snapshot_exists(game, disk_name)) {
             error_setg(errp, "the game cache's snapshot of this state is "
-                       "gone (only the last %d are kept, or the cache was "
-                       "deleted)", LR_DISK_SNAPSHOTS);
+                       "gone (the cache image was deleted)");
             return false;
         }
     }
@@ -340,6 +372,9 @@ bool lr_state_load(const void *data, size_t size, Error **errp)
         memcpy(disk_snap_name, disk_name, LR_DISK_NAME_LEN);
         disk_snap_write_us = qatomic_read(&xemu_hdd_last_write_us);
         disk_snap_bs = game;
+        /* the snapshot of RetroArch's undo save just before this load:
+         * saved with no frame since, moments ago */
+        drop_undo_snapshot(game, disk_name);
     }
     qemu_system_reset(SHUTDOWN_CAUSE_SNAPSHOT_LOAD);
 

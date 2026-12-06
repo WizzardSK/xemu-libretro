@@ -201,6 +201,7 @@ enum {
     SNAPSHOT_NONE = 0,
     SNAPSHOT_SAVE,
     SNAPSHOT_LOAD,
+    SNAPSHOT_LOAD_REFUSED,
 };
 static volatile int snapshot_request = SNAPSHOT_NONE;
 static void load_pending_state(void);
@@ -606,10 +607,10 @@ static const char *blit_fs_src =
     "#version 330 core\n"
     "in vec2 vTexCoord;\n"
     "uniform sampler2D uTex;\n"
-    "uniform vec2 uCrop;\n" /* rows shown: first, and how many, of 1 */
+    "uniform vec4 uCrop;\n" /* shown: first column, how many, first row, how many, of 1 */
     "out vec4 FragColor;\n"
     "void main() {\n"
-    "    FragColor = texture(uTex, vec2(vTexCoord.x, uCrop.x + vTexCoord.y * uCrop.y));\n"
+    "    FragColor = texture(uTex, vec2(uCrop.x + vTexCoord.x * uCrop.y, uCrop.z + vTexCoord.y * uCrop.w));\n"
     "}\n";
 
 static GLuint compile_shader(GLenum type, const char *src)
@@ -705,9 +706,13 @@ static void blit_nv2a_texture(GLuint tex, unsigned width, unsigned height, uintp
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glUniform1i(blit_tex_loc, 0);
-    /* Crop Vertical Overscan: the same lines off the top and the bottom */
-    const float crop = qatomic_read(&xemu_libretro_overscan_crop) / 480.0f;
-    glUniform2f(blit_crop_loc, crop, 1.0f - 2.0f * crop);
+    /* Crop Vertical Overscan: the same lines off the top and the bottom,
+     * columns off the left and the right */
+    const int ox = qatomic_read(&xemu_libretro_overscan_crop_x);
+    const int oy = qatomic_read(&xemu_libretro_overscan_crop_y);
+    const float cx = (ox & 0xffff) ? (float)(ox >> 16) / (ox & 0xffff) : 0.0f;
+    const float cy = (oy & 0xffff) ? (float)(oy >> 16) / (oy & 0xffff) : 0.0f;
+    glUniform4f(blit_crop_loc, cx, 1.0f - 2.0f * cx, cy, 1.0f - 2.0f * cy);
 
     glBindVertexArray(blit_vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -1676,9 +1681,10 @@ static void get_option_string(const char *key, char *buf, size_t buf_sz)
  * (wants_widescreen) */
 static int opt_aspect = 0; /* 0 auto, 1 4:3, 2 16:9 */
 static bool opt_overscan_crop = true; /* Auto */
-/* Lines of every 480 Crop Vertical Overscan takes off the top and the bottom
- * of the frame handed to the frontend (pgraph/vk/libretro_shared.h) */
-int xemu_libretro_overscan_crop;
+/* What Crop Vertical Overscan takes off each side of the frame handed to the
+ * frontend, (n << 16) | of (pgraph/vk/libretro_shared.h) */
+int xemu_libretro_overscan_crop_x;
+int xemu_libretro_overscan_crop_y;
 /* Upscaling Threshold: render targets up to this size drawn at 1x (Vulkan,
  * pgraph_vk_reload_surface_scale_factor) */
 unsigned int xemu_libretro_scale_threshold;
@@ -1815,26 +1821,31 @@ static int compare_title_id(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-static bool title_has_overscan(uint32_t title_id)
+static const LibretroOverscanTitle *title_overscan(uint32_t title_id)
 {
     return bsearch(&title_id, libretro_overscan_titles,
                    ARRAY_SIZE(libretro_overscan_titles),
-                   sizeof(libretro_overscan_titles[0]),
-                   compare_title_id) != NULL;
+                   sizeof(libretro_overscan_titles[0]), compare_title_id);
 }
 
-/* Crop Vertical Overscan: a 448-line picture in 480 lines loses its bars;
- * Auto for the titles on the list (NNshi) */
+/* Crop Vertical Overscan: a smaller picture in the frame (448 lines in 480,
+ * some also narrower) loses its bars; Auto for the titles on the list, each
+ * with its own rule (NNshi) */
 static void update_overscan_crop(void)
 {
-    const bool crop = opt_overscan_crop &&
-        title_has_overscan(qatomic_read(&guest_title_id));
-    const int lines = crop ? 16 : 0;
+    const LibretroOverscanTitle *t = opt_overscan_crop ?
+        title_overscan(qatomic_read(&guest_title_id)) : NULL;
+    const int x = t && t->x ? (t->x << 16) | t->width : 0;
+    const int y = t && t->y ? (t->y << 16) | t->height : 0;
 
-    if (qatomic_read(&xemu_libretro_overscan_crop) != lines) {
-        qatomic_set(&xemu_libretro_overscan_crop, lines);
-        LRLOG_INFO("[xemu] Crop Vertical Overscan: %d of 480 lines at the "
-                   "top and the bottom\n", lines);
+    if (qatomic_read(&xemu_libretro_overscan_crop_x) != x ||
+        qatomic_read(&xemu_libretro_overscan_crop_y) != y) {
+        qatomic_set(&xemu_libretro_overscan_crop_x, x);
+        qatomic_set(&xemu_libretro_overscan_crop_y, y);
+        LRLOG_INFO("[xemu] Crop Vertical Overscan: %d of %d columns at the "
+                   "left and the right, %d of %d lines at the top and the "
+                   "bottom\n", t ? t->x : 0, t ? t->width : 0,
+                   t ? t->y : 0, t ? t->height : 0);
     }
 }
 
@@ -2632,6 +2643,9 @@ static void *emu_thread_func(void *opaque)
                 ok = lr_state_save(snapshot_buf, snapshot_len, &snap_err);
             } else if (req == SNAPSHOT_LOAD) {
                 ok = lr_state_load(snapshot_buf, snapshot_len, &snap_err);
+            } else if (req == SNAPSHOT_LOAD_REFUSED) {
+                lr_state_load_refused();
+                ok = true;
             }
             if (!ok && snap_err) {
                 LRLOG_ERROR("[xemu] savestate %s failed: %s\n",
@@ -4974,6 +4988,7 @@ RETRO_API void retro_run(void)
     }
 
     run_count++;
+    lr_state_frame();
     /* the 300-run lines only while Profiler (F10) is on (NNshi): a frame
      * presentation benchmark switched with it */
     const bool frame_log = __atomic_load_n(&opt_internal_fps, __ATOMIC_RELAXED);
@@ -5549,6 +5564,7 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
     if (hdd_recently_written()) {
         hdd_save_refused = false;
         hdd_guard_notify("loaded");
+        snapshot_dispatch(SNAPSHOT_LOAD_REFUSED, NULL, 0, 5000);
         return false;
     }
     if (!snapshot_dispatch(SNAPSHOT_LOAD, (void *)data, size, 30000)) {

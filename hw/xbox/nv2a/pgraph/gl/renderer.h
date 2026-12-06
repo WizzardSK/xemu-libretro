@@ -565,6 +565,7 @@ void pgraph_gl_own_draw_resume(NV2AState *d);
 extern const XemuCostQueryOps pgraph_gl_cost_ops;
 void pgraph_gl_set_surface_dirty(PGRAPHState *pg, bool color, bool zeta);
 void pgraph_gl_surface_download_if_dirty(NV2AState *d, SurfaceBinding *surface);
+bool pgraph_gl_download_surfaces_in_range_if_dirty(PGRAPHState *pg, hwaddr start, hwaddr size);
 void pgraph_gl_surface_predownload(NV2AState *d, SurfaceBinding *surface);
 void pgraph_gl_parked_materialize_range(NV2AState *d, hwaddr start,
                                         size_t size);

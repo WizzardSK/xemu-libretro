@@ -432,6 +432,7 @@ typedef struct VkSamplerCacheKey {
     uint8_t min_mip, max_mip;
 } VkSamplerCacheKey;
 
+/* initial size; the table doubles when three quarters full */
 #define VK_SAMPLER_CACHE_SIZE 512
 
 typedef struct PGRAPHVkState {
@@ -642,6 +643,11 @@ typedef struct PGRAPHVkState {
         int set_index;
         VkSampler sampler;
         bool zeta_float; /* the device keeps depth as D32S8 */
+        /* NV09F BLEND_AND (blit.c): the source sampled at an offset and
+         * blended into the B8G8R8A8 destination by the beta constant */
+        VkRenderPass blend_render_pass;
+        VkPipeline blend_pipeline;
+        VkPipelineLayout blend_layout;
     } kind;
 
     MemorySyncRequirement vertex_ram_buffer_syncs[NV2A_VERTEXSHADER_ATTRIBUTES];
@@ -688,13 +694,17 @@ typedef struct PGRAPHVkState {
     /* Split samplers: sampler state leaves the image cache key; each
      * unit's sampler is resolved at bind time. */
     VkSampler texture_unit_sampler[NV2A_MAX_TEXTURES];
-    /* The renderer's samplers: a handful of distinct sampler states per
-     * game, tiny objects, never evicted (destroyed at finalize). */
-    struct {
+    /* The renderer's samplers, never evicted (destroyed at finalize): a
+     * sampler may still be in a descriptor set in flight. The key holds the
+     * LOD bias, border colour and mip range, so a long session can see more
+     * than a few hundred states; the table grows (LotR: The Return of the
+     * King, a full fixed table handed a draw another state's sampler). */
+    struct VkSamplerCacheEntry {
         bool used;
         VkSamplerCacheKey key;
         VkSampler sampler;
-    } sampler_cache[VK_SAMPLER_CACHE_SIZE];
+    } *sampler_cache;
+    unsigned sampler_cache_size;
     unsigned sampler_cache_n;
     TextureBinding dummy_texture;
     bool texture_bindings_changed;
@@ -907,7 +917,8 @@ void pgraph_vk_surface_download_if_dirty(NV2AState *d, SurfaceBinding *surface);
 SurfaceBinding *pgraph_vk_surface_get_within(NV2AState *d, hwaddr addr);
 void pgraph_vk_wait_for_surface_download(SurfaceBinding *e);
 void pgraph_vk_download_dirty_surfaces(NV2AState *d);
-void pgraph_vk_download_surfaces_in_range_if_dirty(PGRAPHState *pg, hwaddr start, hwaddr size);
+/* true when a surface over the range was written back */
+bool pgraph_vk_download_surfaces_in_range_if_dirty(PGRAPHState *pg, hwaddr start, hwaddr size);
 void pgraph_vk_upload_surface_data(NV2AState *d, SurfaceBinding *surface,
                                    bool force);
 /* For the profile: where surface downloads and uploads are asked for. Each
@@ -959,6 +970,13 @@ void pgraph_vk_unpack_depth_stencil(PGRAPHState *pg, SurfaceBinding *surface,
 
 // surface.c
 bool pgraph_vk_kind_needs_finish(PGRAPHVkState *r);
+bool pgraph_vk_surface_blend_ok(PGRAPHVkState *r, const SurfaceBinding *src,
+                                const SurfaceBinding *dst);
+void pgraph_vk_surface_blend_blit(PGRAPHState *pg, SurfaceBinding *src,
+                                  SurfaceBinding *dst, unsigned int in_x,
+                                  unsigned int in_y, unsigned int out_x,
+                                  unsigned int out_y, unsigned int w,
+                                  unsigned int h, float beta);
 void pgraph_vk_kind_finish_complete(PGRAPHVkState *r);
 
 // display.c

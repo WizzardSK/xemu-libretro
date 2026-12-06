@@ -432,6 +432,11 @@ static void nv2a_reset(NV2AState *d)
     d->pgraph.waiting_for_flip = false;
     d->pgraph.waiting_for_context_switch = false;
 
+    d->pgraph.vsh_carry_fog[0] = 0.0f;
+    d->pgraph.vsh_carry_fog[1] = 0.0f;
+    d->pgraph.vsh_carry_fog[2] = 0.0f;
+    d->pgraph.vsh_carry_fog[3] = 1.0f;
+
     d->pmc.pending_interrupts = 0;
     d->pfifo.pending_interrupts = 0;
     d->ptimer.pending_interrupts = 0;
@@ -560,6 +565,7 @@ static int nv2a_pre_load(void *opaque)
     nv2a_lock_fifo(d);
     /* Off unless the snapshot says otherwise (vmstate_nv2a_two_side). */
     d->pgraph.two_side_light_en = false;
+    d->pgraph.saved_target_count = 0;
     return 0;
 }
 
@@ -569,6 +575,13 @@ static int nv2a_post_load(void *opaque, int version_id)
     /* The switch registers come back with the snapshot; the subchannel they
      * were loaded for does not. */
     d->pgraph.ctx_switch_subchannel = -1;
+    if (version_id < 5) {
+        d->pgraph.vsh_carry_fog[0] = 0.0f;
+        d->pgraph.vsh_carry_fog[1] = 0.0f;
+        d->pgraph.vsh_carry_fog[2] = 0.0f;
+        d->pgraph.vsh_carry_fog[3] = 1.0f;
+    }
+    d->pgraph.vsh_carry_cache_dirty = true;
     qatomic_set(&d->pgraph.flush_pending, true);
     /* The compression flag follows the restored PFB registers. */
     pfb_update_zcomp(d);
@@ -606,9 +619,44 @@ static const VMStateDescription vmstate_nv2a_two_side = {
     },
 };
 
+static bool nv2a_saved_targets_needed(void *opaque)
+{
+    NV2AState *d = opaque;
+    return d->pgraph.saved_target_count > 0;
+}
+
+static const VMStateDescription vmstate_nv2a_saved_target = {
+    .name = "nv2a/saved-target",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT64(addr, PGRAPHSavedTarget),
+        VMSTATE_UINT32(pitch, PGRAPHSavedTarget),
+        VMSTATE_UINT32(width, PGRAPHSavedTarget),
+        VMSTATE_UINT32(height, PGRAPHSavedTarget),
+        VMSTATE_END_OF_LIST()
+    },
+};
+
+/* The color targets' sizes (pgraph.h, saved_target) */
+static const VMStateDescription vmstate_nv2a_saved_targets = {
+    .name = "nv2a/saved-targets",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .needed = nv2a_saved_targets_needed,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT32(pgraph.saved_target_count, NV2AState),
+        VMSTATE_STRUCT_ARRAY(pgraph.saved_target, NV2AState,
+                             PGRAPH_SAVED_TARGETS, 1,
+                             vmstate_nv2a_saved_target,
+                             PGRAPHSavedTarget),
+        VMSTATE_END_OF_LIST()
+    },
+};
+
 static const VMStateDescription vmstate_nv2a = {
     .name = "nv2a",
-    .version_id = 4,
+    .version_id = 5,
     .minimum_version_id = 1,
     .post_save = nv2a_post_save,
     .post_load = nv2a_post_load,
@@ -732,10 +780,13 @@ static const VMStateDescription vmstate_nv2a = {
         VMSTATE_UINT64_V(ptimer.time_offset, NV2AState, 4),
         VMSTATE_TIMER_V(ptimer.timer, NV2AState, 4),
         VMSTATE_BOOL_V(pgraph.zpass_pixel_count_enable, NV2AState, 4),
+        VMSTATE_BUFFER_UNSAFE(pgraph.vsh_carry_fog, NV2AState, 5,
+                              sizeof(((PGRAPHState *)0)->vsh_carry_fog)),
         VMSTATE_END_OF_LIST()
     },
     .subsections = (const VMStateDescription * const []) {
         &vmstate_nv2a_two_side,
+        &vmstate_nv2a_saved_targets,
         NULL
     },
 };

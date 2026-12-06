@@ -150,8 +150,9 @@ void pgraph_vk_image_blit(NV2AState *d)
             context_surfaces->dest_pitch);
         made_dst = true;
     }
+    const bool blend = image_blit->operation == NV09F_SET_OPERATION_BLEND_AND;
     const int why =
-        image_blit->operation != NV09F_SET_OPERATION_SRCCOPY ? 1 :
+        image_blit->operation != NV09F_SET_OPERATION_SRCCOPY && !blend ? 1 :
         surf_src == NULL ? 2 :
         gdst == NULL ? 3 :
         gdst == surf_src ? 4 :
@@ -160,6 +161,8 @@ void pgraph_vk_image_blit(NV2AState *d)
         surf_src->swizzle ? 7 :
         gdst->swizzle ? 8 :
         surf_src->host_fmt.vk_format != gdst->host_fmt.vk_format ? 9 :
+        blend && !pgraph_vk_surface_blend_ok(pg->vk_renderer_state, surf_src,
+                                             gdst) ? 9 :
         bytes_per_pixel != surf_src->fmt.bytes_per_pixel ||
                 bytes_per_pixel != gdst->fmt.bytes_per_pixel ? 10 :
         !pgraph_blit_gpu_fits(d, dest_addr, bytes_per_pixel, surf_src->width,
@@ -176,7 +179,7 @@ void pgraph_vk_image_blit(NV2AState *d)
                        image_blit->height, bytes_per_pixel);
     {
         if (why == 0) {
-            bool full_replace = image_blit->out_x == 0 &&
+            bool full_replace = !blend && image_blit->out_x == 0 &&
                                 image_blit->out_y == 0 &&
                                 image_blit->width == gdst->width &&
                                 image_blit->height == gdst->height;
@@ -192,46 +195,57 @@ void pgraph_vk_image_blit(NV2AState *d)
                 }
             }
 
-            unsigned int scale = surf_src->scale;
-            VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
+            if (blend) {
+                /* perform_blit's weight: beta[30:16] of 0x7f80 */
+                uint32_t beta_mult = MIN(beta->beta >> 16, 0x7f80);
+                pgraph_vk_surface_blend_blit(
+                    pg, surf_src, gdst, image_blit->in_x, image_blit->in_y,
+                    image_blit->out_x, image_blit->out_y, image_blit->width,
+                    image_blit->height, beta_mult / (float)0x7f80);
+            } else {
+                unsigned int scale = surf_src->scale;
+                VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
 
-            pgraph_vk_transition_image_layout(
-                pg, cmd, surf_src->image, surf_src->host_fmt.vk_format,
-                pgraph_vk_surface_base_layout(surf_src),
-                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-            pgraph_vk_surface_left_shader_read(&d->pgraph, surf_src);
-            pgraph_vk_transition_image_layout(
-                pg, cmd, gdst->image, gdst->host_fmt.vk_format,
-                pgraph_vk_surface_base_layout(gdst),
-                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-            pgraph_vk_surface_left_shader_read(&d->pgraph, gdst);
+                pgraph_vk_transition_image_layout(
+                    pg, cmd, surf_src->image, surf_src->host_fmt.vk_format,
+                    pgraph_vk_surface_base_layout(surf_src),
+                    VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+                pgraph_vk_surface_left_shader_read(&d->pgraph, surf_src);
+                pgraph_vk_transition_image_layout(
+                    pg, cmd, gdst->image, gdst->host_fmt.vk_format,
+                    pgraph_vk_surface_base_layout(gdst),
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+                pgraph_vk_surface_left_shader_read(&d->pgraph, gdst);
 
-            VkImageCopy region = {
-                .srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                .srcSubresource.layerCount = 1,
-                .srcOffset = { (int32_t)(image_blit->in_x * scale),
-                               (int32_t)(image_blit->in_y * scale), 0 },
-                .dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                .dstSubresource.layerCount = 1,
-                .dstOffset = { (int32_t)(image_blit->out_x * scale),
-                               (int32_t)(image_blit->out_y * scale), 0 },
-                .extent = { image_blit->width * scale,
-                            image_blit->height * scale, 1 },
-            };
-            vkCmdCopyImage(cmd, surf_src->image,
-                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, gdst->image,
-                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+                VkImageCopy region = {
+                    .srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                    .srcSubresource.layerCount = 1,
+                    .srcOffset = { (int32_t)(image_blit->in_x * scale),
+                                   (int32_t)(image_blit->in_y * scale), 0 },
+                    .dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                    .dstSubresource.layerCount = 1,
+                    .dstOffset = { (int32_t)(image_blit->out_x * scale),
+                                   (int32_t)(image_blit->out_y * scale), 0 },
+                    .extent = { image_blit->width * scale,
+                                image_blit->height * scale, 1 },
+                };
+                vkCmdCopyImage(cmd, surf_src->image,
+                               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                               gdst->image,
+                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                               &region);
 
-            pgraph_vk_transition_image_layout(
-                pg, cmd, surf_src->image, surf_src->host_fmt.vk_format,
-                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-            pgraph_vk_transition_image_layout(
-                pg, cmd, gdst->image, gdst->host_fmt.vk_format,
-                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+                pgraph_vk_transition_image_layout(
+                    pg, cmd, surf_src->image, surf_src->host_fmt.vk_format,
+                    VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                    VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+                pgraph_vk_transition_image_layout(
+                    pg, cmd, gdst->image, gdst->host_fmt.vk_format,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
-            pgraph_vk_end_nondraw_commands(pg, cmd);
+                pgraph_vk_end_nondraw_commands(pg, cmd);
+            }
 
             /* As after a draw, RAM is behind (draw_dirty). download_pending
              * stays as it is: clearing it would lose a pending read-back

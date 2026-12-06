@@ -643,6 +643,11 @@ typedef struct PGRAPHVkState {
         int set_index;
         VkSampler sampler;
         bool zeta_float; /* the device keeps depth as D32S8 */
+        /* NV09F BLEND_AND (blit.c): the source sampled at an offset and
+         * blended into the B8G8R8A8 destination by the beta constant */
+        VkRenderPass blend_render_pass;
+        VkPipeline blend_pipeline;
+        VkPipelineLayout blend_layout;
     } kind;
 
     MemorySyncRequirement vertex_ram_buffer_syncs[NV2A_VERTEXSHADER_ATTRIBUTES];
@@ -965,6 +970,13 @@ void pgraph_vk_unpack_depth_stencil(PGRAPHState *pg, SurfaceBinding *surface,
 
 // surface.c
 bool pgraph_vk_kind_needs_finish(PGRAPHVkState *r);
+bool pgraph_vk_surface_blend_ok(PGRAPHVkState *r, const SurfaceBinding *src,
+                                const SurfaceBinding *dst);
+void pgraph_vk_surface_blend_blit(PGRAPHState *pg, SurfaceBinding *src,
+                                  SurfaceBinding *dst, unsigned int in_x,
+                                  unsigned int in_y, unsigned int out_x,
+                                  unsigned int out_y, unsigned int w,
+                                  unsigned int h, float beta);
 void pgraph_vk_kind_finish_complete(PGRAPHVkState *r);
 
 // display.c

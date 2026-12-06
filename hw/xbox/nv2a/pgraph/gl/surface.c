@@ -1447,6 +1447,30 @@ void pgraph_gl_parked_materialize_range(NV2AState *d, hwaddr start,
     }
 }
 
+/* Vertices read from RAM a surface was drawn into: its owed and dirty
+ * contents written back first (upstream bf45c03). The range is marked dirty
+ * for the vertex buffer too, which the write-back alone does not do. */
+bool pgraph_gl_download_surfaces_in_range_if_dirty(PGRAPHState *pg,
+                                                   hwaddr start, hwaddr size)
+{
+    NV2AState *d = container_of(pg, NV2AState, pgraph);
+    PGRAPHGLState *r = pg->gl_renderer_state;
+    bool downloaded = false;
+
+    pgraph_gl_parked_materialize_range(d, start, size);
+    SurfaceBinding *surface;
+    QTAILQ_FOREACH(surface, &r->surfaces, entry) {
+        if (surface->draw_dirty &&
+            check_surface_overlaps_range(surface, start, size)) {
+            pgraph_gl_surface_download_if_dirty(d, surface);
+            memory_region_set_client_dirty(d->vram, surface->vram_addr,
+                                           surface->size, DIRTY_MEMORY_NV2A);
+            downloaded = true;
+        }
+    }
+    return downloaded;
+}
+
 /* Feed a re-created binding straight from the parked read-back: the PBO holds
  * the bytes the RAM round trip would carry (same allocation, size and format),
  * taken on the GPU in command order, with no fence wait, map or swizzle. The

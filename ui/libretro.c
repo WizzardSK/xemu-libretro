@@ -2040,16 +2040,20 @@ static void update_variables(void)
     /* Patch Debug: what Memory Address looks for (draw_origin.c) */
     var.key = "xemu_patch_strategy";
     var.value = NULL;
-    qatomic_set(&nv2a_dro_strategy,
-                environ_cb &&
-                        environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                        var.value && !strcmp(var.value, "vblank")
-                    ? 1
-                    : 0);
+    {
+        int strategy = 0;
+        if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+            var.value) {
+            strategy = !strcmp(var.value, "vblank")   ? 1
+                       : !strcmp(var.value, "tick")   ? 2
+                                                      : 0;
+        }
+        qatomic_set(&nv2a_dro_strategy, strategy);
+    }
 
-    /* Patch Debug: the full-screen pass not drawn, or the interval read made
-     * to read 1 (draw_origin.c); each change says which of those found so
-     * far it is (NNshi) */
+    /* Patch Debug: the full-screen pass not drawn, the interval read made to
+     * read 1, or the tick constant halved (draw_origin.c); each change says
+     * which of those found so far it is (NNshi) */
     var.key = "xemu_patch_skip_pass";
     var.value = NULL;
     {
@@ -2060,8 +2064,18 @@ static void update_variables(void)
                 ? atoi(var.value)
                 : 0;
         qatomic_set(&nv2a_dro_skip, skip);
-        const bool vblank = qatomic_read(&nv2a_dro_strategy) == 1;
-        if (skip != last_skip && last_skip >= 0 && skip > 0 && vblank) {
+        const int strategy = qatomic_read(&nv2a_dro_strategy);
+        const bool vblank = strategy == 1;
+        if (skip != last_skip && last_skip >= 0 && skip > 0 && strategy == 2) {
+            const int found = qatomic_read(&nv2a_dro_cands);
+            g_autofree char *msg =
+                skip <= found
+                    ? g_strdup_printf("Patch Debug: tick constant %d of %d "
+                                      "found is halved", skip, found)
+                    : g_strdup_printf("Patch Debug: tick constant %d has not "
+                                      "been found (%d so far)", skip, found);
+            lr_notify(msg, 2500);
+        } else if (skip != last_skip && last_skip >= 0 && skip > 0 && vblank) {
             const int found = qatomic_read(&nv2a_dro_cands);
             g_autofree char *msg =
                 !found && qatomic_read(&nv2a_dro_every_vblank)
@@ -4245,30 +4259,38 @@ void xemu_lr_renderdoc_flip(void)
 
 static void lr_notify(const char *text, int ms);
 
-/* Alt+F10: the pass Patch Debug skips, or the interval read it makes read 1,
- * written as a Jay's Magic Patcher patch to system/xemu/patches/<game>
- * {Pass N}.jmp or {Vblank N}.jmp, named so that the Patch Manager lists it
- * for the game (the part in braces is free to rename); its line takes out
- * the game's call that issues the pass, or puts 1 in place of the read
+/* Alt+F10: the pass Patch Debug skips, the interval read it makes read 1,
+ * or the tick constant it halves, written as a Jay's Magic Patcher patch to
+ * system/xemu/patches/<game> {Pass N}.jmp, {Vblank N}.jmp or {Tick N}.jmp,
+ * named so that the Patch Manager lists it for the game (the part in braces
+ * is free to rename); its line takes out the game's call that issues the
+ * pass, puts 1 in place of the read, or halves the constant
  * (draw_origin.c) */
 static void patch_debug_write(void)
 {
-    char line[64], name[48];
+    char line[128], name[48];
     int pass;
     uint32_t tid, version, region;
-    const bool vblank = qatomic_read(&nv2a_dro_strategy) == 1;
-    const char *kind = vblank ? "Vblank" : "Pass";
+    const int strategy = qatomic_read(&nv2a_dro_strategy);
+    static const char *const kinds[] = { "Pass", "Vblank", "Tick" };
+    static const char *const none[] = {
+        "Patch Debug: no pass is skipped",
+        "Patch Debug: no interval read is chosen",
+        "Patch Debug: no tick constant is chosen",
+    };
+    static const char *const unfound[] = {
+        "Patch Debug: the pass's code is not found yet",
+        "Patch Debug: that interval read has not been found",
+        "Patch Debug: that tick constant has not been found",
+    };
+    const char *kind = kinds[strategy];
     if (qatomic_read(&nv2a_dro_skip) <= 0) {
-        lr_notify(vblank ? "Patch Debug: no interval read is chosen"
-                         : "Patch Debug: no pass is skipped",
-                  2000);
+        lr_notify(none[strategy], 2000);
         return;
     }
     if (!nv2a_dro_patch(&pass, line, sizeof(line), name, sizeof(name), &tid,
                         &version, &region) || !name[0] || !system_dir[0]) {
-        lr_notify(vblank ? "Patch Debug: that interval read has not been found"
-                         : "Patch Debug: the pass's code is not found yet",
-                  2000);
+        lr_notify(unfound[strategy], 2000);
         return;
     }
     for (char *c = name; *c; c++) {

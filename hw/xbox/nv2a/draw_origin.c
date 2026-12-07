@@ -36,6 +36,23 @@
  * away (mov reg,[mem] by mov reg,1; cmp reg,[mem] by cmp reg,1), so whether
  * the game now flips every vblank shows at once, and Alt+F10 writes the
  * same bytes as a patch.
+ *
+ * Some D3D versions never read the interval from memory at all: Swap packs
+ * it into the flip command's data in the pushbuffer, and D3D's handler of
+ * that command takes it out with and reg,7, adds it to the vblank of the
+ * last flip, and with bit 3 of the same data ("or immediate") flips at once
+ * when that vblank has passed (Blade II, Midtown Madness 3, Black, NNshi).
+ * Vblank finds that handler in D3D's code by its instructions and offers it
+ * as its first candidate: and reg,1 and the flag cleared make interval 2
+ * "the next vblank".
+ *
+ * The Tick Rate strategy is for a game that runs twice as fast once it
+ * presents every vblank: its world advances by a fixed step a frame, one
+ * constant of the XBE, 1/30 of a second (float or double), 33.3 ms, or 30
+ * frames a second that it divides by. The image is watched for reads of
+ * those values by the game's own code, and each constant read at least
+ * every other frame is a candidate; the chosen one is halved in memory
+ * right away (60 for 30), and Alt+F10 writes the same bytes as a patch.
  */
 
 #include "qemu/osdep.h"
@@ -51,7 +68,7 @@
 #include "debug.h"
 
 int nv2a_dro_skip;     /* the core options (ui/libretro.c) */
-int nv2a_dro_strategy; /* 0 post-processing passes, 1 vblank */
+int nv2a_dro_strategy; /* 0 post-processing passes, 1 vblank, 2 tick rate */
 
 #define CONTIG_BASE 0x80000000u
 #define DRO_RET 12          /* code addresses kept per write */
@@ -82,6 +99,8 @@ typedef struct DroSection {
 } DroSection;
 static DroSection sec[32];
 static int nsec;
+static DroSection dsec[32];        /* all sections, data too (Tick Rate) */
+static int ndsec;
 static uint32_t title_id, title_version, title_region;
 static char title_name[41];
 
@@ -112,24 +131,30 @@ static bool counting;
 
 /* the chosen pass's .jmp line, for the main thread (Alt+F10) */
 static QemuMutex lock;
-static char patch_rec[64];
+#define DRO_LINE 128
+static char patch_rec[DRO_LINE];
 static int patch_pass;
 
-/* Vblank: the reads of a dword holding 2 by the XBE's code during the watch
- * (vCPU thread), and the candidates made of them (under lock) */
+/* Vblank and Tick Rate: the reads by the XBE's code during the watch of a
+ * dword holding 2 (Vblank, by instruction) or of a tick constant (Tick Rate,
+ * by the constant's address) (vCPU thread), and the candidates made of them
+ * (under lock) */
 #define DRO_READS 256
 #define DRO_VB_ARMED 3      /* flips watched */
+#define DRO_D3D_SCAN (512 * 1024)
 typedef struct DroRead {
-    uint32_t pc;
+    uint32_t pc;                   /* Tick Rate: the constant's address */
+    uint8_t len;                   /* Tick Rate: 4 or 8 */
     unsigned hits;
 } DroRead;
 static DroRead rd[DRO_READS];
 static int nrd;
 static uint64_t vb_start;          /* vblanks raised when the watch began */
 static unsigned vb_flips;          /* flips during it (PFIFO thread) */
+#define DRO_CAND_BYTES 40
 typedef struct DroCand {
-    uint32_t pc;
-    uint8_t len, orig[8], rep[8];
+    uint32_t pc;                   /* where the bytes go (code or data) */
+    uint8_t len, orig[DRO_CAND_BYTES], rep[DRO_CAND_BYTES];
 } DroCand;
 static DroCand cand[DRO_PASSES];
 static int ncand;
@@ -139,6 +164,7 @@ static int vb_state;               /* 0 waiting, 1 watching, 2 done */
 static int vb_frames;
 static CPUWatchpoint *vb_wp;
 static CPUWatchpoint *vb_dev_wp; /* the D3D device object, off the image */
+static int vb_mode;                /* the strategy the candidates are for */
 int nv2a_dro_every_vblank;         /* the game already flips every vblank */
 int nv2a_dro_cands;                /* candidates found, for the screen */
 extern uint64_t xemu_lr_vblanks_raised;
@@ -157,6 +183,17 @@ static const DroSection *section_of(uint32_t a)
     for (int i = 0; i < nsec; i++) {
         if (a - sec[i].va < sec[i].vsize) {
             return &sec[i];
+        }
+    }
+    return NULL;
+}
+
+/* any section of the XBE, data too */
+static const DroSection *dsection_of(uint32_t a)
+{
+    for (int i = 0; i < ndsec; i++) {
+        if (a - dsec[i].va < dsec[i].vsize) {
+            return &dsec[i];
         }
     }
     return NULL;
@@ -232,7 +269,7 @@ static void dro_write(CPUState *cs, vaddr addr, vaddr len, uintptr_t ra)
 static void read_xbe(CPUState *cs)
 {
     uint32_t hdr[0x178 / 4];
-    nsec = 0;
+    nsec = ndsec = 0;
     title_id = title_version = title_region = 0;
     title_name[0] = 0;
     if (cpu_memory_rw_debug(cs, 0x10000, hdr, sizeof(hdr), false) ||
@@ -257,10 +294,7 @@ static void read_xbe(CPUState *cs)
         if (cpu_memory_rw_debug(cs, at + i * 56, s, sizeof(s), false)) {
             break;
         }
-        if (!(s[0] & 4)) { /* not executable */
-            continue;
-        }
-        DroSection *d = &sec[nsec++];
+        DroSection *d = &dsec[ndsec++];
         d->va = s[1];
         d->vsize = s[2];
         d->raw = s[3];
@@ -271,6 +305,9 @@ static void read_xbe(CPUState *cs)
             if (d->name[k] && (d->name[k] < 32 || d->name[k] > 126)) {
                 d->name[k] = '?';
             }
+        }
+        if (s[0] & 4) { /* executable */
+            sec[nsec++] = *d;
         }
     }
 }
@@ -294,14 +331,63 @@ static void disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     }
 }
 
-/* vCPU thread, from cpu_check_watchpoint: a dword of the XBE's image read
- * while the Vblank watch is on; kept when it holds 2 and its reader is code
- * of the XBE */
+/* Tick Rate: a value a fixed step a frame of a 30 fps game is made of,
+ * and what it is at 60 (len 4 floats, len 8 doubles) */
+static bool tick_value(uint64_t v, int len, uint64_t *half)
+{
+    if (len == 8) {
+        if (v == 0x3fa1111111111111ull) {          /* 1/30 */
+            *half = 0x3f91111111111111ull;
+            return true;
+        }
+        return false;
+    }
+    switch ((uint32_t)v) {
+    case 0x3d088889: case 0x3d088888:              /* 1/30 */
+        *half = 0x3c888889;
+        return true;
+    case 0x42055555:                               /* 33.33 ms */
+        *half = 0x41855555;
+        return true;
+    case 0x41f00000:                               /* 30 a second */
+        *half = 0x42700000;
+        return true;
+    }
+    return false;
+}
+
+/* vCPU thread, from cpu_check_watchpoint: the XBE's image read while the
+ * Vblank or Tick Rate watch is on; kept when it holds 2 (Vblank) or a tick
+ * constant (Tick Rate, the game's own code only) and its reader is code of
+ * the XBE */
 static void dro_read(CPUState *cs, vaddr addr, vaddr len, uintptr_t ra)
 {
-    uint32_t v;
-    if (len != 4 || cpu_memory_rw_debug(cs, addr, &v, 4, false) || v != 2) {
-        return;
+    uint32_t key = 0;
+    uint8_t klen = 0;
+    if (vb_mode == 2) {
+        uint64_t v = 0, half;
+        uint32_t lo;
+        if ((len != 4 && len != 8) ||
+            cpu_memory_rw_debug(cs, addr, &v, len, false)) {
+            return;
+        }
+        if (tick_value(v, len, &half)) {
+            key = addr;
+            klen = len;
+        } else if (len == 4 && v == 0x3fa11111 &&
+                   !cpu_memory_rw_debug(cs, addr - 4, &lo, 4, false) &&
+                   lo == 0x11111111) {
+            key = addr - 4; /* the high half of a double 1/30 */
+            klen = 8;
+        } else {
+            return;
+        }
+    } else {
+        uint32_t v;
+        if (len != 4 || cpu_memory_rw_debug(cs, addr, &v, 4, false) ||
+            v != 2) {
+            return;
+        }
     }
     CPUX86State *env = cpu_env(cs);
     target_ulong eip = env->eip;
@@ -310,19 +396,71 @@ static void dro_read(CPUState *cs, vaddr addr, vaddr len, uintptr_t ra)
     uint32_t pc = env->eip + env->segs[R_CS].base;
     env->eip = eip;
     env->cc_op = cc_op;
-    if (!section_of(pc)) {
+    const DroSection *s = section_of(pc);
+    if (!s || (vb_mode == 2 && library_section(s))) {
         return;
     }
+    if (vb_mode != 2) {
+        key = pc;
+    }
     for (int i = 0; i < nrd; i++) {
-        if (rd[i].pc == pc) {
+        if (rd[i].pc == key) {
             rd[i].hits++;
             return;
         }
     }
     if (nrd < DRO_READS) {
-        rd[nrd].pc = pc;
+        rd[nrd].pc = key;
+        rd[nrd].len = klen;
         rd[nrd++].hits = 1;
     }
+}
+
+/* Vblank: D3D's handler of the flip command, which takes the interval out
+ * of the command's data (and reg,7), adds it to the last flip's vblank
+ * (mov reg,[dev+0x1c8] before it) and tests the "or immediate" flag (and
+ * reg,8 after it); as a candidate, and reg,1 and and reg,0 (interval 2
+ * becomes the next vblank). False when D3D has no such code. */
+static bool d3d_flip_handler(CPUState *cs, DroCand *c)
+{
+    for (int i = 0; i < nsec; i++) {
+        if (strcmp(sec[i].name, "D3D")) {
+            continue;
+        }
+        const uint32_t n = MIN(sec[i].vsize, (uint32_t)DRO_D3D_SCAN);
+        g_autofree uint8_t *b = g_malloc(n);
+        if (n < 64 || cpu_memory_rw_debug(cs, sec[i].va, b, n, false)) {
+            continue;
+        }
+        for (uint32_t j = 16; j + 48 <= n; j++) {
+            /* and r,7; and eax,0xfffffff0; add r,r */
+            if (b[j] != 0x83 || (b[j + 1] & 0xf8) != 0xe0 || b[j + 2] != 7 ||
+                b[j + 3] != 0x83 || b[j + 4] != 0xe0 || b[j + 5] != 0xf0 ||
+                b[j + 6] != 0x03) {
+                continue;
+            }
+            bool last_flip = false;
+            for (uint32_t k = j - 16; k < j && !last_flip; k++) {
+                last_flip = b[k] == 0x8b && !memcmp(b + k + 2, "\xc8\x01\0\0", 4);
+            }
+            if (!last_flip) {
+                continue;
+            }
+            for (uint32_t k = j + 7; k + 3 <= j + DRO_CAND_BYTES; k++) {
+                if (b[k] == 0x83 && (b[k + 1] & 0xf8) == 0xe0 &&
+                    b[k + 2] == 8) {
+                    c->pc = sec[i].va + j;
+                    c->len = k + 3 - j;
+                    memcpy(c->orig, b + j, c->len);
+                    memcpy(c->rep, b + j, c->len);
+                    c->rep[2] = 1;
+                    c->rep[k + 2 - j] = 0;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 /* The read at c (mov r32,[mem] or cmp r32,[mem]) with the constant 1 in
@@ -382,7 +520,6 @@ static int const_read(const uint8_t *c, uint8_t *rep)
  * apart from the XBE (Blade II, Midtown Madness 3: the main thread waits on
  * an event inside it while the GPU holds the flip for the second vblank,
  * NNshi), so the read of its present interval is not in the image's watch. */
-#define DRO_D3D_SCAN (512 * 1024)
 #define DRO_DEVICE_SIZE 0x4000
 static uint32_t d3d_device(CPUState *cs, uint32_t img, uint32_t img_size)
 {
@@ -447,7 +584,7 @@ static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
     cpu_watchpoint_trace_hook = dro_read;
     cpu_watchpoint_insert(cs, base, size, BP_MEM_READ | BP_XEMU_TRACE,
                           &vb_wp);
-    const uint32_t dev = d3d_device(cs, base, size);
+    const uint32_t dev = vb_mode == 1 ? d3d_device(cs, base, size) : 0;
     if (dev) {
         cpu_watchpoint_insert(cs, dev, DRO_DEVICE_SIZE,
                               BP_MEM_READ | BP_XEMU_TRACE, &vb_dev_wp);
@@ -472,8 +609,15 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     qatomic_set(&nv2a_dro_every_vblank, v && f * 4 > v * 3);
     unsigned score[DRO_READS];
     for (int i = 0; i < nrd; i++) {
-        const unsigned dv = rd[i].hits > v ? rd[i].hits - v : v - rd[i].hits;
         const unsigned df = rd[i].hits > f ? rd[i].hits - f : f - rd[i].hits;
+        if (vb_mode == 2) {
+            /* a tick constant is read at least every other frame, often
+             * many times a frame (once per object): the closest to once a
+             * frame first */
+            score[i] = rd[i].hits * 2 >= MAX(f, 1u) ? df : UINT_MAX;
+            continue;
+        }
+        const unsigned dv = rd[i].hits > v ? rd[i].hits - v : v - rd[i].hits;
         score[i] = MIN(dv, df);
         /* far from both: read for something else */
         if (score[i] * 2 > MAX(f, 1u)) {
@@ -482,6 +626,9 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
     }
     lock_once();
     qemu_mutex_lock(&lock);
+    if (vb_mode == 1 && !ncand && d3d_flip_handler(cs, &cand[0])) {
+        ncand = 1;
+    }
     for (;;) {
         int best = -1;
         for (int i = 0; i < nrd; i++) {
@@ -497,10 +644,29 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
         for (int k = 0; k < ncand && !known; k++) {
             known = cand[k].pc == rd[best].pc;
         }
-        uint8_t code[16];
         DroCand *c = &cand[ncand];
-        if (known || cpu_memory_rw_debug(cs, rd[best].pc, code, sizeof(code),
-                                         false)) {
+        if (known) {
+            continue;
+        }
+        if (vb_mode == 2) {
+            /* only a constant of the file can become a patch */
+            const DroSection *s = dsection_of(rd[best].pc);
+            uint64_t val = 0, half;
+            if (!s || rd[best].pc - s->va + rd[best].len > s->rsize ||
+                cpu_memory_rw_debug(cs, rd[best].pc, &val, rd[best].len,
+                                    false) ||
+                !tick_value(val, rd[best].len, &half)) {
+                continue;
+            }
+            c->pc = rd[best].pc;
+            c->len = rd[best].len;
+            memcpy(c->orig, &val, c->len);
+            memcpy(c->rep, &half, c->len);
+            ncand++;
+            continue;
+        }
+        uint8_t code[16];
+        if (cpu_memory_rw_debug(cs, rd[best].pc, code, sizeof(code), false)) {
             continue;
         }
         const int len = const_read(code, c->rep);
@@ -513,6 +679,33 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
         ncand++;
     }
     qatomic_set(&nv2a_dro_cands, ncand);
+    qemu_mutex_unlock(&lock);
+}
+
+/* another strategy chosen: the candidate in memory put back, the watch
+ * dropped, the candidates forgotten (data.host_int: the new strategy) */
+static void vb_reset_on_cpu(CPUState *cs, run_on_cpu_data data)
+{
+    if (vb_wp) {
+        cpu_watchpoint_remove_by_ref(cs, vb_wp);
+        vb_wp = NULL;
+    }
+    if (vb_dev_wp) {
+        cpu_watchpoint_remove_by_ref(cs, vb_dev_wp);
+        vb_dev_wp = NULL;
+    }
+    lock_once();
+    qemu_mutex_lock(&lock);
+    if (cand_applied) {
+        const DroCand *c = &cand[cand_applied - 1];
+        cpu_memory_rw_debug(cs, c->pc, (void *)c->orig, c->len, true);
+        cand_applied = 0;
+    }
+    ncand = 0;
+    nrd = 0;
+    vb_mode = data.host_int;
+    qatomic_set(&nv2a_dro_cands, 0);
+    qatomic_set(&nv2a_dro_every_vblank, 0);
     qemu_mutex_unlock(&lock);
 }
 
@@ -536,11 +729,20 @@ static void vb_apply_on_cpu(CPUState *cs, run_on_cpu_data data)
     qemu_mutex_unlock(&lock);
 }
 
-/* PFIFO thread, at each flip with the Vblank strategy (want: the candidate
- * chosen, 0 for none): one watch once the game runs, again while it found
- * nothing in a game that does not flip every vblank already */
-static void vb_flip(CPUState *cs, int want)
+/* PFIFO thread, at each flip with the Vblank or Tick Rate strategy (want:
+ * the candidate chosen, 0 for none): one watch once the game runs, again
+ * while it found nothing (Vblank: in a game that does not flip every vblank
+ * already) */
+static void vb_flip(CPUState *cs, int want, int mode)
 {
+    static int mode_now;
+    if (mode != mode_now) {
+        mode_now = mode;
+        vb_want = 0;
+        vb_state = 0;
+        vb_frames = 0;
+        async_safe_run_on_cpu(cs, vb_reset_on_cpu, RUN_ON_CPU_HOST_INT(mode));
+    }
     if (want != vb_want) {
         vb_want = want;
         async_safe_run_on_cpu(cs, vb_apply_on_cpu, RUN_ON_CPU_HOST_INT(want));
@@ -558,7 +760,7 @@ static void vb_flip(CPUState *cs, int want)
         qatomic_set(&vb_flips, 0);
         async_run_on_cpu(cs, vb_arm_on_cpu, RUN_ON_CPU_NULL);
     } else if (vb_state == 2 && !qatomic_read(&nv2a_dro_cands) &&
-               !qatomic_read(&nv2a_dro_every_vblank) &&
+               (mode == 2 || !qatomic_read(&nv2a_dro_every_vblank)) &&
                ++vb_frames >= DRO_PAUSE) {
         vb_state = 0;
         vb_frames = DRO_WARMUP;
@@ -644,12 +846,12 @@ static int patch_line(char *buf, size_t len, uint32_t r, uint32_t target,
 static void make_patch(void)
 {
     char line[sizeof(patch_rec)] = "";
-    if (qatomic_read(&nv2a_dro_strategy) == 1 && skip_now > 0) {
+    if (qatomic_read(&nv2a_dro_strategy) >= 1 && skip_now > 0) {
         lock_once();
         qemu_mutex_lock(&lock);
         if (skip_now <= ncand) {
             const DroCand *c = &cand[skip_now - 1];
-            const DroSection *s = section_of(c->pc);
+            const DroSection *s = dsection_of(c->pc);
             if (s && c->pc - s->va < s->rsize) {
                 int n = snprintf(line, sizeof(line), "0x%08X:",
                                  s->raw + (c->pc - s->va));
@@ -727,14 +929,15 @@ void nv2a_dro_flip(void)
     if (!cs) {
         return;
     }
-    if (qatomic_read(&nv2a_dro_strategy) == 1) {
+    const int strategy = qatomic_read(&nv2a_dro_strategy);
+    if (strategy >= 1) {
         /* the pass watch, if one was on, ends; the passes stay drawn */
         if (armed) {
             armed = false;
             async_run_on_cpu(cs, disarm_on_cpu, RUN_ON_CPU_NULL);
         }
         frames = 0;
-        vb_flip(cs, MAX(skip, 0));
+        vb_flip(cs, MAX(skip, 0), strategy);
         make_patch();
         return;
     }

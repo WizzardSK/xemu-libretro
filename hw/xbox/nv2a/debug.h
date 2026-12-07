@@ -214,9 +214,9 @@ void nv2a_blit_cpu_note(int why, unsigned op, uint32_t src, unsigned sw,
                         unsigned bpp);
 void nv2a_s2t_miss_dump(FILE *f);
 /* Patch Debug (draw_origin.c): the strategy (0 post-processing passes, 1
- * vblank) and the pass or interval read chosen (0 none, from the core
- * options), a draw's END or a 2D blit's SIZE (its word in the pushbuffer;
- * true to skip it), the passes numbered so far, the interval reads found and
+ * vblank, 2 tick rate) and the pass, interval read or tick constant chosen
+ * (0 none, from the core options), a draw's END or a 2D blit's SIZE (its word in the pushbuffer;
+ * true to skip it), the passes numbered so far, the interval reads or tick constants found and
  * whether the game flips every vblank already, each flip, and the chosen
  * one's .jmp line with the game's name, title ID, version and region (false
  * while its code is not found) */

@@ -2046,6 +2046,7 @@ static void update_variables(void)
             var.value) {
             strategy = !strcmp(var.value, "vblank")   ? 1
                        : !strcmp(var.value, "tick")   ? 2
+                       : !strcmp(var.value, "wait")   ? 3
                                                       : 0;
         }
         qatomic_set(&nv2a_dro_strategy, strategy);
@@ -2066,7 +2067,16 @@ static void update_variables(void)
         qatomic_set(&nv2a_dro_skip, skip);
         const int strategy = qatomic_read(&nv2a_dro_strategy);
         const bool vblank = strategy == 1;
-        if (skip != last_skip && last_skip >= 0 && skip > 0 && strategy == 2) {
+        if (skip != last_skip && last_skip >= 0 && skip > 0 && strategy == 3) {
+            const int found = qatomic_read(&nv2a_dro_cands);
+            g_autofree char *msg =
+                skip <= found
+                    ? g_strdup_printf("Patch Debug: wait candidate %d of %d "
+                                      "found is applied", skip, found)
+                    : g_strdup_printf("Patch Debug: wait candidate %d has not "
+                                      "been found (%d so far)", skip, found);
+            lr_notify(msg, 2500);
+        } else if (skip != last_skip && last_skip >= 0 && skip > 0 && strategy == 2) {
             const int found = qatomic_read(&nv2a_dro_cands);
             g_autofree char *msg =
                 skip <= found
@@ -4261,7 +4271,8 @@ static void lr_notify(const char *text, int ms);
 
 /* Alt+F10: the pass Patch Debug skips, the interval read it makes read 1,
  * or the tick constant it halves, written as a Jay's Magic Patcher patch to
- * system/xemu/patches/<game> {Pass N}.jmp, {Vblank N}.jmp or {Tick N}.jmp,
+ * system/xemu/patches/<game> {Pass N}.jmp, {Vblank N}.jmp, {Tick N}.jmp or
+ * {Wait N}.jmp,
  * named so that the Patch Manager lists it for the game (the part in braces
  * is free to rename); its line takes out the game's call that issues the
  * pass, puts 1 in place of the read, or halves the constant
@@ -4272,16 +4283,18 @@ static void patch_debug_write(void)
     int pass;
     uint32_t tid, version, region;
     const int strategy = qatomic_read(&nv2a_dro_strategy);
-    static const char *const kinds[] = { "Pass", "Vblank", "Tick" };
+    static const char *const kinds[] = { "Pass", "Vblank", "Tick", "Wait" };
     static const char *const none[] = {
         "Patch Debug: no pass is skipped",
         "Patch Debug: no interval read is chosen",
         "Patch Debug: no tick constant is chosen",
+        "Patch Debug: no wait candidate is chosen",
     };
     static const char *const unfound[] = {
         "Patch Debug: the pass's code is not found yet",
         "Patch Debug: that interval read has not been found",
         "Patch Debug: that tick constant has not been found",
+        "Patch Debug: that wait candidate has not been found",
     };
     const char *kind = kinds[strategy];
     if (qatomic_read(&nv2a_dro_skip) <= 0) {

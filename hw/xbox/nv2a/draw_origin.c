@@ -53,6 +53,19 @@
  * those values by the game's own code, and each constant read at least
  * every other frame is a candidate; the chosen one is halved in memory
  * right away (60 for 30), and Alt+F10 writes the same bytes as a patch.
+ *
+ * The Wait strategy is for a game that holds itself at 30 fps by waiting in
+ * its own code: a Sleep loop until a counter reaches 2 (LotR: The Two
+ * Towers), a loop on the elapsed time (LotR: The Return of the King). For a
+ * second it samples, about once a millisecond, where the game's threads
+ * are: the instruction of the game's own code a running thread is in, or
+ * the first return address into it on the stack of a thread in the kernel
+ * or waiting (its saved stack, from the kernel's KPCR, as Profiler > vCPU
+ * reads it). The thread that ran most is the game's main one; for its
+ * places sampled most, the candidates are a backward conditional jump right
+ * after the place whose loop holds it (the loop then runs once: NOPs), and
+ * an immediate 2 near it (mov r32,2, push 2, cmp r32,2: 1). The chosen one
+ * is put in memory right away, and Alt+F10 writes the same bytes.
  */
 
 #include "qemu/osdep.h"
@@ -68,7 +81,8 @@
 #include "debug.h"
 
 int nv2a_dro_skip;     /* the core options (ui/libretro.c) */
-int nv2a_dro_strategy; /* 0 post-processing passes, 1 vblank, 2 tick rate */
+int nv2a_dro_strategy; /* 0 post-processing passes, 1 vblank, 2 tick rate,
+                        * 3 wait */
 
 #define CONTIG_BASE 0x80000000u
 #define DRO_RET 12          /* code addresses kept per write */
@@ -567,8 +581,319 @@ static uint32_t d3d_device(CPUState *cs, uint32_t img, uint32_t img_size)
     return ram && !(dev & 3) ? dev : 0;
 }
 
+/* Wait: the places sampled, per thread (vCPU thread) */
+#define DRO_WAIT_FLIPS 30    /* flips sampled, about a second */
+#define DRO_WAIT_THREADS 32
+#define DRO_WAIT_SITES 128
+#define DRO_WAIT_STACK 512   /* dwords of a stack scanned */
+#define DRO_WAIT_TOP 6       /* places of the main thread made candidates */
+typedef struct DroWaitThread {
+    uint32_t kthread;
+    unsigned run;
+    int nsite;
+    uint32_t site[DRO_WAIT_SITES];
+    unsigned hits[DRO_WAIT_SITES];
+} DroWaitThread;
+static DroWaitThread wth[DRO_WAIT_THREADS];
+static int nwth;
+static bool wait_on;                 /* sampling (atomic) */
+static int wait_queued;              /* a sample asked of the vCPU (atomic) */
+static QemuThread wait_thread;
+static bool wait_thread_up;          /* vCPU thread */
+static GHashTable *wait_calls;       /* return address -> 1 call, 2 not */
+static bool after_call(uint32_t r, uint32_t *target);
+
+/* the game's own code: not the XDK's libraries, XAPI (Sleep) included */
+static bool game_code(uint32_t a)
+{
+    const DroSection *s = section_of(a);
+    return s && !library_section(s) && strncmp(s->name, "XAPI", 4);
+}
+
+static bool wait_ret(uint32_t r)
+{
+    gpointer k = GSIZE_TO_POINTER((gsize)r);
+    gsize v = GPOINTER_TO_SIZE(g_hash_table_lookup(wait_calls, k));
+    if (!v) {
+        uint32_t t;
+        v = after_call(r, &t) ? 1 : 2;
+        g_hash_table_insert(wait_calls, k, GSIZE_TO_POINTER(v));
+    }
+    return v == 1;
+}
+
+/* the first return address into the game's own code from sp up to top */
+static uint32_t wait_first_ret(CPUState *cs, uint32_t sp, uint32_t top)
+{
+    uint32_t st[DRO_WAIT_STACK];
+    const uint32_t n = MIN((uint32_t)DRO_WAIT_STACK, (top - sp) / 4);
+    if (!n || cpu_memory_rw_debug(cs, sp, st, n * 4, false)) {
+        return 0;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        if (game_code(st[i]) && wait_ret(st[i])) {
+            return st[i];
+        }
+    }
+    return 0;
+}
+
+static DroWaitThread *wait_thread_of(uint32_t kthread)
+{
+    for (int i = 0; i < nwth; i++) {
+        if (wth[i].kthread == kthread) {
+            return &wth[i];
+        }
+    }
+    if (nwth == DRO_WAIT_THREADS) {
+        return NULL;
+    }
+    DroWaitThread *t = &wth[nwth++];
+    memset(t, 0, sizeof(*t));
+    t->kthread = kthread;
+    return t;
+}
+
+static void wait_count(DroWaitThread *t, uint32_t a)
+{
+    if (!t || !a) {
+        return;
+    }
+    for (int i = 0; i < t->nsite; i++) {
+        if (t->site[i] == a) {
+            t->hits[i]++;
+            return;
+        }
+    }
+    if (t->nsite < DRO_WAIT_SITES) {
+        t->site[t->nsite] = a;
+        t->hits[t->nsite++] = 1;
+    }
+}
+
+/* vCPU thread: one sample. KPCR at the FS base: SelfPcr 0x1c, Prcb 0x20
+ * (its PrcbData at 0x28), CurrentThread 0x28, IdleThread 0x30; KTHREAD:
+ * StackBase 0x1c, StackLimit 0x20, KernelStack 0x24 */
+static void wait_sample_on_cpu(CPUState *cs, run_on_cpu_data data)
+{
+    uint32_t pcr[0x34 / 4], k[3];
+    qatomic_set(&wait_queued, 0);
+    if (!qatomic_read(&wait_on)) {
+        return;
+    }
+    CPUX86State *env = cpu_env(cs);
+    const uint32_t fs = env->segs[R_FS].base;
+    const uint32_t eip = env->eip + env->segs[R_CS].base;
+    const uint32_t esp = env->regs[R_ESP] & ~3u;
+    if (cpu_memory_rw_debug(cs, fs, pcr, sizeof(pcr), false) ||
+        pcr[0x1c / 4] != fs || pcr[0x20 / 4] != fs + 0x28) {
+        return;
+    }
+    const uint32_t cur = pcr[0x28 / 4], idle = pcr[0x30 / 4];
+    if (cur != idle) {
+        DroWaitThread *t = wait_thread_of(cur);
+        if (t) {
+            t->run++;
+        }
+        if (game_code(eip)) {
+            wait_count(t, eip);
+        } else if (!cpu_memory_rw_debug(cs, cur + 0x1c, k, 8, false) &&
+                   esp >= k[1] && esp < k[0]) {
+            wait_count(t, wait_first_ret(cs, esp, k[0]));
+        }
+        return;
+    }
+    for (int i = 0; i < nwth; i++) {
+        DroWaitThread *t = &wth[i];
+        if (t->kthread == idle ||
+            cpu_memory_rw_debug(cs, t->kthread + 0x1c, k, sizeof(k), false) ||
+            k[2] < k[1] || k[2] >= k[0] || k[0] - k[1] > 0x100000) {
+            continue;
+        }
+        wait_count(t, wait_first_ret(cs, k[2], k[0]));
+    }
+}
+
+/* asks the vCPU for a sample about once a millisecond while sampling */
+static void *wait_sampler(void *opaque)
+{
+    CPUState *cs = opaque;
+    while (qatomic_read(&wait_on)) {
+        g_usleep(1000);
+        if (qatomic_read(&wait_on) && !qatomic_xchg(&wait_queued, 1)) {
+            async_run_on_cpu(cs, wait_sample_on_cpu, RUN_ON_CPU_NULL);
+        }
+    }
+    return NULL;
+}
+
+/* vCPU thread */
+static void wait_stop(void)
+{
+    qatomic_set(&wait_on, false);
+    if (wait_thread_up) {
+        qemu_thread_join(&wait_thread);
+        wait_thread_up = false;
+    }
+}
+
+static void wait_start(CPUState *cs)
+{
+    wait_stop();
+    read_xbe(cs);
+    if (!nsec) {
+        return;
+    }
+    nwth = 0;
+    if (!wait_calls) {
+        wait_calls = g_hash_table_new(NULL, NULL);
+    }
+    g_hash_table_remove_all(wait_calls);
+    qatomic_set(&wait_queued, 0);
+    qatomic_set(&wait_on, true);
+    qemu_thread_create(&wait_thread, "dro-wait", wait_sampler, cs,
+                       QEMU_THREAD_JOINABLE);
+    wait_thread_up = true;
+}
+
+/* a candidate unless one is at that address already (under lock) */
+static void wait_add(uint32_t pc, const uint8_t *orig, const uint8_t *rep,
+                     int len)
+{
+    for (int k = 0; k < ncand; k++) {
+        if (cand[k].pc == pc) {
+            return;
+        }
+    }
+    if (ncand >= DRO_PASSES || len > DRO_CAND_BYTES) {
+        return;
+    }
+    DroCand *c = &cand[ncand++];
+    c->pc = pc;
+    c->len = len;
+    memcpy(c->orig, orig, len);
+    memcpy(c->rep, rep, len);
+}
+
+#define DRO_WAIT_BACK 192    /* bytes before a place looked at */
+#define DRO_WAIT_AHEAD 128   /* and after it */
+
+/* the candidates at place a (under lock): the backward conditional jumps
+ * just after it whose loop holds it, innermost first, made NOPs; then the
+ * immediates 2 nearest it, made 1 */
+static void wait_cands(CPUState *cs, uint32_t a)
+{
+    uint8_t b[DRO_WAIT_BACK + DRO_WAIT_AHEAD];
+    const uint32_t base = a - DRO_WAIT_BACK;
+    uint8_t nop[6] = { 0x90, 0x90, 0x90, 0x90, 0x90, 0x90 };
+    if (cpu_memory_rw_debug(cs, base, b, sizeof(b), false)) {
+        return;
+    }
+    int jp[2] = { 0 }, jl[2] = { 0 }, nj = 0;
+    uint32_t span[2] = { 0 };
+    for (int i = DRO_WAIT_BACK - 6; i + 6 <= (int)sizeof(b); i++) {
+        int len = 0;
+        int32_t rel = 0;
+        if (b[i] >= 0x70 && b[i] <= 0x7f) {
+            len = 2;
+            rel = (int8_t)b[i + 1];
+        } else if (b[i] == 0x0f && b[i + 1] >= 0x80 && b[i + 1] <= 0x8f) {
+            len = 6;
+            memcpy(&rel, b + i + 2, 4);
+        }
+        const uint32_t end = base + i + len;
+        const uint32_t target = end + rel;
+        if (!len || rel >= 0 || end <= a || a < target ||
+            a - target > DRO_WAIT_BACK || !game_code(target)) {
+            continue;
+        }
+        const uint32_t sp = end - target;
+        int slot = nj < 2 ? nj++ : (span[1] > sp ? 1 : -1);
+        if (slot < 0) {
+            continue;
+        }
+        jp[slot] = i;
+        jl[slot] = len;
+        span[slot] = sp;
+        if (nj == 2 && span[1] < span[0]) {
+            int t = jp[0]; jp[0] = jp[1]; jp[1] = t;
+            t = jl[0]; jl[0] = jl[1]; jl[1] = t;
+            uint32_t u = span[0]; span[0] = span[1]; span[1] = u;
+        }
+    }
+    for (int j = 0; j < nj; j++) {
+        wait_add(base + jp[j], b + jp[j], nop, jl[j]);
+    }
+    /* immediates 2, nearest first */
+    for (int d = 0, nimm = 0; d < DRO_WAIT_BACK && nimm < 3; d++) {
+        for (int sgn = 0; sgn < 2 && nimm < 3; sgn++) {
+            const int i = DRO_WAIT_BACK + (sgn ? d : -d - 1);
+            if (i < 0 || i + 5 > (int)sizeof(b)) {
+                continue;
+            }
+            uint8_t r[5];
+            int len = 0, at = 0;
+            if (b[i] >= 0xb8 && b[i] <= 0xbf && b[i + 1] == 2 &&
+                !b[i + 2] && !b[i + 3] && !b[i + 4]) {
+                len = 5; at = 1;            /* mov r32,2 */
+            } else if (b[i] == 0x6a && b[i + 1] == 2) {
+                len = 2; at = 1;            /* push 2 */
+            } else if (b[i] == 0x83 && (b[i + 1] & 0xf8) == 0xf8 &&
+                       b[i + 2] == 2) {
+                len = 3; at = 2;            /* cmp r32,2 */
+            }
+            if (!len) {
+                continue;
+            }
+            memcpy(r, b + i, len);
+            r[at] = 1;
+            wait_add(base + i, b + i, r, len);
+            nimm++;
+        }
+    }
+}
+
+/* the second over: the main thread's places, the candidates made of them */
+static void wait_disarm(CPUState *cs)
+{
+    wait_stop();
+    DroWaitThread *m = NULL;
+    for (int i = 0; i < nwth; i++) {
+        if (wth[i].nsite && (!m || wth[i].run > m->run)) {
+            m = &wth[i];
+        }
+    }
+    lock_once();
+    qemu_mutex_lock(&lock);
+    if (m) {
+        bool used[DRO_WAIT_SITES] = { false };
+        unsigned top = 0;
+        for (int n = 0; n < DRO_WAIT_TOP; n++) {
+            int best = -1;
+            for (int i = 0; i < m->nsite; i++) {
+                if (!used[i] && (best < 0 || m->hits[i] > m->hits[best])) {
+                    best = i;
+                }
+            }
+            /* a place sampled far less than the first: not the wait */
+            if (best < 0 || (top && m->hits[best] * 8 < top)) {
+                break;
+            }
+            used[best] = true;
+            top = MAX(top, m->hits[best]);
+            wait_cands(cs, m->site[best]);
+        }
+    }
+    qatomic_set(&nv2a_dro_cands, ncand);
+    qemu_mutex_unlock(&lock);
+}
+
 static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
+    if (vb_mode == 3) {
+        wait_start(cs);
+        return;
+    }
     if (vb_wp) {
         return;
     }
@@ -595,6 +920,10 @@ static void vb_arm_on_cpu(CPUState *cs, run_on_cpu_data data)
  * vblanks or the flips it lasted, the new ones added as candidates */
 static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
+    if (vb_mode == 3) {
+        wait_disarm(cs);
+        return;
+    }
     if (!vb_wp) {
         return;
     }
@@ -686,6 +1015,7 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
  * dropped, the candidates forgotten (data.host_int: the new strategy) */
 static void vb_reset_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
+    wait_stop();
     if (vb_wp) {
         cpu_watchpoint_remove_by_ref(cs, vb_wp);
         vb_wp = NULL;
@@ -749,7 +1079,7 @@ static void vb_flip(CPUState *cs, int want, int mode)
     }
     if (vb_state == 1) {
         qatomic_inc(&vb_flips);
-        if (++vb_frames >= DRO_VB_ARMED) {
+        if (++vb_frames >= (mode == 3 ? DRO_WAIT_FLIPS : DRO_VB_ARMED)) {
             vb_state = 2;
             vb_frames = 0;
             async_run_on_cpu(cs, vb_disarm_on_cpu, RUN_ON_CPU_NULL);
@@ -760,7 +1090,7 @@ static void vb_flip(CPUState *cs, int want, int mode)
         qatomic_set(&vb_flips, 0);
         async_run_on_cpu(cs, vb_arm_on_cpu, RUN_ON_CPU_NULL);
     } else if (vb_state == 2 && !qatomic_read(&nv2a_dro_cands) &&
-               (mode == 2 || !qatomic_read(&nv2a_dro_every_vblank)) &&
+               (mode >= 2 || !qatomic_read(&nv2a_dro_every_vblank)) &&
                ++vb_frames >= DRO_PAUSE) {
         vb_state = 0;
         vb_frames = DRO_WARMUP;

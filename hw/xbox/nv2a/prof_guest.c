@@ -9,8 +9,9 @@
  * thread seen running is remembered. When the idle thread runs, every other
  * thread is waiting: for each one, its saved stack (KTHREAD.KernelStack,
  * where the kernel left it when it switched away) is scanned for the first
- * three return addresses into the XBE's code, the call that waits and the
- * two above it, and that chain is counted for the thread. A sample in the
+ * eight return addresses into the XBE's code, the call that waits and the
+ * seven above it (deep enough to reach a game's movie player from the wait
+ * of its main loop, NNshi: The Two Towers' FMVs), and that chain is counted for the thread. A sample in the
  * kernel while a game thread runs (a wait or Sleep being entered, a system
  * call) counts the chain on its own stack the same way.
  *
@@ -20,6 +21,10 @@
  * use (KPCR.SelfPcr and Prcb point back at it, a thread's KernelStack lies
  * between its StackLimit and StackBase), and nothing outside the RAM is
  * read, so a wrong guess counts nothing instead of touching a device.
+ *
+ * The report also lists the game's calls into Bink (calls from .text into
+ * a BINK section), with the code around them: where a movie advances a
+ * frame.
  *
  * The report also dumps what reading D3D's flip offline needs: the D3D
  * section's code, the dwords its code reads by absolute address with their
@@ -39,7 +44,7 @@
 
 #define PG_RAM_LIMIT 0x08000000u /* 128 MB: Chihiro and debug kits */
 #define PG_STACK 512             /* dwords of a stack scanned */
-#define PG_CHAIN 3               /* return addresses per chain */
+#define PG_CHAIN 8               /* return addresses per chain */
 #define PG_THREADS 64
 #define PG_REPORT 60             /* chains in the file */
 
@@ -382,6 +387,56 @@ static void pg_dump_d3d(FILE *f)
     }
 }
 
+/* Every E8 call from a non-Bink section into a BINK* section, with 48
+ * bytes before and 16 after it, and the function it calls (NNshi: The Two
+ * Towers' FMVs advance once per game frame, so the 60 fps patch speeds them
+ * up; the movie's frame step is one of these calls) */
+static void pg_dump_bink_calls(FILE *f)
+{
+    bool any = false;
+    for (int i = 0; i < ngsec; i++) {
+        if (!strncmp(gsec[i].name, "BINK", 4)) {
+            any = true;
+        }
+    }
+    if (!any) {
+        return;
+    }
+    fprintf(f, "# calls into Bink: call site, section, target, its section, "
+            "48 bytes before|the call and 16 after\n");
+    for (int i = 0; i < ngsec; i++) {
+        if (!strncmp(gsec[i].name, "BINK", 4)) {
+            continue;
+        }
+        const uint32_t n = MIN(gsec[i].vsize, 8u * 1024 * 1024);
+        g_autofree uint8_t *c = g_malloc(n);
+        if (!pg_read(gsec[i].va, c, n)) {
+            continue;
+        }
+        for (uint32_t j = 48; j + 5 + 16 <= n; j++) {
+            if (c[j] != 0xe8) {
+                continue;
+            }
+            const uint32_t at = gsec[i].va + j;
+            const uint32_t to = at + 5 + ldl_le_p(c + j + 1);
+            const PgSection *t = pg_section(to);
+            if (!t || strncmp(t->name, "BINK", 4)) {
+                continue;
+            }
+            fprintf(f, "binkcall 0x%08x %s 0x%08x %s ", at, gsec[i].name, to,
+                    t->name);
+            for (uint32_t k = j - 48; k < j; k++) {
+                fprintf(f, "%02x", c[k]);
+            }
+            fprintf(f, "|");
+            for (uint32_t k = j; k < j + 5 + 16; k++) {
+                fprintf(f, "%02x", c[k]);
+            }
+            fprintf(f, "\n");
+        }
+    }
+}
+
 /* The section to the file (f may be NULL), the summary to the log; then
  * everything freed */
 void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
@@ -463,6 +518,7 @@ void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
         }
         g_hash_table_destroy(rets);
         g_array_free(a, TRUE);
+        pg_dump_bink_calls(f);
         pg_dump_d3d(f);
     }
     g_hash_table_destroy(chains);

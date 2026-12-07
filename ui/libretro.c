@@ -2711,6 +2711,7 @@ typedef bool (*xiso_read_fn)(void *ctx, int64_t off, size_t len, void *buf);
 
 #include "libretro-bundled-patches.h"
 #include "libretro-hakux-mods.h"
+#include "libretro-title-patches.h"
 
 /* the patches of the content loaded, and the ones switched on: a file in
  * system/xemu/patches by its path, a bundled one as "bundled:<name>" */
@@ -2744,6 +2745,13 @@ static bool bundled_data(const char *name, const unsigned char **data, unsigned 
         if (!strcmp(libretro_hakux_mods[i].name, name)) {
             *data = libretro_hakux_mods[i].data;
             *size = libretro_hakux_mods[i].size;
+            return true;
+        }
+    }
+    for (size_t i = 0; i < ARRAY_SIZE(libretro_title_patches); i++) {
+        if (!strcmp(libretro_title_patches[i].name, name)) {
+            *data = libretro_title_patches[i].data;
+            *size = libretro_title_patches[i].size;
             return true;
         }
     }
@@ -3056,7 +3064,7 @@ static void patch_options_register(void)
     if (patch_files->len) {
         cats[n_cats].key = "patches";
         cats[n_cats].desc = "Patch Manager (Restart)";
-        cats[n_cats].info = "This game's patches, applied to its default.xbe when it starts: the 16:9, 60 FPS and miscellaneous ones of XboxGraphicalPatches and the 16:9 ones of its OgXHD database bundled with the core, and those in system/xemu/patches.";
+        cats[n_cats].info = "This game's patches, applied to its default.xbe when it starts: the 16:9, 60 FPS and miscellaneous ones of XboxGraphicalPatches and the 16:9 ones of its OgXHD database, hakuX's 60 fps mods and the ones made with Patch Debug bundled with the core, and those in system/xemu/patches.";
     }
     opts.categories = cats;
     opts.definitions = defs;
@@ -3172,14 +3180,16 @@ static void patch_manager_load(const char *image, bool chihiro)
              * the release. Left out when a 16:9 patch is listed already,
              * which does the same (JSRF, SpongeBob, Conker; NNshi) */
             const bool wdb = g_str_has_suffix(lower, ".wdb");
+            const unsigned int bversion = libretro_bundled_patches[i].version;
             const bool listed =
-                wdb ? (patch_is_for(bn, title_id, title_norm) ||
-                       (libretro_bundled_patches[i].title_id == title_id &&
-                        !xdb_knows(bn))) &&
-                      !widescreen_listed(patch_files)
-                    : ((g_str_has_suffix(lower, ".ips") && north_america) ||
-                       g_str_has_suffix(lower, ".bps")) &&
-                      !strstr(lower, "apply to") && patch_is_for(bn, title_id, title_norm);
+                (!bversion || bversion == version) &&
+                (wdb ? (patch_is_for(bn, title_id, title_norm) ||
+                        (libretro_bundled_patches[i].title_id == title_id &&
+                         !xdb_knows(bn))) &&
+                       !widescreen_listed(patch_files)
+                     : ((g_str_has_suffix(lower, ".ips") && north_america) ||
+                        g_str_has_suffix(lower, ".bps")) &&
+                       !strstr(lower, "apply to") && patch_is_for(bn, title_id, title_norm));
             if (!have && listed) {
                 g_ptr_array_add(patch_files, g_strdup(bn));
                 g_hash_table_add(patch_bundled, g_strdup(bn));
@@ -3198,6 +3208,21 @@ static void patch_manager_load(const char *image, bool chihiro)
                 libretro_hakux_mods[i].version == version) {
                 g_ptr_array_add(patch_files, g_strdup(hn));
                 g_hash_table_add(patch_bundled, g_strdup(hn));
+            }
+        }
+        /* the ones made with Patch Debug (ui/libretro-patches): by title
+         * ID and version too, the release they were made on */
+        for (size_t i = 0; i < ARRAY_SIZE(libretro_title_patches) &&
+                           patch_files->len < PATCH_OPTIONS_MAX; i++) {
+            const char *tn = libretro_title_patches[i].name;
+            bool have = false;
+            for (guint j = 0; j < patch_files->len && !have; j++) {
+                have = !g_ascii_strcasecmp(patch_files->pdata[j], tn);
+            }
+            if (!have && libretro_title_patches[i].title_id == title_id &&
+                libretro_title_patches[i].version == version) {
+                g_ptr_array_add(patch_files, g_strdup(tn));
+                g_hash_table_add(patch_bundled, g_strdup(tn));
             }
         }
         g_ptr_array_sort(patch_files, patch_name_cmp);

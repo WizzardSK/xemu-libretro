@@ -1,0 +1,14 @@
+system=Xbox
+game-title=The Two Towers(tm)
+region=NTSC
+version=45410010 (version 00000001)
+notes=Vblank 1, written by Patch Debug
+#60 FPS
+a118764b00741abe02000000
+a118764b00741abe01000000
+# padding
+b001c3909090909090909090909090909081ecd8010000
+b001c3803d18764b000272f7e9b078ffff81ecd8010000
+# player call
+570bf0e80d7a0500e81873ffff
+570bf0e80d7a0500e85afaffff

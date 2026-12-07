@@ -501,17 +501,20 @@ void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
         g_hash_table_iter_init(&it, rets);
         while (g_hash_table_iter_next(&it, &k, NULL)) {
             uint32_t r = GPOINTER_TO_SIZE(k);
-            uint8_t c[48];
+            /* 256 bytes before: the whole wait of a short function and the
+             * padding before it (room for a patch, NNshi: The Two Towers'
+             * FMVs) */
+            uint8_t c[256 + 64];
             const PgSection *s = pg_section(r);
-            if (!pg_read(r - 32, c, sizeof(c))) {
+            if (!pg_read(r - 256, c, sizeof(c))) {
                 continue;
             }
             fprintf(f, "retcode 0x%08x %s ", r, s ? s->name : "?");
-            for (int j = 0; j < 32; j++) {
+            for (int j = 0; j < 256; j++) {
                 fprintf(f, "%02x", c[j]);
             }
             fprintf(f, "|");
-            for (int j = 32; j < 48; j++) {
+            for (int j = 256; j < (int)sizeof(c); j++) {
                 fprintf(f, "%02x", c[j]);
             }
             fprintf(f, "\n");

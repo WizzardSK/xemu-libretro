@@ -59,9 +59,10 @@
  * Towers), a loop on the elapsed time (LotR: The Return of the King). For a
  * second it samples, about once a millisecond, where the game's threads
  * are: the instruction of the game's own code a running thread is in, or
- * the first return address into it on the stack of a thread in the kernel
- * or waiting (its saved stack, from the kernel's KPCR, as Profiler > vCPU
- * reads it). The thread that ran most is the game's main one; for its
+ * the first three return addresses into it on the stack of a thread in the
+ * kernel or waiting (its saved stack, from the kernel's KPCR, as Profiler >
+ * vCPU reads it), leaving out a function that calls the kernel itself
+ * (SleepEx: The Two Towers links it into .text). The thread that ran most is the game's main one; for its
  * places sampled most, the candidates are a backward conditional jump right
  * after the place whose loop holds it (the loop then runs once: NOPs), and
  * an immediate 2 near it (mov r32,2, push 2, cmp r32,2: 1). The chosen one
@@ -586,13 +587,14 @@ static uint32_t d3d_device(CPUState *cs, uint32_t img, uint32_t img_size)
 #define DRO_WAIT_THREADS 32
 #define DRO_WAIT_SITES 128
 #define DRO_WAIT_STACK 512   /* dwords of a stack scanned */
-#define DRO_WAIT_TOP 6       /* places of the main thread made candidates */
+#define DRO_WAIT_TOP 9       /* places of the main thread made candidates */
 typedef struct DroWaitThread {
     uint32_t kthread;
     unsigned run;
     int nsite;
     uint32_t site[DRO_WAIT_SITES];
     unsigned hits[DRO_WAIT_SITES];
+    uint8_t depth[DRO_WAIT_SITES];   /* the innermost level it was seen at */
 } DroWaitThread;
 static DroWaitThread wth[DRO_WAIT_THREADS];
 static int nwth;
@@ -622,20 +624,40 @@ static bool wait_ret(uint32_t r)
     return v == 1;
 }
 
-/* the first return address into the game's own code from sp up to top */
-static uint32_t wait_first_ret(CPUState *cs, uint32_t sp, uint32_t top)
+/* the call before return address r is call [import] of a kernel export:
+ * r is in a wrapper of the kernel (SleepEx, linked into .text by some
+ * games, LotR: The Two Towers), not where the game waits */
+static bool kernel_wrapper(CPUState *cs, uint32_t r)
+{
+    uint8_t b[6];
+    uint32_t imp;
+    if (cpu_memory_rw_debug(cs, r - 6, b, sizeof(b), false) || b[0] != 0xff ||
+        b[1] != 0x15) {
+        return false;
+    }
+    memcpy(&imp, b + 2, 4);
+    return !cpu_memory_rw_debug(cs, imp, &imp, 4, false) &&
+           imp >= 0x80000000u;
+}
+
+#define DRO_WAIT_LEVELS 3
+/* the first DRO_WAIT_LEVELS return addresses into the game's own code from
+ * sp up to top, wrappers of the kernel left out */
+static int wait_rets(CPUState *cs, uint32_t sp, uint32_t top, uint32_t *ret)
 {
     uint32_t st[DRO_WAIT_STACK];
     const uint32_t n = MIN((uint32_t)DRO_WAIT_STACK, (top - sp) / 4);
+    int nret = 0;
     if (!n || cpu_memory_rw_debug(cs, sp, st, n * 4, false)) {
         return 0;
     }
-    for (uint32_t i = 0; i < n; i++) {
-        if (game_code(st[i]) && wait_ret(st[i])) {
-            return st[i];
+    for (uint32_t i = 0; i < n && nret < DRO_WAIT_LEVELS; i++) {
+        if (game_code(st[i]) && wait_ret(st[i]) &&
+            !kernel_wrapper(cs, st[i])) {
+            ret[nret++] = st[i];
         }
     }
-    return 0;
+    return nret;
 }
 
 static DroWaitThread *wait_thread_of(uint32_t kthread)
@@ -654,7 +676,7 @@ static DroWaitThread *wait_thread_of(uint32_t kthread)
     return t;
 }
 
-static void wait_count(DroWaitThread *t, uint32_t a)
+static void wait_count(DroWaitThread *t, uint32_t a, int depth)
 {
     if (!t || !a) {
         return;
@@ -662,12 +684,28 @@ static void wait_count(DroWaitThread *t, uint32_t a)
     for (int i = 0; i < t->nsite; i++) {
         if (t->site[i] == a) {
             t->hits[i]++;
+            t->depth[i] = MIN(t->depth[i], (uint8_t)depth);
             return;
         }
     }
     if (t->nsite < DRO_WAIT_SITES) {
         t->site[t->nsite] = a;
+        t->depth[t->nsite] = depth;
         t->hits[t->nsite++] = 1;
+    }
+}
+
+static void wait_count_rets(DroWaitThread *t, const uint32_t *ret, int n,
+                            int depth)
+{
+    for (int i = 0; i < n; i++) {
+        bool dup = false;
+        for (int k = 0; k < i && !dup; k++) {
+            dup = ret[k] == ret[i];
+        }
+        if (!dup) {
+            wait_count(t, ret[i], depth + i);
+        }
     }
 }
 
@@ -676,7 +714,7 @@ static void wait_count(DroWaitThread *t, uint32_t a)
  * StackBase 0x1c, StackLimit 0x20, KernelStack 0x24 */
 static void wait_sample_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
-    uint32_t pcr[0x34 / 4], k[3];
+    uint32_t pcr[0x34 / 4], k[3], ret[DRO_WAIT_LEVELS];
     qatomic_set(&wait_queued, 0);
     if (!qatomic_read(&wait_on)) {
         return;
@@ -696,10 +734,10 @@ static void wait_sample_on_cpu(CPUState *cs, run_on_cpu_data data)
             t->run++;
         }
         if (game_code(eip)) {
-            wait_count(t, eip);
+            wait_count(t, eip, 0);
         } else if (!cpu_memory_rw_debug(cs, cur + 0x1c, k, 8, false) &&
                    esp >= k[1] && esp < k[0]) {
-            wait_count(t, wait_first_ret(cs, esp, k[0]));
+            wait_count_rets(t, ret, wait_rets(cs, esp, k[0], ret), 0);
         }
         return;
     }
@@ -710,7 +748,7 @@ static void wait_sample_on_cpu(CPUState *cs, run_on_cpu_data data)
             k[2] < k[1] || k[2] >= k[0] || k[0] - k[1] > 0x100000) {
             continue;
         }
-        wait_count(t, wait_first_ret(cs, k[2], k[0]));
+        wait_count_rets(t, ret, wait_rets(cs, k[2], k[0], ret), 0);
     }
 }
 
@@ -870,8 +908,13 @@ static void wait_disarm(CPUState *cs)
         unsigned top = 0;
         for (int n = 0; n < DRO_WAIT_TOP; n++) {
             int best = -1;
+            /* most sampled first; of the same count (the levels of one
+             * call chain), the innermost */
             for (int i = 0; i < m->nsite; i++) {
-                if (!used[i] && (best < 0 || m->hits[i] > m->hits[best])) {
+                if (!used[i] &&
+                    (best < 0 || m->hits[i] > m->hits[best] ||
+                     (m->hits[i] == m->hits[best] &&
+                      m->depth[i] < m->depth[best]))) {
                     best = i;
                 }
             }

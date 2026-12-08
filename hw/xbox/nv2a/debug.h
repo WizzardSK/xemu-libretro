@@ -189,13 +189,6 @@ void nv2a_surf_evict_note(const char *why, uint32_t addr, unsigned w,
  * line that asked for them, with the surface */
 void nv2a_surf_site_note(int kind, const char *func, int line, uint32_t addr,
                          unsigned w, unsigned h, unsigned fmt, bool color);
-/* With the surface list on: a draw's vertex range (as the draw gave it,
- * before it is widened to whole pages) over a render target the GPU drew,
- * which brings its download; exact: the range itself overlaps the target,
- * not only a page they share */
-void nv2a_surf_vtx_note(uint32_t vaddr, uint32_t vsize, uint32_t saddr,
-                        uint32_t ssize, unsigned w, unsigned h, bool color,
-                        bool exact);
 /* With the surface list on: the CPU (or a DMA from the main loop, pc 0)
  * touching a render target's memory, by target, read/write and guest code
  * address (the start of the translated block, so near the access) */

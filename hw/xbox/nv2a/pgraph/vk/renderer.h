@@ -155,11 +155,6 @@ typedef struct SurfaceBinding {
     /* The CPU access watch is disarmed: a guest write already left RAM the
      * truth (upload_pending), until the upload or a draw arms it again. */
     bool watch_off;
-    /* Reads are no longer watched, writes still are: a read found RAM
-     * current, and it stays so until a draw (pgraph_vk_surface_watch_on).
-     * Midtown Madness 3 read four small targets ~46,000 times a second, each
-     * a trap taking the renderer's lock (NNshi). */
-    bool reads_off;
     /* Guest CPU reads of this surface's RAM; consumed by the eviction
      * dead-writeback predicate (pgraph_writeback_dead). */
     unsigned int cpu_reads;

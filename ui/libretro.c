@@ -3048,10 +3048,6 @@ typedef struct MemPatch {
 } MemPatch;
 static GArray *mem_patches;
 static uint32_t mem_patch_title;
-/* the first enabled .jmp of the user's for the game: Patch Debug adds a
- * memory line to it rather than writing a .mem beside it (NNshi: one patch
- * for 30 -> 60 fps, not a .jmp and a .mem) */
-static char *mem_patch_jmp;
 static bool jmp_hex(const char *hex, GByteArray *out);
 
 static void mem_patch_parse(const char *text, const char *name)
@@ -3429,7 +3425,6 @@ static void patch_manager_load(const char *image, bool chihiro)
     patch_options_register();
     patched_widescreen = false;
     g_clear_pointer(&mem_patches, g_array_unref);
-    g_clear_pointer(&mem_patch_jmp, g_free);
     mem_patch_title = title_id;
     g_clear_pointer(&xbe_original, g_free);
     xbe_original_size = 0;
@@ -3447,10 +3442,7 @@ static void patch_manager_load(const char *image, bool chihiro)
                 patched_widescreen = true;
                 LRLOG_INFO("[xemu] Widescreen patch on (%s): Aspect Ratio Auto is 16:9\n", file);
             }
-            const bool mem = g_str_has_suffix(lower, ".mem");
-            /* a .mem, and a .jmp's memory lines ("0xADDRESS: old -> new") */
-            if ((mem || g_str_has_suffix(lower, ".jmp")) &&
-                !g_hash_table_contains(patch_bundled, file)) {
+            if (g_str_has_suffix(lower, ".mem")) {
                 g_autofree char *path = g_strdup_printf("%s/%s", dir, file);
                 g_autofree char *text = NULL;
                 if (g_file_get_contents(path, &text, NULL, NULL)) {
@@ -3459,11 +3451,6 @@ static void patch_manager_load(const char *image, bool chihiro)
                     }
                     mem_patch_parse(text, file);
                 }
-                if (!mem && !mem_patch_jmp) {
-                    mem_patch_jmp = g_steal_pointer(&path);
-                }
-            }
-            if (mem) {
                 continue; /* put in memory, not into default.xbe */
             }
             g_ptr_array_add(patch_enabled, g_hash_table_contains(patch_bundled, file)
@@ -3682,8 +3669,8 @@ static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char
     int records = 0;
     for (char **l = lines; *l; l++) {
         char *s = g_strstrip(*l);
-        if (!s[0] || s[0] == '#' || strchr(s, '=') || strstr(s, "->")) {
-            continue; /* comments, key=value lines and memory lines (.mem) */
+        if (!s[0] || s[0] == '#' || strchr(s, '=')) {
+            continue; /* comments and key=value lines */
         }
         g_autoptr(GByteArray) bytes = g_byte_array_new();
         char *colon = strchr(s, ':');
@@ -4508,23 +4495,6 @@ static void patch_debug_write(void)
         pass, kind, pass, line);
     g_string_free(regions, true);
     g_autofree char *msg = NULL;
-    if (mem && mem_patch_jmp) {
-        /* added to the game's enabled .jmp: one patch does both */
-        g_autofree char *old = NULL;
-        g_autofree char *base = g_path_get_basename(mem_patch_jmp);
-        if (g_file_get_contents(mem_patch_jmp, &old, NULL, NULL)) {
-            const size_t n = strlen(old);
-            g_autofree char *joined = g_strdup_printf(
-                "%s%s#%s %d\n%s\n", old, n && old[n - 1] != '\n' ? "\n" : "",
-                kind, pass, line);
-            if (g_file_set_contents(mem_patch_jmp, joined, -1, NULL)) {
-                msg = g_strdup_printf("Patch Debug: added %s %d to %s", kind,
-                                      pass, base);
-                lr_notify(msg, 3000);
-                return;
-            }
-        }
-    }
     if (g_file_set_contents(path, text, -1, NULL)) {
         msg = g_strdup_printf("Patch Debug: wrote %s", file);
     } else {

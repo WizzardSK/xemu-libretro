@@ -261,39 +261,6 @@ void nv2a_surf_site_note(int kind, const char *func, int line, uint32_t addr,
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
-typedef struct SurfVtx {
-    uint32_t vaddr, vsize, saddr, ssize;
-    unsigned w, h;
-    bool color, exact;
-    uint64_t count;
-} SurfVtx;
-static SurfVtx surf_vtx[48];
-static int surf_vtx_n;
-
-void nv2a_surf_vtx_note(uint32_t vaddr, uint32_t vsize, uint32_t saddr,
-                        uint32_t ssize, unsigned w, unsigned h, bool color,
-                        bool exact)
-{
-    if (!qatomic_read(&nv2a_prof_surf_on)) {
-        return;
-    }
-    s2t_miss_lock_once();
-    qemu_mutex_lock(&s2t_miss_lock);
-    for (int i = 0; i < surf_vtx_n; i++) {
-        SurfVtx *e = &surf_vtx[i];
-        if (e->vaddr == vaddr && e->vsize == vsize && e->saddr == saddr) {
-            e->count++;
-            qemu_mutex_unlock(&s2t_miss_lock);
-            return;
-        }
-    }
-    if (surf_vtx_n < (int)ARRAY_SIZE(surf_vtx)) {
-        surf_vtx[surf_vtx_n++] = (SurfVtx){ vaddr, vsize, saddr, ssize, w, h,
-                                            color, exact, 1 };
-    }
-    qemu_mutex_unlock(&s2t_miss_lock);
-}
-
 typedef struct SurfCpu {
     uint32_t addr;
     unsigned w, h;
@@ -491,7 +458,6 @@ void nv2a_s2t_miss_reset(void)
     surf_site_n = 0;
     surf_evict_n = 0;
     surf_cpu_n = 0;
-    surf_vtx_n = 0;
     surf_1x_n = 0;
     surf_handoff_n = 0;
     blit_note_n = 0;
@@ -586,20 +552,6 @@ void nv2a_s2t_miss_dump(FILE *f)
                     e->dy, e->cw, e->ch, e->order,
                     e->newer ? " newer-than-base" : "");
         }
-    }
-    if (surf_vtx_n) {
-        fprintf(f, "# vertex ranges over a render target the GPU drew, each "
-                   "bringing its download (count over the run; vertex range "
-                   "as the draw gave it, the target; exact = the range "
-                   "itself overlaps the target, page = they only share a "
-                   "4 KB page)\n");
-    }
-    for (int i = 0; i < surf_vtx_n; i++) {
-        SurfVtx *e = &surf_vtx[i];
-        fprintf(f, "surf-vtx %" PRIu64 " %s: vertices %08x+%x, surf "
-                   "%08x+%x %ux%u %s\n",
-                e->count, e->exact ? "exact" : "page", e->vaddr, e->vsize,
-                e->saddr, e->ssize, e->w, e->h, e->color ? "color" : "zeta");
     }
     if (qatomic_read(&nv2a_prof_surf_on) && !surf_cpu_n) {
         fprintf(f, "# CPU access to render-target memory: none\n");

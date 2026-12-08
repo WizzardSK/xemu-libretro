@@ -30,6 +30,7 @@ static void gpl_init(PGRAPHVkState *r);
 static void gpl_finalize(PGRAPHVkState *r);
 static void destroy_framebuffer_cache(PGRAPHVkState *r);
 static bool vk_cost_probe_active(PGRAPHState *pg);
+static void blend_dest_destroy(PGRAPHVkState *r);
 
 /* Running average (host or GPU time) the eager submission policy reads,
  * weight 1/16 [HEURISTIC]. */

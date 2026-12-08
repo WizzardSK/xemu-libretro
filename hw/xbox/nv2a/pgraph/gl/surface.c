@@ -2877,6 +2877,9 @@ void pgraph_gl_finalize_surfaces(PGRAPHState *pg)
     flush_surfaces(d);
     glDeleteFramebuffers(1, &r->gl_framebuffer);
     r->gl_framebuffer = 0;
+    glDeleteTextures(1, &r->gl_blend_dest);
+    r->gl_blend_dest = 0;
+    r->blend_dest_w = r->blend_dest_h = 0;
     glDeleteFramebuffers(1, &r->gl_fb_util);
     r->gl_fb_util = 0;
     for (unsigned i = 0; i < r->fb_cache_n; i++) {

@@ -30,6 +30,7 @@ static void gpl_init(PGRAPHVkState *r);
 static void gpl_finalize(PGRAPHVkState *r);
 static void destroy_framebuffer_cache(PGRAPHVkState *r);
 static bool vk_cost_probe_active(PGRAPHState *pg);
+static void blend_dest_destroy(PGRAPHVkState *r);
 
 /* Running average (host or GPU time) the eager submission policy reads,
  * weight 1/16 [HEURISTIC]. */
@@ -352,6 +353,7 @@ void pgraph_vk_finalize_pipelines(PGRAPHState *pg)
     }
     g_free(r->pump.state_hash);
     destroy_framebuffer_cache(r);
+    blend_dest_destroy(r);
     finalize_clear_shaders(pg);
     finalize_pipeline_cache(pg);
     /* The linked pipelines the cache flush left in the trash go before the
@@ -2345,6 +2347,10 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
             pgraph_blend_equation_vk_map[equation];
         color_blend_attachment.alphaBlendOp =
             pgraph_blend_equation_vk_map[equation];
+        /* signed blending is done by the shader (blendDest) */
+        if (equation >= 5) {
+            color_blend_attachment.blendEnable = VK_FALSE;
+        }
 
         uint32_t blend_color = pgraph_reg_r(pg, NV_PGRAPH_BLENDCOLOR);
         pgraph_argb_pack32_to_rgba_float(blend_color, blend_constant);
@@ -3374,8 +3380,11 @@ static void emit_dynamic_state(PGRAPHState *pg, bool force)
         VkColorComponentFlags write_mask = color_write_mask(control_0);
         vkCmdSetColorWriteMaskEXT(cmd, 0, 1, &write_mask);
 
-        VkBool32 blend_enable = (blend & NV_PGRAPH_BLEND_EN) ? VK_TRUE :
-                                                               VK_FALSE;
+        VkBool32 blend_enable =
+            (blend & NV_PGRAPH_BLEND_EN) &&
+                    GET_MASK(blend, NV_PGRAPH_BLEND_EQN) < 5 ?
+                VK_TRUE :
+                VK_FALSE;
         vkCmdSetColorBlendEnableEXT(cmd, 0, 1, &blend_enable);
 
         uint32_t sfactor = GET_MASK(blend, NV_PGRAPH_BLEND_SFACTOR);
@@ -3551,6 +3560,168 @@ void pgraph_vk_end_nondraw_commands(PGRAPHState *pg, VkCommandBuffer cmd)
 // changes, etc) we do flush often.
 
 /* False: the draw is skipped (asynchronous pipelines), never a clear. */
+/* Signed blending: no host blend equation adds or subtracts a signed
+ * source, so the shader blends itself from a copy of the colour target as
+ * it is before the draw (blendDest). A copy rather than reading the
+ * attachment in the render pass: render passes and the pipeline libraries
+ * stay as they are. The copy is made per draw, so one draw's primitives do
+ * not see each other (as on GL with a texture barrier). */
+static bool signed_blend_draw(PGRAPHVkState *r)
+{
+    return r->color_binding && r->shader_binding &&
+           r->shader_binding->state.psh.signed_blend;
+}
+
+static void blend_dest_destroy(PGRAPHVkState *r)
+{
+    if (r->blend_dest.image) {
+        struct XemuVkTrashEntry e = {
+            .image_view = r->blend_dest.view,
+            .image = r->blend_dest.image,
+            .allocation = r->blend_dest.allocation,
+        };
+        pgraph_vk_trash_push(r, &e);
+    }
+    memset(&r->blend_dest, 0, sizeof(r->blend_dest));
+}
+
+static void blend_dest_dims(SurfaceBinding *c, unsigned int *w,
+                            unsigned int *h)
+{
+    *w = (c->width ? c->width : 1) * c->scale;
+    *h = (c->height ? c->height : 1) * c->scale;
+}
+
+/* Before the descriptor sets are written: an image the size and format of
+ * the colour target */
+static void blend_dest_ensure(PGRAPHState *pg)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    if (!signed_blend_draw(r)) {
+        return;
+    }
+    SurfaceBinding *c = r->color_binding;
+    unsigned int w, h;
+    blend_dest_dims(c, &w, &h);
+    if (r->blend_dest.image && r->blend_dest.format == c->host_fmt.vk_format &&
+        r->blend_dest.width == w && r->blend_dest.height == h) {
+        return;
+    }
+    blend_dest_destroy(r);
+
+    VkImageCreateInfo ici = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .imageType = VK_IMAGE_TYPE_2D,
+        .extent = { w, h, 1 },
+        .mipLevels = 1,
+        .arrayLayers = 1,
+        .format = c->host_fmt.vk_format,
+        .tiling = VK_IMAGE_TILING_OPTIMAL,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+    };
+    VmaAllocationCreateInfo aci = {
+        .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+    };
+    VK_CHECK(vmaCreateImage(r->allocator, &ici, &aci, &r->blend_dest.image,
+                            &r->blend_dest.allocation, NULL));
+    VkImageViewCreateInfo vci = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        .image = r->blend_dest.image,
+        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+        .format = c->host_fmt.vk_format,
+        .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+    };
+    VK_CHECK(vkCreateImageView(r->device, &vci, NULL, &r->blend_dest.view));
+    r->blend_dest.format = c->host_fmt.vk_format;
+    r->blend_dest.width = w;
+    r->blend_dest.height = h;
+    /* the descriptor sets name the new view */
+    r->texture_bindings_changed = true;
+}
+
+/* Outside the render pass, right before the draw */
+static void blend_dest_copy(PGRAPHState *pg)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    SurfaceBinding *c = r->color_binding;
+    VkCommandBuffer cmd = r->command_buffer;
+    const VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1,
+                                            0, 1 };
+
+    VkImageMemoryBarrier pre[2] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = c->image,
+            .subresourceRange = range,
+        },
+        {
+            /* the previous signed draw's reads end before the copy */
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
+            .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = r->blend_dest.image,
+            .subresourceRange = range,
+        },
+    };
+    vkCmdPipelineBarrier(cmd,
+                         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL,
+                         2, pre);
+
+    VkImageCopy region = {
+        .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+        .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+        .extent = { r->blend_dest.width, r->blend_dest.height, 1 },
+    };
+    vkCmdCopyImage(cmd, c->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   r->blend_dest.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   1, &region);
+
+    VkImageMemoryBarrier post[2] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+            .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = c->image,
+            .subresourceRange = range,
+        },
+        {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = r->blend_dest.image,
+            .subresourceRange = range,
+        },
+    };
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0, 0, NULL, 0, NULL, 2, post);
+}
+
 static bool begin_pre_draw(PGRAPHState *pg)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
@@ -3597,6 +3768,7 @@ static bool begin_pre_draw(PGRAPHState *pg)
         r->framebuffer_dirty = false;
     }
     if (!pg->clearing) {
+        blend_dest_ensure(pg);
         pgraph_vk_update_descriptor_sets(pg);
     }
     pgraph_vk_ensure_command_buffer(pg);
@@ -3646,6 +3818,9 @@ static void begin_draw(PGRAPHState *pg)
 
     if (pg->clearing) {
         end_render_pass(r);
+    } else if (signed_blend_draw(r) && r->blend_dest.image) {
+        end_render_pass(r);
+        blend_dest_copy(pg);
     }
 
     bool must_bind_pipeline = r->pipeline_binding_changed;

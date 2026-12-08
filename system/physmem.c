@@ -928,6 +928,12 @@ void mem_access_callback_remove_by_ref(CPUState *cpu, MemAccessCallback *cb)
                           RUN_ON_CPU_HOST_PTR(cb));
 }
 
+static void do_mem_access_callback_set_flags(CPUState *cpu,
+                                             run_on_cpu_data data)
+{
+    mem_access_callback_flush(cpu, (MemAccessCallback *)data.host_ptr);
+}
+
 void mem_access_callback_set_flags(CPUState *cpu, MemAccessCallback *cb,
                                    int flags)
 {
@@ -937,8 +943,13 @@ void mem_access_callback_set_flags(CPUState *cpu, MemAccessCallback *cb,
     qatomic_set(&cb->watch_flags, flags);
     /* Filled TLB entries keep the old flags. Never flush them at once: a
      * caller in the access path (mmu_watch_or_dirty) still uses its entry's
-     * xlat_section. Queued, the flush applies once cpu_exit() ends the TB. */
-    tlb_flush_all_cpus_synced(cpu);
+     * xlat_section. Queued like an insert, only the callback's pages are
+     * refilled once the TB ends; a full flush also wiped the jump cache, and
+     * the dispatch loop then looked up every block again (NNshi: Midtown
+     * Madness 3, a quarter of the vCPU in cpu_exec_loop and tb_lookup). A
+     * remove queued after this runs after it, so cb is still alive. */
+    async_safe_run_on_cpu(cpu, do_mem_access_callback_set_flags,
+                          RUN_ON_CPU_HOST_PTR(cb));
     cpu_exit(cpu);
 }
 

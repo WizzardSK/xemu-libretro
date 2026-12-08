@@ -4189,6 +4189,23 @@ static void sync_vertex_ram_buffer(PGRAPHState *pg)
                           r->vertex_ram_buffer_syncs[i].size;
         end_addr = ROUND_UP(end_addr, TARGET_PAGE_SIZE);
 
+        /* For the profile: which vertex range brings which download, and
+         * whether it is only a page shared with the target */
+        if (qatomic_read(&nv2a_prof_surf_on)) {
+            const hwaddr va = r->vertex_ram_buffer_syncs[i].addr;
+            const hwaddr ve = va + r->vertex_ram_buffer_syncs[i].size;
+            SurfaceBinding *s;
+            QTAILQ_FOREACH(s, &r->surfaces, entry) {
+                const hwaddr se = s->vram_addr + s->size;
+                if (s->draw_dirty && s->vram_addr < end_addr &&
+                    start_addr < se) {
+                    nv2a_surf_vtx_note(va, ve - va, s->vram_addr, s->size,
+                                       s->width, s->height, s->color,
+                                       s->vram_addr < ve && va < se);
+                }
+            }
+        }
+
         NV2A_VK_DPRINTF("- %d: %08" HWADDR_PRIx " %zd bytes"
                           " -> %08" HWADDR_PRIx " %zd bytes", i,
                         r->vertex_ram_buffer_syncs[i].addr,

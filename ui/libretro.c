@@ -42,6 +42,8 @@
 #include "ui/libretro-osd.h"
 #include "xemu-xbe.h"
 #include "qemu/bswap.h"
+#include "hw/core/cpu.h"
+#include "exec/cpu-common.h"
 #include "data/xbox_hdd.qcow2.h"
 
 #include <epoxy/gl.h>
@@ -2911,6 +2913,73 @@ static bool xiso_title(const char *image, uint32_t *title_id, char **title_name,
     return ok;
 }
 
+/* Memory lines of patches: "0xADDRESS: old -> new", the address virtual, in
+ * a .mem or among a .jmp's lines. The game's memory holding old there gets
+ * new, checked twice a second while the game runs, as the game may set it
+ * again (NNshi: Midnight Club 3's tick, which a patch of default.xbe did not
+ * hold, the game setting it itself) */
+typedef struct MemPatch {
+    uint32_t va;
+    uint8_t len, old[16], put[16];
+    bool logged;
+} MemPatch;
+static GArray *mem_patches;
+static uint32_t mem_patch_title;
+static bool jmp_hex(const char *hex, GByteArray *out);
+
+static void mem_patch_parse(const char *text, const char *name)
+{
+    g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
+    for (char **l = lines; *l; l++) {
+        char *s = g_strstrip(*l);
+        char *colon = strchr(s, ':'), *arrow = colon ? strstr(colon, "->") : NULL;
+        if (g_ascii_strncasecmp(s, "0x", 2) || !arrow) {
+            continue; /* comments, key=value and default.xbe lines */
+        }
+        *colon = *arrow = '\0';
+        char *end;
+        const guint64 va = g_ascii_strtoull(s + 2, &end, 16);
+        g_autoptr(GByteArray) old = g_byte_array_new();
+        g_autoptr(GByteArray) put = g_byte_array_new();
+        if (*end || end == s + 2 || va > UINT32_MAX ||
+            !jmp_hex(g_strstrip(colon + 1), old) ||
+            !jmp_hex(g_strstrip(arrow + 2), put) || !old->len ||
+            old->len != put->len || old->len > 16) {
+            LRLOG_ERROR("[xemu] Memory patch %s: a line is not valid\n", name);
+            continue;
+        }
+        MemPatch p = { .va = (uint32_t)va, .len = old->len };
+        memcpy(p.old, old->data, old->len);
+        memcpy(p.put, put->data, put->len);
+        if (!mem_patches) {
+            mem_patches = g_array_new(false, false, sizeof(MemPatch));
+        }
+        g_array_append_val(mem_patches, p);
+    }
+}
+
+/* vCPU thread: the memory lines put in while the content's game runs */
+static void mem_patch_on_cpu(CPUState *cs, run_on_cpu_data data)
+{
+    uint32_t cert, tid;
+    if (!mem_patches || cpu_memory_rw_debug(cs, 0x10118, &cert, 4, false) ||
+        cpu_memory_rw_debug(cs, cert + 8, &tid, 4, false) ||
+        tid != mem_patch_title) {
+        return;
+    }
+    for (guint i = 0; i < mem_patches->len; i++) {
+        MemPatch *p = &g_array_index(mem_patches, MemPatch, i);
+        uint8_t cur[16];
+        if (!cpu_memory_rw_debug(cs, p->va, cur, p->len, false) &&
+            !memcmp(cur, p->old, p->len) &&
+            !cpu_memory_rw_debug(cs, p->va, p->put, p->len, true) &&
+            !p->logged) {
+            p->logged = true;
+            LRLOG_INFO("[xemu] Memory patch put in at 0x%08X\n", p->va);
+        }
+    }
+}
+
 /* The game a patch file is for: its name up to " (" or the extension */
 /* The game's name in a patch's file name: before " (" as XboxGraphicalPatches
  * names them, before " {" or " [" as Jay's Magic Patches do ("Dynasty
@@ -3152,7 +3221,8 @@ static void patch_manager_load(const char *image, bool chihiro)
             g_autofree char *lower = g_ascii_strdown(n, -1);
             g_autofree char *path = g_strdup_printf("%s/%s", dir, n);
             if (((g_str_has_suffix(lower, ".ips") && north_america) ||
-                 (g_str_has_suffix(lower, ".jmp") && jmp_listed(path, regions)) ||
+                 ((g_str_has_suffix(lower, ".jmp") || g_str_has_suffix(lower, ".mem")) &&
+                  jmp_listed(path, regions)) ||
                  g_str_has_suffix(lower, ".bps")) &&
                 !strstr(lower, "apply to") && patch_is_for(n, title_id, title_norm)) {
                 g_ptr_array_add(patch_files, g_strdup(n));
@@ -3232,6 +3302,8 @@ static void patch_manager_load(const char *image, bool chihiro)
     }
     patch_options_register();
     patched_widescreen = false;
+    g_clear_pointer(&mem_patches, g_array_unref);
+    mem_patch_title = title_id;
     for (guint i = 0; i < patch_files->len; i++) {
         const char *file = patch_files->pdata[i];
         g_autofree char *key = patch_option_key(file);
@@ -3242,6 +3314,19 @@ static void patch_manager_load(const char *image, bool chihiro)
             if (strstr(lower, "widescreen") || strstr(lower, "16-9")) {
                 patched_widescreen = true;
                 LRLOG_INFO("[xemu] Widescreen patch on (%s): Aspect Ratio Auto is 16:9\n", file);
+            }
+            const bool mem = g_str_has_suffix(lower, ".mem");
+            /* a .mem, and a .jmp's memory lines */
+            if ((mem || g_str_has_suffix(lower, ".jmp")) &&
+                !g_hash_table_contains(patch_bundled, file)) {
+                g_autofree char *path = g_strdup_printf("%s/%s", dir, file);
+                g_autofree char *text = NULL;
+                if (g_file_get_contents(path, &text, NULL, NULL)) {
+                    mem_patch_parse(text, file);
+                }
+            }
+            if (mem) {
+                continue; /* put in memory, not into default.xbe */
             }
             g_ptr_array_add(patch_enabled, g_hash_table_contains(patch_bundled, file)
                                                ? g_strdup_printf("bundled:%s", file)
@@ -3459,8 +3544,8 @@ static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char
     int records = 0;
     for (char **l = lines; *l; l++) {
         char *s = g_strstrip(*l);
-        if (!s[0] || s[0] == '#' || strchr(s, '=')) {
-            continue; /* comments and key=value lines */
+        if (!s[0] || s[0] == '#' || strchr(s, '=') || strstr(s, "->")) {
+            continue; /* comments, key=value lines and memory lines */
         }
         g_autoptr(GByteArray) bytes = g_byte_array_new();
         char *colon = strchr(s, ':');
@@ -4876,6 +4961,11 @@ static void hdd_guard_notify(const char *what);
 
 RETRO_API void retro_run(void)
 {
+    static unsigned mem_patch_runs;
+    if (mem_patches && mem_patches->len && ++mem_patch_runs % 30 == 0 &&
+        qemu_get_cpu(0)) {
+        async_run_on_cpu(qemu_get_cpu(0), mem_patch_on_cpu, RUN_ON_CPU_NULL);
+    }
     if (hdd_save_refused) {
         hdd_save_refused = false;
         hdd_guard_notify("saved");

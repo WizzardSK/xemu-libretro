@@ -55,6 +55,7 @@ static const uint32_t libretro_widescreen_titles[] = {
     0x4541002A, /* Freedom Fighters */
     0x4541002C, /* Dead to Rights */
     0x4541002E, /* Freedom Fighters */
+    0x4541003C, /* SSX 3 */
     0x45410042, /* 007 Everything or Nothing */
     0x45410043, /* Sims, The: Bustin' Out */
     0x45410045, /* MVP Baseball 2004 */

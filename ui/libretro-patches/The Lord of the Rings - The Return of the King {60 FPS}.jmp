@@ -1,0 +1,7 @@
+system=Xbox
+game-title=The Return of the King_
+region=NTSC
+version=4541003E (version 00000001)
+notes=Wait 1, written by Patch Debug
+#Wait 1
+0x000C03EF:9090

@@ -88,9 +88,16 @@ typedef struct PshState {
      * blur, the 3D picture), read as the game asks (NNshi); bit 4 + n, unit
      * n is read with a filtering mag filter (no tie nudge) */
     uint8_t clamp_tex_rt;
+    /* Signed blending (NV_PGRAPH_BLEND_EQN 5, REVERSE_SUBTRACT_SIGNED, or 6,
+     * ADD_SIGNED), else 0: no host blend equation does it, so the shader
+     * reads the target (blendDest) and blends itself. In the struct's
+     * padding, so the shader seeds keep their layout. */
+    uint8_t signed_blend;
 } PshState;
 
 void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state);
+/* PshState.signed_blend for the pending draw */
+int pgraph_glsl_signed_blend(PGRAPHState *pg);
 /* PshState.clamp_tex_scale for the pending draw (shaders.c checks it: the
  * blend state and the target's scale change without the shader registers) */
 int pgraph_glsl_native_2d_scale(PGRAPHState *pg);

@@ -208,9 +208,17 @@ int pgraph_glsl_native_2d_scale(PGRAPHState *pg)
     return MIN(pg->surface_scale_factor, 255);
 }
 
+int pgraph_glsl_signed_blend(PGRAPHState *pg)
+{
+    const uint32_t blend = pgraph_reg_r(pg, NV_PGRAPH_BLEND);
+    const unsigned int equation = GET_MASK(blend, NV_PGRAPH_BLEND_EQN);
+    return (blend & NV_PGRAPH_BLEND_EN) && equation >= 5 ? equation : 0;
+}
+
 void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
 {
     state->clamp_tex_scale = pgraph_glsl_native_2d_scale(pg);
+    state->signed_blend = pgraph_glsl_signed_blend(pg);
     /* the game's own render targets (bloom, blur, the 3D picture) are read
      * as the game asks (NNshi) */
     state->clamp_tex_rt = state->clamp_tex_scale ? pg->tex_units_rt : 0;
@@ -2132,6 +2140,30 @@ static MString* psh_convert(struct PixelShader *ps)
      * 16777215.0, only multiply by 1.0/16777215.0 which gives different results
      * due to rounding.)
      */
+
+    /* Signed blending: the source's bytes are two's complement (0x80..0xFF
+     * are -1..-1/128 of full scale), added to or subtracted from the target
+     * as it is, then clamped; checked against the hardware's captures of
+     * nxdk_pgraph_tests Blend_tests spot_1_SADD and spot_1_SREVSUB by XCode32
+     * (xemu-project/xemu#996). Midnight Club 3 builds its headlights so. */
+    if (ps->state->signed_blend) {
+        if (ps->opts.vulkan) {
+            mstring_append_fmt(preflight,
+                               "layout(binding = %d) uniform sampler2D blendDest;\n",
+                               ps->opts.tex_binding + 4);
+        } else {
+            mstring_append(preflight, "uniform sampler2D blendDest;\n");
+        }
+        mstring_append_fmt(
+            ps->code,
+            "{\n"
+            "    vec4 dst = texelFetch(blendDest, ivec2(gl_FragCoord.xy), 0);\n"
+            "    vec4 b = round(clamp(fragColor, 0.0, 1.0) * 255.0);\n"
+            "    vec4 s = (b - 256.0 * step(128.0, b)) / 127.0;\n"
+            "    fragColor = clamp(dst %s s, 0.0, 1.0);\n"
+            "}\n",
+            ps->state->signed_blend == 6 ? "+" : "-");
+    }
 
     switch (ps->state->depth_format) {
     case DEPTH_FORMAT_D16:

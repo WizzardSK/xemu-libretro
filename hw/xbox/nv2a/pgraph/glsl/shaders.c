@@ -142,6 +142,10 @@ bool pgraph_glsl_check_shader_state_dirty(PGRAPHState *pg,
         return true;
     }
 
+    if (pgraph_glsl_signed_blend(pg) != state->psh.signed_blend) {
+        return true;
+    }
+
     /* Native 2D Sampling follows the option, the target's scale and the
      * blend state, and leaves render targets alone: a unit that switches
      * between one and a normal texture needs the other shader (the low 4

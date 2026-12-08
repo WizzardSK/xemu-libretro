@@ -1,0 +1,9 @@
+system=Xbox
+game-title=TimeSplitters 2
+region=NTSC
+version=4553000A (version 00000002)
+notes=Disable Ghosting, written by Patch Debug
+#Pass 3
+0x000B9FC5:9090909090
+#Pass 2
+0x000BA700:9090909090

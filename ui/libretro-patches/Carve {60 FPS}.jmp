@@ -1,0 +1,7 @@
+system=Xbox
+game-title=Carve
+region=NTSC+PAL
+version=54540010 (version 00000003)
+notes=Vblank 3, written by Patch Debug
+#Vblank 3
+0x002057B5:BA0100000090

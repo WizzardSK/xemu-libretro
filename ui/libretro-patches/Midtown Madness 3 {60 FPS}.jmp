@@ -1,0 +1,7 @@
+system=Xbox
+game-title=Midtown Madness 3
+region=NTSC
+version=4D53002A (version 00000004)
+notes=Vblank 1, written by Patch Debug
+#Vblank 1
+0x00348EB6:83E30183E0F003FB894424148B81C00100008BF733ED2BF083E200

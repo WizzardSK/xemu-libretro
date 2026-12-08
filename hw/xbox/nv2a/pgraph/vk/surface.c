@@ -642,6 +642,19 @@ void pgraph_vk_download_dirty_surfaces(NV2AState *d)
     qemu_event_set(&r->dirty_surfaces_download_complete);
 }
 
+/* A surface whose lazy writeback RAM still waits for overlaps the range:
+ * reads of it must still be seen (surface_access_callback) */
+static bool writeback_owed_overlaps(PGRAPHVkState *r, hwaddr addr, hwaddr len)
+{
+    SurfaceBinding *s;
+    QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
+        if (s->writeback_owed && check_surface_overlaps_range(s, addr, len)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void surface_access_callback(void *opaque, MemoryRegion *mr, hwaddr addr,
                                     hwaddr len, bool write)
 {
@@ -677,6 +690,14 @@ static void surface_access_callback(void *opaque, MemoryRegion *mr, hwaddr addr,
         if (surface->draw_dirty) {
             surface->download_pending = true;
             wait_for_downloads = true;
+        } else if (!write && !surface->watch_off && !surface->reads_off &&
+                   surface->access_cb &&
+                   !writeback_owed_overlaps(r, surface->vram_addr,
+                                            surface->size)) {
+            /* RAM is current: further reads need nothing until a draw */
+            surface->reads_off = true;
+            mem_access_callback_set_flags(qemu_get_cpu(0),
+                                          surface->access_cb, BP_MEM_WRITE);
         }
 
         if (write) {
@@ -730,8 +751,9 @@ static void surface_access_callback(void *opaque, MemoryRegion *mr, hwaddr addr,
 /* RAM stops being the truth (an upload or a draw): watch CPU access again. */
 void pgraph_vk_surface_watch_on(SurfaceBinding *surface)
 {
-    if (surface->watch_off) {
+    if (surface->watch_off || surface->reads_off) {
         surface->watch_off = false;
+        surface->reads_off = false;
         mem_access_callback_set_flags(qemu_get_cpu(0), surface->access_cb,
                                       BP_MEM_READ | BP_MEM_WRITE);
     }
@@ -740,6 +762,7 @@ void pgraph_vk_surface_watch_on(SurfaceBinding *surface)
 static void register_cpu_access_callback(NV2AState *d, SurfaceBinding *surface)
 {
     surface->watch_off = false;
+    surface->reads_off = false;
     if (tcg_enabled()) {
         if (surface->width && surface->height) {
             surface->access_cb = mem_access_callback_insert(

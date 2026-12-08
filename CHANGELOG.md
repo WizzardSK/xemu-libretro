@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: a render target's memory is no longer watched for CPU reads after a read found it current, until the GPU draws into it again; writes are still watched (NNshi: Midtown Madness 3 read four small targets about 46,000 times a second, each read trapped and taking the renderer's lock).
 - Vulkan: a depth buffer the game reads as a texture is given to it at the internal resolution, not shrunk to 1x. Passes made from depth (fog, haze, depth of field, outlines) have edges at the internal resolution: Battlefront II's haze around distant trees is no longer blocky (NNshi). The 1x copy came from Tovarichtch's fork and only saved a little GPU time (about 5 % in PGR2, nothing measurable in Burnout 3 or PGR1). With the Missed Render Targets profiler on, the profile lists the depth buffers sampled as textures.
 - Vulkan: a point-sampled depth buffer read one texel per pixel is read half a 1x pixel further on, where D3D's half-texel convention puts the pixel's own texel, so that each pixel at the internal resolution takes its own depth: no outlines around objects at depth edges (NNshi: Battlefront II's trees). Only shaders reading a depth buffer this way change.
 - Debug > Profiler: Renderer Counters also lists every texture read with signed channels: its unit, colour format, which channels are signed, the shader stage mode, filters, mip levels, address modes, and whether the shader decodes the signed channels or reads them as unsigned (NNshi).

@@ -4177,6 +4177,22 @@ static void sync_vertex_ram_buffer(PGRAPHState *pg)
     // Align sync requirements to page boundaries
     NV2A_VK_DGROUP_BEGIN("Sync vertex RAM buffer");
 
+    /* Vertices the GPU rendered into a surface: written back first and
+     * taken as a guest write, so they are not read stale from the mirror
+     * (the Vulkan side of upstream bf45c03, GL only there). By the range
+     * the draw gave, not widened to pages: Midnight Club 3's vertices end
+     * on the page its depth buffer starts on, which was downloaded 730
+     * times a second though no vertex lies in it (NNshi). */
+    MemorySyncRequirement written_back[NV2A_VERTEXSHADER_ATTRIBUTES];
+    int num_written_back = 0;
+    for (int i = 0; i < r->num_vertex_ram_buffer_syncs; i++) {
+        const MemorySyncRequirement *q = &r->vertex_ram_buffer_syncs[i];
+        if (pgraph_vk_download_surfaces_in_range_if_dirty(pg, q->addr,
+                                                          q->size)) {
+            written_back[num_written_back++] = *q;
+        }
+    }
+
     for (int i = 0; i < r->num_vertex_ram_buffer_syncs; i++) {
         NV2A_VK_DPRINTF("Need to sync vertex memory @%" HWADDR_PRIx
                         ", %" HWADDR_PRIx " bytes",
@@ -4243,11 +4259,11 @@ static void sync_vertex_ram_buffer(PGRAPHState *pg)
 
         NV2A_VK_DPRINTF("- %d: %08"HWADDR_PRIx" %zd bytes", i, addr, size);
 
-        /* Vertices the GPU rendered into a surface: written back first and
-         * taken as a guest write, so they are not read stale from the mirror
-         * (the Vulkan side of upstream bf45c03, GL only there) */
-        bool downloaded =
-            pgraph_vk_download_surfaces_in_range_if_dirty(pg, addr, size);
+        bool downloaded = false;
+        for (int j = 0; j < num_written_back && !downloaded; j++) {
+            downloaded = written_back[j].addr < addr + size &&
+                         addr < written_back[j].addr + written_back[j].size;
+        }
 
         bool dirty = memory_region_test_and_clear_dirty(d->vram, addr, size,
                                                         DIRTY_MEMORY_NV2A);

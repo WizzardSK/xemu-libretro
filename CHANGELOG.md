@@ -4,7 +4,6 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
-- A change of what a render target's watch traps (reads, writes) refills only that target's TLB entries, rather than flushing the whole TLB and the jump cache (NNshi: Midtown Madness 3 spent a quarter of the vCPU looking up blocks again).
 - Vulkan: a render target's memory is no longer watched for CPU reads after a read found it current, until the GPU draws into it again; writes are still watched (NNshi: Midtown Madness 3 read four small targets about 46,000 times a second, each read trapped and taking the renderer's lock).
 - Patch Manager: memory lines (`0xADDRESS: old -> new`, the address virtual), in a `.mem` file or among a `.jmp`'s lines, are put in the game's memory while it runs, checked twice a second, wherever the address still holds the old bytes; for a value the game sets itself, which a patch of `default.xbe` would not hold (NNshi: Midnight Club 3's tick). A `.mem` is listed like a `.jmp`; a `.jmp`'s other lines patch `default.xbe` as before.
 - SSX 3 is in the list of games that render 16:9 by themselves (NNshi).

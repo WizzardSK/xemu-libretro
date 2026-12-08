@@ -75,6 +75,54 @@ static int64_t xemu_thread_cpu_ns(void)
 #endif
 }
 
+/* XEMU_TBRATE's reports go to stderr, or while the Profiler's vCPU option
+ * runs, into the profile file (NNshi: no stderr on Windows) */
+static QemuMutex xemu_tbrate_capture_lock;
+static GString *xemu_tbrate_capture;
+static int xemu_tbrate_restart;
+
+static void __attribute__((constructor)) xemu_tbrate_capture_init(void)
+{
+    qemu_mutex_init(&xemu_tbrate_capture_lock);
+}
+
+void xemu_tbrate_capture_start(void)
+{
+    qemu_mutex_lock(&xemu_tbrate_capture_lock);
+    if (!xemu_tbrate_capture) {
+        xemu_tbrate_capture = g_string_new(NULL);
+    }
+    qemu_mutex_unlock(&xemu_tbrate_capture_lock);
+    /* the next report covers only the time since now */
+    qatomic_set(&xemu_tbrate_restart, 1);
+}
+
+char *xemu_tbrate_capture_stop(void)
+{
+    GString *g;
+
+    qemu_mutex_lock(&xemu_tbrate_capture_lock);
+    g = xemu_tbrate_capture;
+    xemu_tbrate_capture = NULL;
+    qemu_mutex_unlock(&xemu_tbrate_capture_lock);
+    return g ? g_string_free(g, FALSE) : NULL;
+}
+
+static void G_GNUC_PRINTF(1, 2) xemu_tbrate_out(const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    qemu_mutex_lock(&xemu_tbrate_capture_lock);
+    if (xemu_tbrate_capture) {
+        g_string_append_vprintf(xemu_tbrate_capture, fmt, ap);
+    } else {
+        vfprintf(stderr, fmt, ap);
+    }
+    qemu_mutex_unlock(&xemu_tbrate_capture_lock);
+    va_end(ap);
+}
+
 /* XEMU_TBRATE: where the dispatcher restarts most often after a block-end
  * exit (Misra-Gries heavy hitters, sixteen slots). */
 static int xemu_tbrate_prev_exit;
@@ -110,14 +158,14 @@ static void xemu_tbrate_report_exits(double s)
 {
     XemuTbRate *r = &xemu_tbrate;
 
-    fprintf(stderr, "TBRATE: back to the dispatcher, per second: %.2f M "
+    xemu_tbrate_out("TBRATE: back to the dispatcher, per second: %.2f M "
             "block-end exits (%.2f M of them missed jump-cache lookups), "
             "%.2f M unchained jumps (%.2f M into two-page blocks), %.2f M "
             "stop requests, %.1f k exceptions; restarts after block ends at",
             r->exit_eob / s / 1e6, r->lookup_miss / s / 1e6,
             r->exit_jump / s / 1e6, r->jump_2page / s / 1e6,
             r->exit_req / s / 1e6, r->longjmps / s / 1e3);
-    for (int k = 0; k < 3; k++) {
+    for (int k = 0; k < 8; k++) {
         int best = -1;
         for (int i = 0; i < ARRAY_SIZE(xemu_tbrate_hot); i++) {
             if (xemu_tbrate_hot[i].n &&
@@ -128,11 +176,11 @@ static void xemu_tbrate_report_exits(double s)
         if (best < 0) {
             break;
         }
-        fprintf(stderr, " %08" VADDR_PRIx " (%.2f M/s)",
+        xemu_tbrate_out(" %08" VADDR_PRIx " (%.2f M/s)",
                 xemu_tbrate_hot[best].pc, xemu_tbrate_hot[best].n / s / 1e6);
         xemu_tbrate_hot[best].n = 0;
     }
-    fprintf(stderr, "\n");
+    xemu_tbrate_out("\n");
 }
 
 /* XEMU_TBRATE: the hardware interrupts the vCPU took, busiest first. */
@@ -141,7 +189,7 @@ static void xemu_tbrate_report_irqs(double s)
     uint32_t seen[256];
 
     memcpy(seen, xemu_vcpu_waits.irqs, sizeof(seen));
-    fprintf(stderr,
+    xemu_tbrate_out(
             "TBRATE: hardware interrupts taken, per second, by vector:");
     for (int k = 0; k < 8; k++) {
         int best = -1;
@@ -153,10 +201,10 @@ static void xemu_tbrate_report_irqs(double s)
         if (best < 0) {
             break;
         }
-        fprintf(stderr, " 0x%02x:%.0f", best, seen[best] / s);
+        xemu_tbrate_out(" 0x%02x:%.0f", best, seen[best] / s);
         seen[best] = 0;
     }
-    fprintf(stderr, " (vCPU thread %d)\n", qemu_get_thread_id());
+    xemu_tbrate_out(" (vCPU thread %d)\n", qemu_get_thread_id());
 }
 
 static void xemu_tbrate_reset_exits(void)
@@ -577,17 +625,20 @@ static void __attribute__((noinline)) xemu_tbrate_tick(void)
 {
     static uint64_t entries;
     static int64_t start, cpu_start;
+    if (unlikely(qatomic_xchg(&xemu_tbrate_restart, 0))) {
+        start = 0;
+    }
     if (!(++entries & 0xFFFF)) {
         int64_t now = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);
         if (!start || now - start >= 5000) {
             int64_t cpu_now = xemu_thread_cpu_ns();
             if (start) {
                 double s = (now - start) / 1000.0;
-                fprintf(stderr, "TBRATE: %.1f M guest instructions/s in "
+                xemu_tbrate_out("TBRATE: %.1f M guest instructions/s in "
                         "%.1f M blocks/s, the dispatcher entering %.2f M "
                         "times/s\n", xemu_tbrate.insns / s / 1e6,
                         xemu_tbrate.blocks / s / 1e6, entries / s / 1e6);
-                fprintf(stderr, "TBRATE: the vCPU thread, per second: "
+                xemu_tbrate_out("TBRATE: the vCPU thread, per second: "
                         "%.0f ms on a processor, %.0f ms waiting for the "
                         "big lock (%.1f k waits), %.0f ms waiting for the "
                         "GPU's locks (%.1f k waits), %.0f ms halted, %.0f "
@@ -598,7 +649,7 @@ static void __attribute__((noinline)) xemu_tbrate_tick(void)
                         xemu_vcpu_waits.gpu_waits / s / 1e3,
                         xemu_vcpu_waits.halt_ns / s / 1e6,
                         xemu_tbrate.gen_ns / s / 1e6);
-                fprintf(stderr, "TBRATE: the GPU thread, per second: "
+                xemu_tbrate_out("TBRATE: the GPU thread, per second: "
                         "%.0f ms in the flip's shader service, %.0f ms "
                         "waiting on the previous frame's fence, both "
                         "under the pgraph lock\n",

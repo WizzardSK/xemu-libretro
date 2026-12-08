@@ -42,6 +42,10 @@ typedef struct XemuVcpuWaits {
 extern XemuVcpuWaits xemu_vcpu_waits;
 extern int xemu_tbrate_state;   /* -1 until the environment is read */
 bool xemu_tbrate_init(void);
+/* The Profiler's vCPU option: the probe's reports collected instead of
+ * printed, and handed over (g_free) when it stops */
+void xemu_tbrate_capture_start(void);
+char *xemu_tbrate_capture_stop(void);
 /* The GPU thread's own account, added atomically, read by the report. */
 extern int64_t xemu_tbrate_flipsvc_ns, xemu_tbrate_fence_ns;
 void xemu_tbrate_lock_slow(QemuMutex *m);

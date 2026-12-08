@@ -43,6 +43,7 @@
 #include "xemu-xbe.h"
 #include "qemu/bswap.h"
 #include "hw/core/cpu.h"
+#include "exec/tb-flush.h"
 #include "exec/cpu-common.h"
 #include "data/xbox_hdd.qcow2.h"
 
@@ -328,6 +329,52 @@ static void pace_hist(FILE *f, const char *what, const int64_t *t, uint32_t n)
         fprintf(f, "%s gap %.2f at %.3f\n", what, gap[k] / 1000.0, at[k] / 1e6);
     }
 }
+/* The Profiler's vCPU option also turns on XEMU_TBRATE's probe: why the
+ * vCPU comes back to the dispatcher instead of running from block to block,
+ * every five seconds, into the file (NNshi: Midtown Madness 3). Its block
+ * and instruction counts are compiled into the blocks, so they are
+ * translated again. */
+static int tbrate_was = -1;
+
+static void tbrate_start(void)
+{
+    tbrate_was = xemu_tbrate_enabled();
+    xemu_tbrate_capture_start();
+    if (!tbrate_was) {
+        qatomic_set(&xemu_tbrate_state, 1);
+        if (first_cpu) {
+            queue_tb_flush(first_cpu);
+            qemu_cpu_kick(first_cpu);
+        }
+    }
+}
+
+static void tbrate_dump(const char *path)
+{
+    g_autofree char *text = NULL;
+
+    if (tbrate_was < 0) {
+        return;
+    }
+    text = xemu_tbrate_capture_stop();
+    if (!tbrate_was) {
+        qatomic_set(&xemu_tbrate_state, 0);
+    }
+    tbrate_was = -1;
+    if (!path || !*path) {
+        return;
+    }
+    FILE *f = g_fopen(path, "a");
+    if (!f) {
+        return;
+    }
+    fprintf(f, "# dispatcher probe (XEMU_TBRATE), every 5 s of the run: "
+            "the vCPU's blocks, its returns to the dispatcher and why, "
+            "where it restarts after a block end, its waits, interrupts\n");
+    fputs(text && *text ? text : "(the run was shorter than one report)\n", f);
+    fclose(f);
+}
+
 static void pace_dump(const char *path)
 {
     if (!path || !*path || !pace_flip_us || !__atomic_load_n(&pace_on, __ATOMIC_RELAXED)) {
@@ -4827,6 +4874,7 @@ static void prof_end(void)
     xemu_lr_prof_stop(prof_log, path, header);
     nv2a_totals_dump(path);
     pace_dump(path);
+    tbrate_dump(path);
     hdd_stats_dump(path);
     __atomic_store_n(&pace_on, false, __ATOMIC_RELAXED);
 }
@@ -5118,6 +5166,9 @@ RETRO_API void retro_run(void)
             prof_running = true;
             qatomic_set(&xemu_lr_prof_vcpu_on, opt_prof_vcpu);
             xemu_lr_prof_start();
+            if (opt_prof_vcpu) {
+                tbrate_start();
+            }
             nv2a_totals_reset();
             hdd_stats_start();
             __atomic_store_n(&pace_on, opt_prof_pacing, __ATOMIC_RELAXED);

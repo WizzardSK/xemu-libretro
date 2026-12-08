@@ -229,9 +229,10 @@ bool nv2a_dro_draw(struct NV2AState *d, const uint32_t *word);
 bool nv2a_dro_blit(struct NV2AState *d, const uint32_t *word);
 extern int nv2a_dro_count;
 void nv2a_dro_flip(void);
+/* mem: the line is for a .mem (a patch of memory), not a .jmp */
 bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
                     size_t name_len, uint32_t *tid, uint32_t *version,
-                    uint32_t *region);
+                    uint32_t *region, bool *mem);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

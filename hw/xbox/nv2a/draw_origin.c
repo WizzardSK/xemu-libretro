@@ -52,7 +52,11 @@
  * frames a second that it divides by. The image is watched for reads of
  * those values by the game's own code, and each constant read at least
  * every other frame is a candidate; the chosen one is halved in memory
- * right away (60 for 30), and Alt+F10 writes the same bytes as a patch.
+ * right away (60 for 30), and Alt+F10 writes the same bytes as a patch:
+ * a .jmp of default.xbe when the constant still holds the file's bytes,
+ * else a .mem, which the core puts in memory while the game runs (the
+ * game set it itself while it started, from code or a computation, and
+ * would overwrite a patch of the file: Midnight Club 3, NNshi).
  *
  * The Wait strategy is for a game that holds itself at 30 fps by waiting in
  * its own code: a Sleep loop until a counter reaches 2 (LotR: The Two
@@ -149,6 +153,10 @@ static QemuMutex lock;
 #define DRO_LINE 128
 static char patch_rec[DRO_LINE];
 static int patch_pass;
+static bool patch_mem;             /* patch_rec is a .mem line */
+
+/* default.xbe's own bytes at a file offset (ui/libretro.c) */
+bool xemu_libretro_xbe_original(uint32_t off, void *buf, uint32_t len);
 
 /* Vblank and Tick Rate: the reads by the XBE's code during the watch of a
  * dword holding 2 (Vblank, by instruction) or of a tick constant (Tick Rate,
@@ -170,6 +178,7 @@ static unsigned vb_flips;          /* flips during it (PFIFO thread) */
 typedef struct DroCand {
     uint32_t pc;                   /* where the bytes go (code or data) */
     uint8_t len, orig[DRO_CAND_BYTES], rep[DRO_CAND_BYTES];
+    bool mem;                      /* Tick Rate: not the file's bytes */
 } DroCand;
 static DroCand cand[DRO_PASSES];
 static int ncand;
@@ -1021,10 +1030,11 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
             continue;
         }
         if (vb_mode == 2) {
-            /* only a constant of the file can become a patch */
+            /* a constant of the XBE's sections; a patch of the file when
+             * it still holds the file's bytes, else one of memory */
             const DroSection *s = dsection_of(rd[best].pc);
-            uint64_t val = 0, half;
-            if (!s || rd[best].pc - s->va + rd[best].len > s->rsize ||
+            uint64_t val = 0, half, file = 0;
+            if (!s ||
                 cpu_memory_rw_debug(cs, rd[best].pc, &val, rd[best].len,
                                     false) ||
                 !tick_value(val, rd[best].len, &half)) {
@@ -1032,6 +1042,10 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
             }
             c->pc = rd[best].pc;
             c->len = rd[best].len;
+            c->mem = rd[best].pc - s->va + rd[best].len > s->rsize ||
+                     !xemu_libretro_xbe_original(s->raw + (rd[best].pc - s->va),
+                                                 &file, c->len) ||
+                     memcmp(&file, &val, c->len);
             memcpy(c->orig, &val, c->len);
             memcpy(c->rep, &half, c->len);
             ncand++;
@@ -1219,13 +1233,28 @@ static int patch_line(char *buf, size_t len, uint32_t r, uint32_t target,
 static void make_patch(void)
 {
     char line[sizeof(patch_rec)] = "";
+    bool mem = false;
     if (qatomic_read(&nv2a_dro_strategy) >= 1 && skip_now > 0) {
         lock_once();
         qemu_mutex_lock(&lock);
         if (skip_now <= ncand) {
             const DroCand *c = &cand[skip_now - 1];
             const DroSection *s = dsection_of(c->pc);
-            if (s && c->pc - s->va < s->rsize) {
+            if (c->mem) {
+                /* .mem: the address in memory, the bytes it holds, the
+                 * bytes to put there */
+                int n = snprintf(line, sizeof(line), "0x%08X: ", c->pc);
+                for (int i = 0; i < c->len; i++) {
+                    n += snprintf(line + n, sizeof(line) - n, "%02X",
+                                  c->orig[i]);
+                }
+                n += snprintf(line + n, sizeof(line) - n, " -> ");
+                for (int i = 0; i < c->len; i++) {
+                    n += snprintf(line + n, sizeof(line) - n, "%02X",
+                                  c->rep[i]);
+                }
+                mem = true;
+            } else if (s && c->pc - s->va < s->rsize) {
                 int n = snprintf(line, sizeof(line), "0x%08X:",
                                  s->raw + (c->pc - s->va));
                 for (int i = 0; i < c->len; i++) {
@@ -1265,16 +1294,18 @@ static void make_patch(void)
     qemu_mutex_lock(&lock);
     pstrcpy(patch_rec, sizeof(patch_rec), line);
     patch_pass = skip_now;
+    patch_mem = mem;
     qemu_mutex_unlock(&lock);
 }
 
 bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
                     size_t name_len, uint32_t *tid, uint32_t *version,
-                    uint32_t *region)
+                    uint32_t *region, bool *mem)
 {
     lock_once();
     qemu_mutex_lock(&lock);
     *pass = patch_pass;
+    *mem = patch_mem;
     pstrcpy(line, line_len, patch_rec);
     pstrcpy(name, name_len, title_name);
     *tid = title_id;

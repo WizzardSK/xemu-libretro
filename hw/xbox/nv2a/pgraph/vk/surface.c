@@ -864,11 +864,13 @@ static bool check_surfaces_overlap(const SurfaceBinding *surface,
  * create, snapshot) materialises it, and a newer dead eviction of the same
  * range supersedes it. Materialising alone does not learn the range live,
  * since pruning and recycling materialise too: only real readers do. */
-static void parked_materialize(NV2AState *d, SurfaceBinding *s)
+static void (parked_materialize)(NV2AState *d, SurfaceBinding *s)
 {
-    pgraph_vk_surface_download_if_dirty(d, s);
+    /* not the macro: the profile names the reader that settled it */
+    (pgraph_vk_surface_download_if_dirty)(d, s);
     parked_owed_settled(d, s);
 }
+#define parked_materialize(d, s) (VK_SURF_SITE(), (parked_materialize)(d, s))
 
 static void parked_materialize_range(NV2AState *d, hwaddr start,
                                      hwaddr size)
@@ -878,7 +880,7 @@ static void parked_materialize_range(NV2AState *d, hwaddr start,
     /* oldest first: invalid_surfaces is head-inserted */
     QTAILQ_FOREACH_REVERSE_SAFE(s, &r->invalid_surfaces, entry, prev) {
         if (s->writeback_owed && check_surface_overlaps_range(s, start, size)) {
-            parked_materialize(d, s);
+            (parked_materialize)(d, s); /* the site stays the caller's */
             /* a texture read this RAM: proven live, stay eager */
             pgraph_writeback_learn_live(&d->pgraph, s->vram_addr, s->size);
         }
@@ -2305,14 +2307,29 @@ get_any_compatible_invalid_surface(PGRAPHVkState *r, SurfaceBinding *target)
     return NULL;
 }
 
+/* Parked images that still owe their writeback and were in use last frame
+ * or this one stay past the count, up to this many: pruning one means
+ * reading it back to RAM, waiting for the GPU, and the target made again
+ * next frame is uploaded from that RAM. Midtown Madness 3 parks about ten
+ * a frame (a 640x480 target over a pool of smaller ones), so the count of
+ * ten read back about ten targets and uploaded eight a frame (NNshi). */
+#define PARKED_OWED_KEEP_MAX 32
+
 static void prune_invalid_surfaces(PGRAPHVkState *r, int keep)
 {
-    int num_surfaces = 0;
+    int num_surfaces = 0, owed_kept = 0;
+    const int now = g_nv2a->pgraph.frame_time;
 
     SurfaceBinding *surface, *next;
     QTAILQ_FOREACH_SAFE(surface, &r->invalid_surfaces, entry, next) {
         num_surfaces += 1;
         if (num_surfaces > keep) {
+            if (keep && surface->writeback_owed &&
+                now - surface->frame_time <= 1 &&
+                owed_kept < PARKED_OWED_KEEP_MAX) {
+                owed_kept++;
+                continue;
+            }
             /* Never destroy owed content silently. */
             if (surface->writeback_owed) {
                 parked_materialize(g_nv2a, surface);

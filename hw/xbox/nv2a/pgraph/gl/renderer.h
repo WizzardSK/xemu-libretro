@@ -254,6 +254,10 @@ typedef struct QueryReport {
 
 typedef struct PGRAPHGLState {
     GLuint gl_framebuffer;
+    /* signed blending: the copy of the target the shader reads */
+    GLuint gl_blend_dest;
+    unsigned int blend_dest_w, blend_dest_h;
+    GLint blend_dest_fmt;
     /* Display-thread coordination for the scanout. The surface list is
      * owned by the render thread; walking it from the display thread
      * raced against insertions and evictions. have_surfaces is

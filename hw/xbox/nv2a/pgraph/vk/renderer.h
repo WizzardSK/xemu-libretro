@@ -707,6 +707,16 @@ typedef struct PGRAPHVkState {
     unsigned sampler_cache_size;
     unsigned sampler_cache_n;
     TextureBinding dummy_texture;
+    /* Signed blending: the copy of the colour target the shader reads
+     * (blendDest, binding PSH_BLEND_DEST_BINDING), made before each draw
+     * that blends so */
+    struct {
+        VkImage image;
+        VmaAllocation allocation;
+        VkImageView view;
+        VkFormat format;
+        unsigned int width, height;
+    } blend_dest;
     bool texture_bindings_changed;
     uint64_t texture_binding_seq;
     /* VRAM ranges found dirty, newest last: a texture applies the ones it
@@ -1011,6 +1021,7 @@ void pgraph_vk_ref_state_modules(PGRAPHVkState *r, const ShaderState *st,
 #define VSH_UBO_BINDING 0
 #define PSH_UBO_BINDING 1
 #define PSH_TEX_BINDING 2
+#define PSH_BLEND_DEST_BINDING (PSH_TEX_BINDING + NV2A_MAX_TEXTURES)
 
 // reports.c
 void pgraph_vk_init_reports(PGRAPHState *pg);

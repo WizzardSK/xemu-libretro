@@ -374,6 +374,10 @@ void pgraph_gl_draw_begin(NV2AState *d)
                                      NV_PGRAPH_BLEND_EQN);
         assert(equation < ARRAY_SIZE(pgraph_blend_equation_gl_map));
         glBlendEquation(pgraph_blend_equation_gl_map[equation]);
+        /* signed blending is done by the shader (blendDest) */
+        if (equation >= 5) {
+            glDisable(GL_BLEND);
+        }
 
         uint32_t blend_color = pgraph_reg_r(pg, NV_PGRAPH_BLENDCOLOR);
         float gl_blend_color[4];
@@ -606,6 +610,37 @@ void pgraph_gl_draw_end(NV2AState *d)
     NV2A_GL_DGROUP_END();
 }
 
+/* Signed blending: the shader reads the target as it is before the draw
+ * from a copy (blendDest, the unit after the game's textures). A copy
+ * rather than a texture barrier, which macOS's GL 4.1 lacks. */
+static void copy_blend_dest(PGRAPHGLState *r)
+{
+    SurfaceBinding *c = r->color_binding;
+    if (!r->shader_binding->state.psh.signed_blend || !c) {
+        return;
+    }
+    GLint active;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glActiveTexture(GL_TEXTURE0 + NV2A_MAX_TEXTURES);
+    if (!r->gl_blend_dest) {
+        glGenTextures(1, &r->gl_blend_dest);
+    }
+    glBindTexture(GL_TEXTURE_2D, r->gl_blend_dest);
+    if (r->blend_dest_w != c->tex_w || r->blend_dest_h != c->tex_h ||
+        r->blend_dest_fmt != c->tex_fmt) {
+        glTexImage2D(GL_TEXTURE_2D, 0, c->fmt.gl_internal_format, c->tex_w,
+                     c->tex_h, 0, c->fmt.gl_format, c->fmt.gl_type, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        r->blend_dest_w = c->tex_w;
+        r->blend_dest_h = c->tex_h;
+        r->blend_dest_fmt = c->tex_fmt;
+    }
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, c->tex_w, c->tex_h);
+    glActiveTexture(active);
+}
+
 void pgraph_gl_flush_draw(NV2AState *d)
 {
     PGRAPHState *pg = &d->pgraph;
@@ -615,6 +650,7 @@ void pgraph_gl_flush_draw(NV2AState *d)
         return;
     }
     assert(r->shader_binding);
+    copy_blend_dest(r);
 
     /* per-vertex cost of the current config (constant for the flush) */
     unsigned long long vcost_milli = 0, vbytes_milli = 0;

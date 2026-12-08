@@ -140,6 +140,10 @@ static bool gl_sso_enabled(void)
 
 static void set_texture_sampler_uniforms(ShaderBinding *binding)
 {
+    GLint blend_dest = glGetUniformLocation(binding->gl_program, "blendDest");
+    if (blend_dest >= 0) {
+        glUniform1i(blend_dest, NV2A_MAX_TEXTURES);
+    }
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
         char samplerName[16];
         snprintf(samplerName, sizeof(samplerName), "texSamp%d", i);

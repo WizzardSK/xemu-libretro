@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: a 32-bit depth buffer the game samples as a 16-bit image twice its width (Midtown Madness 3, its 640x480 depth buffer as a 1280x480 Y16 texture three times a frame) is given to the texture on the GPU at the internal resolution, instead of being read back to RAM and sampled at 1x (NNshi: Midtown Madness 3's lamp posts not scaled).
 - Vulkan: a render target's memory is no longer watched for CPU reads after a read found it current, until the GPU draws into it again; writes are still watched (NNshi: Midtown Madness 3 read four small targets about 46,000 times a second, each read trapped and taking the renderer's lock).
 - A render target made again over its own parked image takes that image back on the GPU, at the scaled size, instead of reading it back to RAM and uploading it from there at 1x; recycling prefers images that owe RAM nothing (NNshi: Midtown Madness 3, about eight readbacks and uploads a frame, lamp posts at 1x).
 - A render target is written back for a draw's vertices only when the vertex range itself overlaps it, not when they only share a 4 KB page (NNshi: Midnight Club 3 downloaded its depth buffer 730 times a second).

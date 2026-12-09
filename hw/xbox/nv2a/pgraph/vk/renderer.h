@@ -653,6 +653,11 @@ typedef struct PGRAPHVkState {
         VkRenderPass blend_render_pass;
         VkPipeline blend_pipeline;
         VkPipelineLayout blend_layout;
+        /* surface.c, handoff_remap: a B8G8R8A8 target's bytes taken into
+         * another one with a different layout (pitch, swizzle) on the GPU,
+         * in the blend render pass */
+        VkPipeline remap_pipeline;
+        VkPipelineLayout remap_layout;
     } kind;
 
     MemorySyncRequirement vertex_ram_buffer_syncs[NV2A_VERTEXSHADER_ATTRIBUTES];
@@ -959,6 +964,10 @@ SurfaceBinding *pgraph_vk_surface_create_like(NV2AState *d,
                                               hwaddr addr, unsigned int pitch);
 SurfaceBinding *pgraph_vk_surface_get_parked(NV2AState *d, hwaddr addr,
                                              hwaddr len);
+SurfaceBinding *pgraph_vk_surface_newest_owed(NV2AState *d, hwaddr addr,
+                                              hwaddr len);
+SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
+                                               const SurfaceBinding *like);
 void pgraph_vk_set_surface_dirty(PGRAPHState *pg, bool color, bool zeta);
 void pgraph_vk_surface_watch_on(SurfaceBinding *surface);
 void pgraph_vk_set_surface_scale_factor(NV2AState *d, unsigned int scale);

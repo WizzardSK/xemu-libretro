@@ -2036,6 +2036,37 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         }
     }
 
+    /* No parked image starts here, but owed ones lie over it in other
+     * layouts (Midtown Madness 3 samples a swizzled 256x256 target that lies
+     * in the lower half of a parked 640x480 one): an image in the texture's
+     * own layout is built from them on the GPU instead of settling them to
+     * RAM (pgraph_vk_surface_build_parked). */
+    if (!surface && state.levels == 1 && !state.cubemap &&
+        state.dimensionality == 2) {
+        SurfaceBinding *po = pgraph_vk_surface_newest_owed(
+            d, texture_vram_offset, texture_length);
+        if (po && po->color) {
+            SurfaceBinding probe = *po;
+            probe.vram_addr = texture_vram_offset;
+            probe.width = state.width;
+            probe.height = state.height;
+            probe.swizzle = !kelvin_color_format_info_map[state.color_format]
+                                 .linear;
+            probe.pitch = probe.swizzle ?
+                              state.width * po->fmt.bytes_per_pixel :
+                              state.pitch;
+            probe.size = (size_t)probe.pitch * state.height;
+            if (check_surface_to_texture_compatiblity(&probe, &state)) {
+                SurfaceBinding *bs = pgraph_vk_surface_build_parked(d, &probe);
+                if (bs) {
+                    surface = bs;
+                    surface_to_texture = true;
+                    s2t_parked = true;
+                }
+            }
+        }
+    }
+
     /* The overlay's game frame: a render target drawn as a texture into the
      * shown frame is the game's own frame before its final scaling */
     {

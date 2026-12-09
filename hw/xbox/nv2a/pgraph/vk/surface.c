@@ -27,6 +27,7 @@
 #include "hw/xbox/nv2a/nv2a_int.h"
 #include "hw/xbox/nv2a/pgraph/swizzle.h"
 #include "qemu/compiler.h"
+#include "qemu/host-utils.h"
 #include "ui/xemu-settings.h"
 #include "renderer.h"
 #include <math.h>
@@ -1439,6 +1440,12 @@ static void kind_finalize(PGRAPHVkState *r)
             r->kind.render_pass[i] = VK_NULL_HANDLE;
         }
     }
+    if (r->kind.remap_pipeline) {
+        vkDestroyPipeline(r->device, r->kind.remap_pipeline, NULL);
+        vkDestroyPipelineLayout(r->device, r->kind.remap_layout, NULL);
+        r->kind.remap_pipeline = VK_NULL_HANDLE;
+        r->kind.remap_layout = VK_NULL_HANDLE;
+    }
     if (r->kind.blend_pipeline) {
         vkDestroyPipeline(r->device, r->kind.blend_pipeline, NULL);
         vkDestroyRenderPass(r->device, r->kind.blend_render_pass, NULL);
@@ -1895,6 +1902,189 @@ void pgraph_vk_surface_blend_blit(PGRAPHState *pg, SurfaceBinding *src,
     pgraph_vk_trash_push(r, &e);
 }
 
+/* A B8G8R8A8 target's bytes as another target with a different layout
+ * reads them: each destination texel finds its guest byte address in its
+ * own layout (row and pitch, or the swizzle), the source texel at that
+ * address in the source's layout, and the same sub-texel at the internal
+ * resolution. A texel no source byte lies under keeps what it holds.
+ * Midtown Madness 3 draws a swizzled 256x256 target and smaller ones in
+ * the lower half of a 640x480 one, binds the 640x480, and samples the
+ * 256x256 as a texture: both went through RAM at 1x every frame (NNshi). */
+static const char remap_frag_glsl[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform sampler2D src_tex;\n"
+    "layout(push_constant) uniform PC {\n"
+    "    uint t_w, t_h, t_pitch, t_swz;\n"
+    "    uint s_w, s_h, s_pitch, s_swz;\n"
+    "    int delta; uint scale, bpp, pad;\n"
+    "} pc;\n"
+    "layout(location = 0) out vec4 out_color;\n"
+    /* texel index of (x, y) in a w x h swizzled image (swizzle.c: x bit,
+     * then y bit, while each has bits left) */
+    "uint swz(uint x, uint y, uint w, uint h)\n"
+    "{\n"
+    "    uint o = 0u, b = 1u;\n"
+    "    for (uint i = 1u; i < w || i < h; i <<= 1) {\n"
+    "        if (i < w) { if ((x & i) != 0u) o |= b; b <<= 1; }\n"
+    "        if (i < h) { if ((y & i) != 0u) o |= b; b <<= 1; }\n"
+    "    }\n"
+    "    return o;\n"
+    "}\n"
+    "uvec2 unswz(uint o, uint w, uint h)\n"
+    "{\n"
+    "    uint x = 0u, y = 0u, b = 1u;\n"
+    "    for (uint i = 1u; i < w || i < h; i <<= 1) {\n"
+    "        if (i < w) { if ((o & b) != 0u) x |= i; b <<= 1; }\n"
+    "        if (i < h) { if ((o & b) != 0u) y |= i; b <<= 1; }\n"
+    "    }\n"
+    "    return uvec2(x, y);\n"
+    "}\n"
+    "void main()\n"
+    "{\n"
+    "    uvec2 f = uvec2(gl_FragCoord.xy);\n"
+    "    uvec2 p = f / pc.scale, sub = f % pc.scale;\n"
+    "    int a = pc.t_swz != 0u ? int(swz(p.x, p.y, pc.t_w, pc.t_h) * pc.bpp)\n"
+    "                           : int(p.y * pc.t_pitch + p.x * pc.bpp);\n"
+    "    int o = a + pc.delta;\n" /* byte offset in the source */
+    "    if (o < 0) discard;\n"
+    "    uvec2 q;\n"
+    "    if (pc.s_swz != 0u) {\n"
+    "        uint i = uint(o) / pc.bpp;\n"
+    "        if (i >= pc.s_w * pc.s_h) discard;\n"
+    "        q = unswz(i, pc.s_w, pc.s_h);\n"
+    "    } else {\n"
+    "        q = uvec2((uint(o) % pc.s_pitch) / pc.bpp, uint(o) / pc.s_pitch);\n"
+    "        if (q.x >= pc.s_w || q.y >= pc.s_h) discard;\n"
+    "    }\n"
+    "    out_color = texelFetch(src_tex, ivec2(q * pc.scale + sub), 0);\n"
+    "}\n";
+
+typedef struct RemapPC {
+    uint32_t t_w, t_h, t_pitch, t_swz;
+    uint32_t s_w, s_h, s_pitch, s_swz;
+    int32_t delta;
+    uint32_t scale, bpp, pad;
+} RemapPC;
+
+static void remap_init_pipeline(PGRAPHVkState *r)
+{
+    if (r->kind.remap_pipeline) {
+        return;
+    }
+    blend_init_pipeline(r); /* its render pass: loaded, stored, color */
+
+    VkPushConstantRange pcr = { VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                                sizeof(RemapPC) };
+    VkPipelineLayoutCreateInfo plci = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount = 1,
+        .pSetLayouts = &r->kind.set_layout,
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &pcr,
+    };
+    VK_CHECK(vkCreatePipelineLayout(r->device, &plci, NULL,
+                                    &r->kind.remap_layout));
+
+    ShaderModuleInfo *frag = pgraph_vk_create_shader_module_from_glsl(
+        r, VK_SHADER_STAGE_FRAGMENT_BIT, remap_frag_glsl);
+    VkPipelineShaderStageCreateInfo stages[2] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_VERTEX_BIT,
+            .module = r->quad_vert_module->module,
+            .pName = "main",
+        },
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+            .module = frag->module,
+            .pName = "main",
+        },
+    };
+    VkPipelineVertexInputStateCreateInfo vi = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+    };
+    VkPipelineInputAssemblyStateCreateInfo ia = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+        .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+    };
+    VkPipelineViewportStateCreateInfo vp = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+        .viewportCount = 1,
+        .scissorCount = 1,
+    };
+    VkPipelineRasterizationStateCreateInfo rs = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .polygonMode = VK_POLYGON_MODE_FILL,
+        .cullMode = VK_CULL_MODE_NONE,
+        .frontFace = VK_FRONT_FACE_CLOCKWISE,
+        .lineWidth = 1.0f,
+    };
+    VkPipelineMultisampleStateCreateInfo ms = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+    };
+    VkPipelineColorBlendAttachmentState cba = {
+        .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                          VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT,
+    };
+    VkPipelineColorBlendStateCreateInfo cb = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+        .attachmentCount = 1,
+        .pAttachments = &cba,
+    };
+    VkDynamicState dyn[] = { VK_DYNAMIC_STATE_VIEWPORT,
+                             VK_DYNAMIC_STATE_SCISSOR };
+    VkPipelineDynamicStateCreateInfo dy = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+        .dynamicStateCount = 2,
+        .pDynamicStates = dyn,
+    };
+    VkGraphicsPipelineCreateInfo gci = {
+        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+        .stageCount = 2,
+        .pStages = stages,
+        .pVertexInputState = &vi,
+        .pInputAssemblyState = &ia,
+        .pViewportState = &vp,
+        .pRasterizationState = &rs,
+        .pMultisampleState = &ms,
+        .pColorBlendState = &cb,
+        .pDynamicState = &dy,
+        .layout = r->kind.remap_layout,
+        .renderPass = r->kind.blend_render_pass,
+    };
+    VK_CHECK(vkCreateGraphicsPipelines(r->device, r->vk_pipeline_cache, 1,
+                                       &gci, NULL, &r->kind.remap_pipeline));
+    pgraph_vk_destroy_shader_module(r, frag);
+}
+
+/* The layouts handoff_remap can carry between: 4-byte color with the
+ * B8G8R8A8 view, one scale, no AA, power-of-two sizes when swizzled */
+static bool remap_layout_ok(const SurfaceBinding *s)
+{
+    return s->color && s->fmt.bytes_per_pixel == 4 &&
+           s->host_fmt.vk_format == VK_FORMAT_B8G8R8A8_UNORM &&
+           !s->shape.anti_aliasing && s->width && s->height &&
+           (s->swizzle ? (is_power_of_2(s->width) &&
+                          is_power_of_2(s->height)) :
+                         s->pitch >= s->width * 4);
+}
+
+static bool remap_ok(const SurfaceBinding *s, const SurfaceBinding *t)
+{
+    return remap_layout_ok(s) && remap_layout_ok(t) && s->scale == t->scale;
+}
+
+/* every byte of a's pixels lies in b's pixels */
+static bool remap_bytes_inside(const SurfaceBinding *a,
+                               const SurfaceBinding *b)
+{
+    bool b_dense = b->swizzle || b->pitch == b->width * 4;
+    return b_dense && a->vram_addr >= b->vram_addr &&
+           a->vram_addr + a->size <= b->vram_addr + b->size;
+}
+
 static void invalidate_overlapping_surfaces(NV2AState *d,
                                             SurfaceBinding const *surface)
 {
@@ -1938,7 +2128,29 @@ typedef struct HandoffSrc {
     SurfaceBinding *s;
     int dx, dy; /* s's top-left in the new target, in guest pixels */
     bool live;
+    /* its bytes map onto the target's in another layout (pitch, swizzle):
+     * carried texel by texel (handoff_remap), dx and dy unused */
+    bool remap;
 } HandoffSrc;
+
+static bool handoff_place(const SurfaceBinding *s, const SurfaceBinding *t,
+                          int *dx, int *dy);
+
+/* s placed in t: by rows (handoff_place) or by bytes (remap_ok) */
+static bool handoff_place_any(const SurfaceBinding *s, const SurfaceBinding *t,
+                              HandoffSrc *h)
+{
+    h->remap = false;
+    if (handoff_place(s, t, &h->dx, &h->dy)) {
+        return true;
+    }
+    if (remap_ok(s, t)) {
+        h->dx = h->dy = 0;
+        h->remap = true;
+        return true;
+    }
+    return false;
+}
 
 /* Where s lies in t's rows, if their bytes map onto each other. */
 static bool handoff_place(const SurfaceBinding *s, const SurfaceBinding *t,
@@ -1968,6 +2180,9 @@ static bool handoff_place(const SurfaceBinding *s, const SurfaceBinding *t,
 
 static bool handoff_covers(const HandoffSrc *h, const SurfaceBinding *t)
 {
+    if (h->remap) {
+        return remap_bytes_inside(t, h->s);
+    }
     return h->dx <= 0 && h->dy <= 0 &&
            h->dx + (int)h->s->width >= (int)t->width &&
            h->dy + (int)h->s->height >= (int)t->height;
@@ -1976,6 +2191,9 @@ static bool handoff_covers(const HandoffSrc *h, const SurfaceBinding *t)
 /* t covers all of s */
 static bool handoff_inside(const HandoffSrc *h, const SurfaceBinding *t)
 {
+    if (h->remap) {
+        return remap_bytes_inside(h->s, t);
+    }
     return h->dx >= 0 && h->dy >= 0 &&
            h->dx + (int)h->s->width <= (int)t->width &&
            h->dy + (int)h->s->height <= (int)t->height;
@@ -2001,7 +2219,7 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
     if (old) {
         if (old->upload_pending || !old->image ||
             old == r->color_binding || old == r->zeta_binding ||
-            !handoff_place(old, t, &hs[n].dx, &hs[n].dy)) {
+            !handoff_place_any(old, t, &hs[n])) {
             return 0;
         }
         hs[n].s = old;
@@ -2016,7 +2234,7 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
         }
         if (s->upload_pending || !s->image ||
             s == r->color_binding || s == r->zeta_binding ||
-            !handoff_place(s, t, &hs[n].dx, &hs[n].dy)) {
+            !handoff_place_any(s, t, &hs[n])) {
             block_time = MAX(block_time, s->draw_time);
             continue;
         }
@@ -2031,7 +2249,7 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
         if (n == HANDOFF_MAX) {
             return 0;
         }
-        if (!s->image || !handoff_place(s, t, &hs[n].dx, &hs[n].dy)) {
+        if (!s->image || !handoff_place_any(s, t, &hs[n])) {
             block_time = MAX(block_time, s->draw_time);
             continue;
         }
@@ -2117,6 +2335,76 @@ static void handoff_copy(PGRAPHState *pg, VkCommandBuffer cmd,
                          NULL);
 }
 
+/* h's bytes into t, which rests in its color attachment layout, through
+ * fb: one draw over t that samples h's image (remap_frag_glsl) */
+static void handoff_remap(PGRAPHState *pg, VkCommandBuffer cmd,
+                          const HandoffSrc *h, SurfaceBinding *t,
+                          VkFramebuffer fb)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    SurfaceBinding *s = h->s;
+
+    nv2a_profile_inc_counter(NV2A_PROF_SURF_REMAP);
+
+    unsigned int fw = t->width, fh = t->height;
+    surface_scale_dims(t, &fw, &fh);
+
+    VkDescriptorSet set = r->kind.sets[r->kind.set_index++];
+    VkDescriptorImageInfo ii = { r->kind.sampler, s->image_view,
+                                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    VkWriteDescriptorSet wr = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = set,
+        .dstBinding = 0,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .pImageInfo = &ii,
+    };
+    vkUpdateDescriptorSets(r->device, 1, &wr, 0, NULL);
+
+    VkImageLayout s_base = pgraph_vk_surface_base_layout(s);
+    if (s_base != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format, s_base,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
+
+    VkRect2D area = { { 0, 0 }, { fw, fh } };
+    VkRenderPassBeginInfo rbi = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass = r->kind.blend_render_pass,
+        .framebuffer = fb,
+        .renderArea = area,
+    };
+    vkCmdBeginRenderPass(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      r->kind.remap_pipeline);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            r->kind.remap_layout, 0, 1, &set, 0, NULL);
+    RemapPC pc = {
+        .t_w = t->width, .t_h = t->height, .t_pitch = t->pitch,
+        .t_swz = t->swizzle,
+        .s_w = s->width, .s_h = s->height, .s_pitch = s->pitch,
+        .s_swz = s->swizzle,
+        .delta = (int32_t)((int64_t)t->vram_addr - (int64_t)s->vram_addr),
+        .scale = t->scale ? t->scale : 1,
+        .bpp = 4,
+    };
+    vkCmdPushConstants(cmd, r->kind.remap_layout,
+                       VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(pc), &pc);
+    VkViewport viewport = { 0, 0, fw, fh, 0.0f, 1.0f };
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &area);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdEndRenderPass(cmd);
+
+    if (s_base != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, s_base);
+    }
+}
+
 /* t, just made (its image in place, not yet in the live list), filled from
  * hs. The live sources are out of the live list; they leave parked. */
 static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
@@ -2127,18 +2415,55 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
 
     nv2a_profile_inc_counter(NV2A_PROF_SURF_HANDOFF);
 
+    /* the remapped sources draw into t: a framebuffer and a set each */
+    int nremap = 0;
+    for (int i = 0; i < n; i++) {
+        nremap += hs[i].remap && hs[i].s != t && hs[i].s->image;
+    }
+    VkFramebuffer fb = VK_NULL_HANDLE;
+    if (nremap) {
+        kind_init_common(r);
+        if (r->kind.set_index + nremap > (int)ARRAY_SIZE(r->kind.sets)) {
+            pgraph_vk_finish(pg, VK_FINISH_REASON_NEED_BUFFER_SPACE);
+        }
+        remap_init_pipeline(r);
+        unsigned int fw = t->width, fh = t->height;
+        surface_scale_dims(t, &fw, &fh);
+        VkFramebufferCreateInfo fci = {
+            .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+            .renderPass = r->kind.blend_render_pass,
+            .attachmentCount = 1,
+            .pAttachments = &t->image_view,
+            .width = fw,
+            .height = fh,
+            .layers = 1,
+        };
+        VK_CHECK(vkCreateFramebuffer(r->device, &fci, NULL, &fb));
+    }
+
     VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
     pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
-    pgraph_vk_transition_image_layout(pg, cmd, t->image,
-                                      t->host_fmt.vk_format,
-                                      pgraph_vk_surface_base_layout(t),
-                                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    VkImageLayout t_base = pgraph_vk_surface_base_layout(t);
+    VkImageLayout t_now = t_base;
     for (int i = 0; i < n; i++) {
         SurfaceBinding *s = hs[i].s;
         /* A base parked at t's range and shape may have become t itself:
          * its image, recycled, already holds the content. */
         if (s != t && s->image) {
-            handoff_copy(pg, cmd, &hs[i], t);
+            VkImageLayout want = hs[i].remap ?
+                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL :
+                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            if (t_now != want) {
+                pgraph_vk_transition_image_layout(pg, cmd, t->image,
+                                                  t->host_fmt.vk_format,
+                                                  t_now, want);
+                t_now = want;
+            }
+            if (hs[i].remap) {
+                handoff_remap(pg, cmd, &hs[i], t, fb);
+            } else {
+                handoff_copy(pg, cmd, &hs[i], t);
+            }
             int x0 = MAX(hs[i].dx, 0), y0 = MAX(hs[i].dy, 0);
             int x1 = MIN(hs[i].dx + (int)s->width, (int)t->width);
             int y1 = MIN(hs[i].dy + (int)s->height, (int)t->height);
@@ -2149,12 +2474,17 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
                 t->color, i, i > 0 && s->draw_time > hs[0].s->draw_time);
         }
     }
-    pgraph_vk_transition_image_layout(pg, cmd, t->image,
-                                      t->host_fmt.vk_format,
-                                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                      pgraph_vk_surface_base_layout(t));
+    if (t_now != t_base) {
+        pgraph_vk_transition_image_layout(pg, cmd, t->image,
+                                          t->host_fmt.vk_format, t_now,
+                                          t_base);
+    }
     pgraph_vk_end_debug_marker(r, cmd);
     pgraph_vk_end_nondraw_commands(pg, cmd);
+    if (fb) {
+        struct XemuVkTrashEntry e = { .framebuffer = fb };
+        pgraph_vk_trash_push(r, &e);
+    }
 
     t->upload_pending = false;
     t->initialized = true;
@@ -2220,6 +2550,101 @@ SurfaceBinding *pgraph_vk_surface_get_parked(NV2AState *d, hwaddr addr,
         }
     }
     return NULL;
+}
+
+static SurfaceBinding *
+get_any_compatible_invalid_surface(PGRAPHVkState *r, SurfaceBinding *target);
+static void migrate_surface_image(SurfaceBinding *dst, SurfaceBinding *src);
+static void create_surface_image(PGRAPHState *pg, SurfaceBinding *surface);
+static void set_surface_label(PGRAPHState *pg, SurfaceBinding const *surface);
+
+/* The newest content owed over [addr, addr + len) when no live target
+ * lies over it: the first owed parked image there, else NULL. */
+SurfaceBinding *pgraph_vk_surface_newest_owed(NV2AState *d, hwaddr addr,
+                                              hwaddr len)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+    SurfaceBinding *s;
+
+    QTAILQ_FOREACH(s, &r->surfaces, entry) {
+        if (check_surface_overlaps_range(s, addr, len)) {
+            return NULL;
+        }
+    }
+    QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
+        if (s->writeback_owed && check_surface_overlaps_range(s, addr, len)) {
+            return s;
+        }
+    }
+    return NULL;
+}
+
+/* A parked image in like's layout (address, size, pitch, swizzle) built on
+ * the GPU from the owed images over it, as a new target would be
+ * (handoff_plan, handoff_remap), for a texture to be taken from instead of
+ * settling them to RAM and uploading the texture at 1x. It is the newest
+ * owed content of its range: the sources it holds whole owe nothing more.
+ * NULL when no live target may lie over it or the owed images do not give
+ * all of it. */
+SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
+                                               const SurfaceBinding *like)
+{
+    PGRAPHState *pg = &d->pgraph;
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    SurfaceBinding *s;
+
+    QTAILQ_FOREACH(s, &r->surfaces, entry) {
+        if (check_surface_overlaps_range(s, like->vram_addr, like->size)) {
+            return NULL;
+        }
+    }
+
+    SurfaceBinding target = { 0 };
+    target.shape = like->shape;
+    target.fmt = like->fmt;
+    target.host_fmt = like->host_fmt;
+    target.color = like->color;
+    target.swizzle = like->swizzle;
+    target.vram_addr = like->vram_addr;
+    target.width = like->width;
+    target.height = like->height;
+    target.pitch = like->pitch;
+    target.size = like->size;
+    target.scale = like->scale;
+    target.dma_addr = like->dma_addr;
+    target.dma_len = like->dma_len;
+    target.frame_time = pg->frame_time;
+    target.draw_time = pg->draw_time;
+
+    HandoffSrc hs[HANDOFF_MAX];
+    bool dirty = false;
+    int h_time = 0;
+    int hn = handoff_plan(r, &target, NULL, hs, &dirty, &h_time);
+    if (!hn) {
+        return NULL;
+    }
+    for (int i = 0; i < hn; i++) {
+        hs[i].s->handoff_src = true;
+    }
+
+    SurfaceBinding *surface = get_any_compatible_invalid_surface(r, &target);
+    if (surface) {
+        migrate_surface_image(&target, surface);
+    } else {
+        surface = g_malloc(sizeof(SurfaceBinding));
+        create_surface_image(pg, &target);
+    }
+    *surface = target;
+    set_surface_label(pg, surface);
+    handoff_run(d, surface, hs, hn, dirty, h_time);
+    /* newer than every source: it was made from them */
+    surface->draw_time = pg->draw_time;
+    surface->writeback_owed = surface->draw_dirty;
+    if (surface->writeback_owed) {
+        register_cpu_access_callback(d, surface);
+    }
+    QTAILQ_INSERT_HEAD(&r->invalid_surfaces, surface, entry);
+    return surface;
 }
 
 SurfaceBinding *pgraph_vk_surface_get(NV2AState *d, hwaddr addr)

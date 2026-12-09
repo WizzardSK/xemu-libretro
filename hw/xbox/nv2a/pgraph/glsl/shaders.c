@@ -146,6 +146,13 @@ bool pgraph_glsl_check_shader_state_dirty(PGRAPHState *pg,
         return true;
     }
 
+    /* Scaled Depth Textures: a unit that switches between a scaled depth
+     * buffer and another texture needs the other shader (the point filter
+     * is covered by the TEXFILTER check below) */
+    if ((pg->tex_units_zeta & 0xf) != (state->psh.zeta_pick >> 4)) {
+        return true;
+    }
+
     /* Native 2D Sampling follows the option, the target's scale and the
      * blend state, and leaves render targets alone: a unit that switches
      * between one and a normal texture needs the other shader (the low 4

@@ -222,6 +222,9 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
     /* the game's own render targets (bloom, blur, the 3D picture) are read
      * as the game asks (NNshi) */
     state->clamp_tex_rt = state->clamp_tex_scale ? pg->tex_units_rt : 0;
+    /* high 4 bits: the units that are scaled depth buffers, low 4: those
+     * read through zpickTex (shaders.c compares the high ones) */
+    state->zeta_pick = (pg->tex_units_zeta & 0xf) << 4;
     state->window_clip_exclusive = pgraph_reg_r(pg, NV_PGRAPH_SETUPRASTER) &
                                    NV_PGRAPH_SETUPRASTER_WINDOWCLIPTYPE;
     state->combiner_control = pgraph_reg_r(pg, NV_PGRAPH_COMBINECTL);
@@ -345,6 +348,12 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
         if (state->clamp_tex_scale && mag_filter != 1 &&
             !qatomic_read(&xemu_libretro_texture_nearest)) {
             state->clamp_tex_rt |= 1 << (4 + i);
+        }
+        /* Scaled Depth Textures: a point-sampled depth buffer at the
+         * internal resolution (PshState.zeta_pick) */
+        if ((pg->tex_units_zeta & (1 << i)) && mag_filter == 1 &&
+            !cubemap && state->dim_tex[i] == 2) {
+            state->zeta_pick |= 1 << i;
         }
         bool mixed_filter =
             (mag_filter == 1 && min_filter == NV_PGRAPH_TEXFILTER0_MIN_TENT_LOD0) ||
@@ -1654,6 +1663,13 @@ static MString* psh_convert(struct PixelShader *ps)
                                     "vec4 t%d = clampTex%d("
                                     "tp%d.xy / max(tp%d.z, 1e-15));\n",
                                     i, tex_remap, i, i, i, i, i);
+                            } else if (ps->state->zeta_pick & (1 << i)) {
+                                mstring_append_fmt(
+                                    vars,
+                                    "vec3 tp%d = %s(pT%d.xyw);\n"
+                                    "vec4 t%d = zpickTex%d("
+                                    "tp%d.xy / max(tp%d.z, 1e-15));\n",
+                                    i, tex_remap, i, i, i, i, i);
                             } else {
                                 mstring_append_fmt(
                                     vars,
@@ -1935,6 +1951,31 @@ static MString* psh_convert(struct PixelShader *ps)
              * alone. Tried on the texture-upscale branch and dropped:
              * coarser rounding with a tie bias, blending four 1x reads,
              * leaving out mipmapped textures (NNshi's tests). */
+            /* Scaled Depth Textures (PshState.zeta_pick): a point-sampled
+             * depth buffer at the internal resolution, read one texel per
+             * pixel, is read half a native pixel further on. Its coordinate
+             * follows D3D's convention, which puts a 1x pixel's centre on
+             * the edge of its texel; at Nx that edge lies N/2 fine texels
+             * before the fine pixel's own one, and at depth edges the
+             * fine pixels read their neighbours' depth (outlines). */
+            if ((ps->state->zeta_pick & (1 << i)) &&
+                ps->tex_modes[i] == PS_TEXTUREMODES_PROJECT2D) {
+                mstring_append_fmt(preflight,
+                    "vec4 zpickTex%d(vec2 uv) {\n"
+                    "    vec2 sz = vec2(textureSize(texSamp%d, 0));\n"
+                    "    vec2 t = uv * sz, dx = dFdx(t), dy = dFdy(t);\n"
+                    "    bool one = abs(length(dx) - 1.0) < 0.01 &&\n"
+                    "               abs(length(dy) - 1.0) < 0.01 &&\n"
+                    "               min(abs(dx.x), abs(dx.y)) < 0.01 &&\n"
+                    "               min(abs(dy.x), abs(dy.y)) < 0.01;\n"
+                    "    if (one) {\n"
+                    "        vec2 h = 0.5 * vec2(surfaceScale);\n"
+                    "        t += dx * h.x + dy * h.y;\n"
+                    "    }\n"
+                    "    return texture(texSamp%d, t / sz);\n"
+                    "}\n",
+                    i, i, i);
+            }
             if (ps->state->clamp_tex_scale &&
                 !(ps->state->clamp_tex_rt & (1 << i)) &&
                 ps->tex_modes[i] == PS_TEXTUREMODES_PROJECT2D &&

@@ -282,6 +282,9 @@ typedef struct TextureBinding {
      * whatever its scale (bloom buffers are small enough to stay at 1x
      * under the Upscaling Threshold, NNshi) */
     bool from_surface;
+    /* ... from a depth buffer at the internal resolution (Debug > Scaled
+     * Depth Textures), read with PshState.zeta_pick */
+    bool zeta_scaled;
     bool logo; /* doge mode: the SEGABOOT logo replaced */
     VkImageCreateInfo image_ci; /* creation parameters (image pool key) */
 } TextureBinding;

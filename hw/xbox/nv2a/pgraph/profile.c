@@ -323,6 +323,45 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color)
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
+/* With the missed render targets list on: the textures sampled with signed
+ * channels (the R/G/B/A signed bits of the texture filter register), by
+ * format, which channels, the filters, mip levels, dimensions and the
+ * shader stage mode; handled = the signed G8B8 path decodes them */
+typedef struct SignedTex {
+    unsigned fmt, signs, mag, min, levels, dim, mode;
+    bool cube, handled;
+    uint64_t count;
+} SignedTex;
+static SignedTex signed_tex[64];
+static int signed_tex_n;
+
+void nv2a_signed_tex_note(unsigned fmt, unsigned signs, unsigned mag,
+                          unsigned min, unsigned levels, unsigned dim,
+                          bool cube, unsigned mode, bool handled)
+{
+    if (!qatomic_read(&nv2a_prof_s2t_on)) {
+        return;
+    }
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < signed_tex_n; i++) {
+        SignedTex *e = &signed_tex[i];
+        if (e->fmt == fmt && e->signs == signs && e->mag == mag &&
+            e->min == min && e->levels == levels && e->dim == dim &&
+            e->cube == cube && e->mode == mode && e->handled == handled) {
+            e->count++;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (signed_tex_n < (int)ARRAY_SIZE(signed_tex)) {
+        signed_tex[signed_tex_n++] = (SignedTex){ fmt, signs, mag, min, levels,
+                                                  dim, mode, cube, handled,
+                                                  1 };
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
 /* With the surface list on: every 2D image blit (NV09F), by what it copies
  * and the guard that sent it the CPU way at 1x instead of a GPU copy at the
  * internal resolution (0: it was copied on the GPU) */
@@ -458,6 +497,7 @@ void nv2a_s2t_miss_reset(void)
     surf_evict_n = 0;
     surf_cpu_n = 0;
     surf_1x_n = 0;
+    signed_tex_n = 0;
     surf_handoff_n = 0;
     blit_note_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
@@ -493,6 +533,23 @@ void nv2a_s2t_miss_dump(FILE *f)
                 e->surf_addr, e->surf_size, e->sfmt,
                 e->color ? "color" : "zeta", e->swizzle ? " swizzled" : "",
                 e->sw, e->sh, e->spitch, e->sbpp);
+    }
+    if (qatomic_read(&nv2a_prof_s2t_on)) {
+        fprintf(f, "# textures read with signed channels (count of shader "
+                   "setups over the run; texture format, signed channels, "
+                   "mag and min filter, mip levels, dimensions, cube, shader "
+                   "stage mode; handled = decoded by the signed G8B8 path, "
+                   "else read as unsigned)%s\n", signed_tex_n ? "" : ": none");
+        for (int i = 0; i < signed_tex_n; i++) {
+            SignedTex *e = &signed_tex[i];
+            fprintf(f, "signed-tex %" PRIu64 " fmt %02x signed %s%s%s%s "
+                       "mag %u min %u levels %u dim %u%s mode %u%s\n",
+                    e->count, e->fmt, (e->signs & 4) ? "R" : "",
+                    (e->signs & 2) ? "G" : "", (e->signs & 1) ? "B" : "",
+                    (e->signs & 8) ? "A" : "", e->mag, e->min, e->levels,
+                    e->dim, e->cube ? " cube" : "", e->mode,
+                    e->handled ? " handled" : "");
+        }
     }
     if (qatomic_read(&nv2a_prof_surf_on) && !surf_site_n) {
         fprintf(f, "# surface downloads and uploads: none\n");

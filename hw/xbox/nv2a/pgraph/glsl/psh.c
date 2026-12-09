@@ -387,6 +387,21 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
                         (mip_lod0 ? 32 : 0) : 0);
             }
         }
+        /* Profile: the textures read with signed channels, and whether
+         * the signed G8B8 path above takes them (nv2a_signed_tex_note) */
+        unsigned all_signs =
+            ((filter & NV_PGRAPH_TEXFILTER0_BSIGNED) ? 1 : 0) |
+            ((filter & NV_PGRAPH_TEXFILTER0_GSIGNED) ? 2 : 0) |
+            ((filter & NV_PGRAPH_TEXFILTER0_RSIGNED) ? 4 : 0) |
+            ((filter & NV_PGRAPH_TEXFILTER0_ASIGNED) ? 8 : 0);
+        if (all_signs && qatomic_read(&nv2a_prof_s2t_on)) {
+            nv2a_signed_tex_note(color_format, all_signs, mag_filter,
+                                 min_filter,
+                                 GET_MASK(tex_fmt,
+                                          NV_PGRAPH_TEXFMT0_MIPMAP_LEVELS),
+                                 state->dim_tex[i], cubemap, mode,
+                                 state->g8b8_signed[i] != 0);
+        }
     }
 
     state->surface_zeta_format = pg->surface_shape.zeta_format;

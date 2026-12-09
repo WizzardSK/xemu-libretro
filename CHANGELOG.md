@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: a render target over the memory of others in another layout (another pitch, or swizzled) is built from them on the GPU at the scaled size, and a texture lying under parked targets is built from them there, instead of both going through RAM at 1x (NNshi: Midtown Madness 3's 640x480 target and the 256x256 to 16x16 ones inside it).
 - SSX 3's intro movies play again on Vulkan: a texture the CPU rewrites without the game sending its state again is checked for written pages before each draw, so the new frame is uploaded (NNshi; as parallel-xbox did).
 - Vulkan: a render target's memory is no longer watched for CPU reads after a read found it current, until the GPU draws into it again; writes are still watched (NNshi: Midtown Madness 3 read four small targets about 46,000 times a second, each read trapped and taking the renderer's lock).
 - A render target is written back for a draw's vertices only when the vertex range itself overlaps it, not when they only share a 4 KB page (NNshi: Midnight Club 3 downloaded its depth buffer 730 times a second).

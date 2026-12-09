@@ -732,26 +732,6 @@ static VkImage znative_get_scratch(PGRAPHState *pg, VkFormat format,
     return image;
 }
 
-/* A 32-bit depth buffer sampled as a 16-bit image twice its width, with its
- * pitch (Midtown Madness 3 reads its 640x480 Z24S8 buffer as a 1280x480
- * LU_IMAGE_Y16, three times a frame): its RAM bytes are the depth/stencil
- * packing the copy below makes on the GPU, so that packing, copied into the
- * twice-as-wide image, is the texture, at the surface's scale, and nothing
- * goes through RAM. */
-static bool zeta_y16_view(const SurfaceBinding *surface,
-                          const TextureShape *shape)
-{
-    return !surface->color && !surface->swizzle &&
-           surface->fmt.bytes_per_pixel == 4 &&
-           (surface->host_fmt.vk_format == VK_FORMAT_D24_UNORM_S8_UINT ||
-            surface->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT) &&
-           shape->color_format == NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_Y16 &&
-           shape->width == surface->width * 2 &&
-           shape->height == surface->height &&
-           shape->pitch == surface->pitch && !shape->cubemap &&
-           shape->levels == 1;
-}
-
 static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surface,
                                          TextureBinding *texture)
 {
@@ -788,7 +768,7 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
     /* Native depth: the copy/pack/upload chain below runs at cw x ch
      * (native when the scratch blit is in play, scaled otherwise). */
     VkImage znative_scratch = VK_NULL_HANDLE;
-    if (surface->scale > 1 && !zeta_y16_view(surface, state)) {
+    if (surface->scale > 1) {
         znative_scratch = znative_get_scratch(pg, surface->host_fmt.vk_format,
                                               surface->width, surface->height);
     }
@@ -990,9 +970,7 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
         .imageSubresource.baseArrayLayer = 0,
         .imageSubresource.layerCount = 1,
         .imageOffset = (VkOffset3D){ 0, 0, 0 },
-        /* a Y16 view holds two texels per depth pixel */
-        .imageExtent = (VkExtent3D){ zeta_y16_view(surface, state) ? cw * 2 : cw,
-                                     ch, 1 },
+        .imageExtent = (VkExtent3D){ cw, ch, 1 },
     };
     vkCmdCopyBufferToImage(
         cmd, texture_source_buffer, texture->image,
@@ -1278,10 +1256,6 @@ static bool check_surface_to_texture_at(const SurfaceBinding *surface,
      * (R: Racing Evolution samples its 512x448 frame as 640x480). The copy
      * takes the rectangle on the GPU (the rest black), and such a texture is
      * never sampled in place. */
-    if (tex_addr == surface->vram_addr && zeta_y16_view(surface, shape)) {
-        return true;
-    }
-
     unsigned int x0 = 0, y0 = 0;
     bool linear_color = !surface->swizzle && surface->color;
     if (!s2t_offset(surface, tex_addr, &x0, &y0) ||
@@ -2119,7 +2093,6 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * slot, once taken, stays. */
     bool znative_zeta = surface_to_texture && !surface->color &&
                         surface->scale > 1 &&
-                        !zeta_y16_view(surface, &state) &&
                         znative_get_scratch(pg, surface->host_fmt.vk_format,
                                             surface->width, surface->height) !=
                             VK_NULL_HANDLE;

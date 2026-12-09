@@ -4045,6 +4045,18 @@ static bool update_option_display(void)
     return true;
 }
 
+/* QEMU's error_report lines (util/error-report.c) into the frontend's log:
+ * 0 error, 1 warning, 2 info */
+extern void (*xemu_error_report_hook)(int type, const char *msg);
+static void libretro_error_report(int type, const char *msg)
+{
+    if (log_cb) {
+        log_cb(type == 0 ? RETRO_LOG_ERROR :
+               type == 1 ? RETRO_LOG_WARN : RETRO_LOG_INFO,
+               "[xemu] %s\n", msg);
+    }
+}
+
 RETRO_API void retro_set_environment(retro_environment_t cb)
 {
     environ_cb = cb;
@@ -4062,6 +4074,7 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
     struct retro_log_callback log;
     if (environ_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log)) {
         log_cb = log.log;
+        xemu_error_report_hook = libretro_error_report;
     }
     LRLOG_INFO("[xemu] retro_set_environment called\n");
 

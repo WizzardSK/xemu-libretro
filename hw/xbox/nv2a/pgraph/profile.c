@@ -469,6 +469,7 @@ void nv2a_s2t_miss_dump(FILE *f)
         "same address, shape or format differs",
         "inside a render target, not at its start",
         "overlaps a render target",
+        "over a parked render target only (the newest one shown)",
     };
     s2t_miss_lock_once();
     qemu_mutex_lock(&s2t_miss_lock);

@@ -2094,6 +2094,19 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
                     break;
                 }
             }
+            /* no live one: the newest parked image still owed to the RAM,
+             * which the download below reads back (Midtown Madness 3) */
+            if (!ms) {
+                QTAILQ_FOREACH (it, &r->invalid_surfaces, entry) {
+                    if (it->writeback_owed &&
+                        texture_vram_offset < it->vram_addr + it->size &&
+                        it->vram_addr < texture_vram_offset + texture_length) {
+                        ms = it;
+                        why = 3;
+                        break;
+                    }
+                }
+            }
         }
         if (ms) {
             nv2a_s2t_miss_note(why, texture_vram_offset, texture_length,

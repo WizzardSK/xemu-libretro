@@ -172,6 +172,8 @@ static bool check_surface_overlaps_range(const SurfaceBinding *surface,
 static void parked_materialize_range(NV2AState *d, hwaddr start,
                                      hwaddr size);
 static void parked_owed_settled(NV2AState *d, SurfaceBinding *s);
+static bool check_invalid_surface_is_compatibile(SurfaceBinding *surface,
+                                                 SurfaceBinding *target);
 
 __thread const char *vk_surf_site_func;
 __thread int vk_surf_site_line;
@@ -946,6 +948,40 @@ static bool parked_settle_for_create(NV2AState *d, SurfaceBinding *neu)
     parked_materialize(d, latest);
     pgraph_writeback_learn_live(&d->pgraph, latest->vram_addr, latest->size);
     return true;
+}
+
+/* The same target made again over its own parked image (Midtown Madness 3
+ * parks a pool of render targets under a 640x480 one every frame and draws
+ * them again the next): the image is taken back as it is, at the scaled
+ * size, instead of being read back to RAM and uploaded from there at 1x.
+ * The RAM path would give it the same content, since the settle writes
+ * the parked image over whatever the RAM holds; the content is still owed
+ * to RAM, so the target is dirty. */
+static SurfaceBinding *parked_reclaim_for_create(NV2AState *d,
+                                                 SurfaceBinding *neu)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+
+    SurfaceBinding *s, *latest = NULL;
+    QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
+        if (s->writeback_owed &&
+            check_surface_overlaps_range(s, neu->vram_addr, neu->size)) {
+            latest = s;
+            break; /* head-insertion order: first hit = newest */
+        }
+    }
+    if (!latest || !latest->image || latest->handoff_src ||
+        latest->vram_addr != neu->vram_addr || latest->size != neu->size ||
+        latest->pitch != neu->pitch || latest->swizzle != neu->swizzle ||
+        latest->color != neu->color || latest->scale != neu->scale ||
+        latest->shape.anti_aliasing != neu->shape.anti_aliasing ||
+        !check_invalid_surface_is_compatibile(latest, neu)) {
+        return NULL;
+    }
+    pgraph_vk_surface_ensure_attachment_layout(&d->pgraph, latest);
+    QTAILQ_REMOVE(&r->invalid_surfaces, latest, entry);
+    parked_owed_settled(d, latest);
+    return latest;
 }
 
 /* Evict a binding: its content is written back to RAM now, or, when that
@@ -2745,30 +2781,40 @@ static SurfaceBinding *
 get_any_compatible_invalid_surface(PGRAPHVkState *r, SurfaceBinding *target)
 {
     SurfaceBinding *surface, *next;
-    QTAILQ_FOREACH_SAFE(surface, &r->invalid_surfaces, entry, next) {
-        /* a handoff source's image is copied from after this */
-        if (surface->handoff_src &&
-            (surface->vram_addr != target->vram_addr ||
-             surface->size != target->size)) {
-            continue;
-        }
-        if (check_invalid_surface_is_compatibile(surface, target)) {
-            /* Recycling would destroy owed content: the same range's is
-             * superseded, another range's is materialised first. */
-            if (surface->writeback_owed) {
-                if (surface->vram_addr == target->vram_addr &&
-                    surface->size == target->size) {
-                    parked_owed_settled(g_nv2a, surface);
-                } else {
-                    parked_materialize(g_nv2a, surface);
-                }
+    /* First an image that owes nothing to another range: recycling an
+     * owed one reads it back to RAM first, a GPU wait (Midtown Madness 3,
+     * two a frame). */
+    for (int pass = 0; pass < 2; pass++) {
+        QTAILQ_FOREACH_SAFE(surface, &r->invalid_surfaces, entry, next) {
+            /* a handoff source's image is copied from after this */
+            if (surface->handoff_src &&
+                (surface->vram_addr != target->vram_addr ||
+                 surface->size != target->size)) {
+                continue;
             }
-            /* In-place sampling: a recycled image must hand its new
-             * owner the attachment layout every consumer assumes. */
-            pgraph_vk_surface_ensure_attachment_layout(&g_nv2a->pgraph,
-                                                       surface);
-            QTAILQ_REMOVE(&r->invalid_surfaces, surface, entry);
-            return surface;
+            if (!pass && surface->writeback_owed &&
+                (surface->vram_addr != target->vram_addr ||
+                 surface->size != target->size)) {
+                continue;
+            }
+            if (check_invalid_surface_is_compatibile(surface, target)) {
+                /* Recycling would destroy owed content: the same range's is
+                 * superseded, another range's is materialised first. */
+                if (surface->writeback_owed) {
+                    if (surface->vram_addr == target->vram_addr &&
+                        surface->size == target->size) {
+                        parked_owed_settled(g_nv2a, surface);
+                    } else {
+                        parked_materialize(g_nv2a, surface);
+                    }
+                }
+                /* In-place sampling: a recycled image must hand its new
+                 * owner the attachment layout every consumer assumes. */
+                pgraph_vk_surface_ensure_attachment_layout(&g_nv2a->pgraph,
+                                                           surface);
+                QTAILQ_REMOVE(&r->invalid_surfaces, surface, entry);
+                return surface;
+            }
         }
     }
 
@@ -3706,12 +3752,20 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
              * the refreshed RAM, and a settle cancels the dead-upload skip.
              * A handoff or a view conversion takes the content from the old
              * images instead. */
-            bool settled = !hn && !kind_src &&
+            SurfaceBinding *reclaimed =
+                (!hn && !kind_src) ? parked_reclaim_for_create(d, &target) :
+                                     NULL;
+            if (reclaimed) {
+                target.upload_pending = false;
+                target.initialized = true;
+                target.draw_dirty = true;
+            }
+            bool settled = !hn && !kind_src && !reclaimed &&
                            parked_settle_for_create(d, &target);
             if (settled) {
                 target.upload_pending = true;
             }
-            if (!hn && !settled && target.upload_pending &&
+            if (!hn && !settled && !reclaimed && target.upload_pending &&
                 pgraph_writeback_discarded(&d->pgraph, target.vram_addr,
                                            target.size)) {
                 if (memory_region_test_and_clear_dirty(d->vram,
@@ -3730,7 +3784,8 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
                     target.initialized = true;
                 }
             }
-            surface = get_any_compatible_invalid_surface(r, &target);
+            surface = reclaimed ? reclaimed :
+                                  get_any_compatible_invalid_surface(r, &target);
             if (surface) {
                 migrate_surface_image(&target, surface);
             } else {

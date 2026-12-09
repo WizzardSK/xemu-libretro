@@ -2325,8 +2325,9 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     NV2A_VK_DGROUP_END();
 }
 
-static bool check_textures_dirty(PGRAPHState *pg)
+static bool check_textures_dirty(NV2AState *d)
 {
+    PGRAPHState *pg = &d->pgraph;
     PGRAPHVkState *r = pg->vk_renderer_state;
 
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
@@ -2350,6 +2351,20 @@ static bool check_textures_dirty(PGRAPHState *pg)
             r->texture_bindings[i]->validation_frame != pg->frame_time) {
             return true;
         }
+        /* The CPU can rewrite a texture without the game sending any
+         * texture method again (SSX 3's intro movies): only the pages tell,
+         * and nothing else tests them while the state stays the same. As
+         * the create path, a texture taken from a render target is left
+         * alone. Clean pages cost no hash. */
+        const TextureBinding *b = r->texture_bindings[i];
+        if (b != &r->dummy_texture && !b->from_surface &&
+            pgraph_is_texture_enabled(pg, i) &&
+            check_texture_possibly_dirty(d, b->key.texture_vram_offset,
+                                         b->key.texture_length,
+                                         b->key.palette_vram_offset,
+                                         b->key.palette_length)) {
+            return true;
+        }
     }
     return false;
 }
@@ -2370,12 +2385,11 @@ void pgraph_vk_bind_textures(NV2AState *d)
     PGRAPHState *pg = &d->pgraph;
     PGRAPHVkState *r = pg->vk_renderer_state;
 
-    // FIXME: Check for modifications on bind fastpath (CPU hook)
     // FIXME: Mark textures that are sourced from surfaces so we can track them
 
     r->texture_bindings_changed = false;
 
-    if (!check_textures_dirty(pg)) {
+    if (!check_textures_dirty(d)) {
         NV2A_VK_DPRINTF("Not dirty");
         NV2A_VK_DGROUP_END();
         update_timestamps(r);

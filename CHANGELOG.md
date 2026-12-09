@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- A render target made again over its own parked image takes that image back on the GPU, at the scaled size, instead of reading it back to RAM and uploading it from there at 1x; recycling prefers images that owe RAM nothing (NNshi: Midtown Madness 3, about eight readbacks and uploads a frame, lamp posts at 1x).
 - A render target is written back for a draw's vertices only when the vertex range itself overlaps it, not when they only share a 4 KB page (NNshi: Midnight Club 3 downloaded its depth buffer 730 times a second).
 - Patch Manager: memory lines (`0xADDRESS: old -> new`, the address virtual), in a `.mem` file or among a `.jmp`'s lines, are put in the game's memory while it runs, checked twice a second, wherever the address still holds the old bytes; for a value the game sets itself, which a patch of `default.xbe` would not hold (NNshi: Midnight Club 3's tick). A `.mem` is listed like a `.jmp`; a `.jmp`'s other lines patch `default.xbe` as before.
 - SSX 3 is in the list of games that render 16:9 by themselves (NNshi).

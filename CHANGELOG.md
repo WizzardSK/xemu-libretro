@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: a 32-bit depth buffer the game samples as a 16-bit image twice its width (Midtown Madness 3, its 640x480 depth buffer as a 1280x480 Y16 texture three times a frame) is given to the texture on the GPU at the internal resolution, instead of being read back to RAM and sampled at 1x (NNshi: Midtown Madness 3's lamp posts not scaled).
 - Debug > Fog Carryover is Auto or On; Auto, the default, turns it on for the games known to need it (Sensible Soccer 2006, FIFA 2004 and 2005, Euro 2004, 2002 FIFA World Cup, American Chopper 2, Blade II, Madden NFL 2002 to 09) and leaves it off for the rest, where it only costs speed (NNshi).
 - SSX 3's intro movies play again on Vulkan: a texture the CPU rewrites without the game sending its state again is checked for written pages before each draw, so the new frame is uploaded (NNshi; as parallel-xbox did).
 - A render target is written back for a draw's vertices only when the vertex range itself overlaps it, not when they only share a 4 KB page (NNshi: Midnight Club 3 downloaded its depth buffer 730 times a second).

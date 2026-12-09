@@ -712,6 +712,8 @@ static void blit_nv2a_texture(GLuint tex, unsigned width, unsigned height, uintp
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_STENCIL_TEST);
     glDisable(GL_BLEND);
+    /* a game's logic op would apply to this blit and to RetroArch's drawing */
+    glDisable(GL_COLOR_LOGIC_OP);
     glDisable(GL_CULL_FACE);
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);

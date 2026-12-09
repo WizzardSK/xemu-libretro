@@ -512,6 +512,7 @@ static bool create_logical_device(PGRAPHState *pg, Error **errp)
         F(depthClamp, true),
         F(fillModeNonSolid, true),
         F(geometryShader, true),
+        F(logicOp, true),
         F(occlusionQueryPrecise, true),
         /* Cost-model fragment counts, optional: without it none are billed. */
         F(pipelineStatisticsQuery, false),

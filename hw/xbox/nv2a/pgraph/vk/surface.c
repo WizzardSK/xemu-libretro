@@ -889,11 +889,13 @@ static bool check_surfaces_overlap(const SurfaceBinding *surface,
  * create, snapshot) materialises it, and a newer dead eviction of the same
  * range supersedes it. Materialising alone does not learn the range live,
  * since pruning and recycling materialise too: only real readers do. */
-static void parked_materialize(NV2AState *d, SurfaceBinding *s)
+static void (parked_materialize)(NV2AState *d, SurfaceBinding *s)
 {
-    pgraph_vk_surface_download_if_dirty(d, s);
+    /* not the macro: the profile names the reader that settled it */
+    (pgraph_vk_surface_download_if_dirty)(d, s);
     parked_owed_settled(d, s);
 }
+#define parked_materialize(d, s) (VK_SURF_SITE(), (parked_materialize)(d, s))
 
 static void parked_materialize_range(NV2AState *d, hwaddr start,
                                      hwaddr size)
@@ -903,7 +905,7 @@ static void parked_materialize_range(NV2AState *d, hwaddr start,
     /* oldest first: invalid_surfaces is head-inserted */
     QTAILQ_FOREACH_REVERSE_SAFE(s, &r->invalid_surfaces, entry, prev) {
         if (s->writeback_owed && check_surface_overlaps_range(s, start, size)) {
-            parked_materialize(d, s);
+            (parked_materialize)(d, s); /* the site stays the caller's */
             /* a texture read this RAM: proven live, stay eager */
             pgraph_writeback_learn_live(&d->pgraph, s->vram_addr, s->size);
         }

@@ -2510,7 +2510,9 @@ static bool create_pipeline_skippable(PGRAPHState *pg)
         if (!pgraph_is_texture_enabled(pg, i) || !r->texture_bindings[i]) {
             continue;
         }
-        if (r->texture_bindings[i]->from_surface) {
+        /* a depth buffer read as Y16 counts as a texture (zeta_y16) */
+        if (r->texture_bindings[i]->from_surface &&
+            !r->texture_bindings[i]->zeta_y16) {
             pg->tex_units_rt |= 1 << i;
         }
     }

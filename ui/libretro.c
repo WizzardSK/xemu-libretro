@@ -38,6 +38,7 @@
 #include <zlib.h>
 #include "ui/libretro-widescreen-titles.h"
 #include "ui/libretro-overscan-titles.h"
+#include "ui/libretro-fog-carry-titles.h"
 #include "ui/libretro-xdb-titles.h"
 #include "ui/libretro-osd.h"
 #include "xemu-xbe.h"
@@ -1697,8 +1698,10 @@ int xemu_libretro_async_pipelines;
 int xemu_libretro_skip_inactive_stages;
 /* Copy Only Drawn Vertices (pgraph/vk/draw.c) */
 int xemu_libretro_remap_range = 1;
-/* Fog Carryover (pgraph/vertex.c), off by default */
+/* Fog Carryover (pgraph/vertex.c): on, or Auto (the default) for the titles
+ * on libretro-fog-carry-titles.h only (update_fog_carry) */
 int xemu_libretro_fog_carry;
+static bool opt_fog_carry_on;
 /* Native 2D Sampling (pgraph/glsl/psh.c) */
 int xemu_libretro_native_2d;
 /* Texture Filtering: Nearest Neighbor (Vulkan, texture.c) */
@@ -1830,6 +1833,25 @@ static const LibretroOverscanTitle *title_overscan(uint32_t title_id)
     return bsearch(&title_id, libretro_overscan_titles,
                    ARRAY_SIZE(libretro_overscan_titles),
                    sizeof(libretro_overscan_titles[0]), compare_title_id);
+}
+
+/* Fog Carryover: On for every title, or Auto, on for the titles that need
+ * it (libretro-fog-carry-titles.h) and off for the rest, as it costs speed
+ * in games with many draws (NNshi) */
+static void update_fog_carry(void)
+{
+    uint32_t id = qatomic_read(&guest_title_id);
+    int on = opt_fog_carry_on ||
+             bsearch(&id, libretro_fog_carry_titles,
+                     ARRAY_SIZE(libretro_fog_carry_titles),
+                     sizeof(libretro_fog_carry_titles[0]),
+                     compare_title_id) != NULL;
+
+    if (qatomic_read(&xemu_libretro_fog_carry) != on) {
+        qatomic_set(&xemu_libretro_fog_carry, on);
+        LRLOG_INFO("[xemu] Fog Carryover: %s (title %08X)\n",
+                   on ? "on" : "off", id);
+    }
 }
 
 /* Crop Vertical Overscan: a smaller picture in the frame (448 lines in 480,
@@ -2122,12 +2144,13 @@ static void update_variables(void)
                 !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
                   var.value && !strcmp(var.value, "disabled")));
 
-    /* Debug > Fog Carryover: read at each draw */
+    /* Debug > Fog Carryover: On, or Auto for the listed titles; applied by
+     * update_fog_carry, read at each draw */
     var.key = "xemu_fog_carry";
     var.value = NULL;
-    qatomic_set(&xemu_libretro_fog_carry,
-                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                var.value && !strcmp(var.value, "enabled"));
+    opt_fog_carry_on =
+        environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+        var.value && !strcmp(var.value, "enabled");
 
     var.key = "xemu_skip_inactive_stages";
     var.value = NULL;
@@ -5170,6 +5193,7 @@ RETRO_API void retro_run(void)
 
     update_aspect();
     update_overscan_crop();
+    update_fog_carry();
 
     /* ---- OpenGL path ---- */
     if (!use_vulkan) {

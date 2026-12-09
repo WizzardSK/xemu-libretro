@@ -285,6 +285,11 @@ typedef struct TextureBinding {
     /* ... from a depth buffer at the internal resolution (Debug > Scaled
      * Depth Textures), read with PshState.zeta_pick */
     bool zeta_scaled;
+    /* ... from a 32-bit depth buffer read as a Y16 image twice its width
+     * (zeta_y16_view): Native 2D Sampling reads it as it reads a texture
+     * from RAM, at the 1x pixel centre (NNshi: MM3's post-processing pass
+     * reads one half of each depth pixel, picked at 1x, mixed above it) */
+    bool zeta_y16;
     bool logo; /* doge mode: the SEGABOOT logo replaced */
     VkImageCreateInfo image_ci; /* creation parameters (image pool key) */
 } TextureBinding;

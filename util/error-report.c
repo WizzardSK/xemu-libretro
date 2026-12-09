@@ -184,9 +184,25 @@ real_time_iso8601(void)
  * Prepend the current location and append a newline.
  */
 G_GNUC_PRINTF(2, 0)
+#ifdef LIBRETRO
+/* ui/libretro.c: the frontend's log, which a Windows RetroArch shows where
+ * stderr goes nowhere (NNshi: a save state refused with only "ret: -22") */
+void (*xemu_error_report_hook)(int type, const char *msg);
+#endif
+
 static void vreport(report_type type, const char *fmt, va_list ap)
 {
     gchar *timestr;
+
+#ifdef LIBRETRO
+    if (xemu_error_report_hook) {
+        va_list ap2;
+        va_copy(ap2, ap);
+        g_autofree gchar *msg = g_strdup_vprintf(fmt, ap2);
+        va_end(ap2);
+        xemu_error_report_hook(type, msg);
+    }
+#endif
 
     if (message_with_timestamp && !monitor_cur()) {
         timestr = real_time_iso8601();

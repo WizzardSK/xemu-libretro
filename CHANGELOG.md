@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: a render target made over older ones in another layout (pitch, swizzle) takes their bytes on the GPU, and a texture lying under parked targets in other layouts is built from them on the GPU too: Midtown Madness 3's 256x256 target under its 640x480 one no longer goes through RAM at 1x every frame (NNshi).
 - Vulkan: a 32-bit depth buffer the game samples as a 16-bit image twice its width (Midtown Madness 3, its 640x480 depth buffer as a 1280x480 Y16 texture three times a frame) is given to the texture on the GPU at the internal resolution, instead of being read back to RAM and sampled at 1x (NNshi: Midtown Madness 3's lamp posts not scaled).
 - Vulkan: a render target's memory is no longer watched for CPU reads after a read found it current, until the GPU draws into it again; writes are still watched (NNshi: Midtown Madness 3 read four small targets about 46,000 times a second, each read trapped and taking the renderer's lock).
 - Vulkan: a depth buffer the game reads as a texture is given to it at the internal resolution, not shrunk to 1x. Passes made from depth (fog, haze, depth of field, outlines) have edges at the internal resolution: Battlefront II's haze around distant trees is no longer blocky (NNshi). The 1x copy came from Tovarichtch's fork and only saved a little GPU time (about 5 % in PGR2, nothing measurable in Burnout 3 or PGR1). With the Missed Render Targets profiler on, the profile lists the depth buffers sampled as textures.

@@ -679,6 +679,13 @@ static bool format_blit_supported(PGRAPHVkState *r, VkFormat format)
  * its pixel centre (source texel floor((x + 0.5) * scale)) into a native
  * scratch image, kept here per format and size, and only that goes through
  * the copy/pack/upload chain. */
+/* Debug > Scaled Depth Textures (ui/libretro.c): a sampled depth buffer
+ * keeps the internal resolution instead of native depth's 1x */
+#ifdef LIBRETRO
+extern int xemu_libretro_scaled_depth;
+#else
+static int xemu_libretro_scaled_depth;
+#endif
 static VkImage znative_get_scratch(PGRAPHState *pg, VkFormat format,
                                    unsigned int width, unsigned int height)
 {
@@ -768,7 +775,7 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
     /* Native depth: the copy/pack/upload chain below runs at cw x ch
      * (native when the scratch blit is in play, scaled otherwise). */
     VkImage znative_scratch = VK_NULL_HANDLE;
-    if (surface->scale > 1) {
+    if (surface->scale > 1 && !qatomic_read(&xemu_libretro_scaled_depth)) {
         znative_scratch = znative_get_scratch(pg, surface->host_fmt.vk_format,
                                               surface->width, surface->height);
     }
@@ -2091,14 +2098,22 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * scratch image to shrink into (a blittable format and a free slot):
      * taking the slot here is what makes the two decisions agree, since a
      * slot, once taken, stays. */
+    /* Debug > Scaled Depth Textures: kept at the internal resolution
+     * (NNshi: Battlefront II's haze around distant trees at 1x) */
     bool znative_zeta = surface_to_texture && !surface->color &&
                         surface->scale > 1 &&
+                        !qatomic_read(&xemu_libretro_scaled_depth) &&
                         znative_get_scratch(pg, surface->host_fmt.vk_format,
                                             surface->width, surface->height) !=
                             VK_NULL_HANDLE;
     if ((surface_to_texture || surface_to_texture_cube) &&
         surface->scale > 1 && !znative_zeta) {
         key.scale = surface->scale;
+    }
+    if (surface_to_texture && !surface->color) {
+        nv2a_zeta_tex_note(surface->vram_addr, surface->width,
+                           surface->height, surface->shape.zeta_format,
+                           state.color_format, surface->scale, znative_zeta);
     }
 
     uint64_t key_hash = fast_hash((void*)&key, sizeof(key));

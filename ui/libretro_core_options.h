@@ -639,6 +639,22 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
+    /* Off by default: a test of whether a game's depth-based passes look
+     * better at the internal resolution (NNshi: Battlefront II) */
+    {
+        "xemu_scaled_depth",
+        "Scaled Depth Textures",
+        NULL,
+        "Vulkan: a depth buffer the game reads as a texture is given to it at the internal resolution instead of at 1x. Passes made from depth (fog, haze, depth of field) then have edges at the internal resolution. A test option; off as before.",
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
     /* Auto by default: on only for the games known to need it (NNshi: PGR1
      * 31 % slower with upstream's 157277b, which only a few games need) */
     {

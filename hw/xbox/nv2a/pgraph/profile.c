@@ -323,6 +323,43 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color)
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
+/* With the missed render targets list on: the depth buffers sampled as
+ * textures, by address, size, depth format, the texture format they are
+ * read as, their scale and whether they were given at 1x (native depth) */
+typedef struct ZetaTex {
+    uint32_t addr;
+    unsigned w, h, zfmt, tex_fmt, scale;
+    bool native;
+    uint64_t count;
+} ZetaTex;
+static ZetaTex zeta_tex[64];
+static int zeta_tex_n;
+
+void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
+                        unsigned tex_fmt, unsigned scale, bool native)
+{
+    if (!qatomic_read(&nv2a_prof_s2t_on)) {
+        return;
+    }
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < zeta_tex_n; i++) {
+        ZetaTex *e = &zeta_tex[i];
+        if (e->addr == addr && e->w == w && e->h == h && e->zfmt == zfmt &&
+            e->tex_fmt == tex_fmt && e->scale == scale &&
+            e->native == native) {
+            e->count++;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (zeta_tex_n < (int)ARRAY_SIZE(zeta_tex)) {
+        zeta_tex[zeta_tex_n++] = (ZetaTex){ addr, w, h, zfmt, tex_fmt, scale,
+                                            native, 1 };
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
 /* With the surface list on: every 2D image blit (NV09F), by what it copies
  * and the guard that sent it the CPU way at 1x instead of a GPU copy at the
  * internal resolution (0: it was copied on the GPU) */
@@ -458,6 +495,7 @@ void nv2a_s2t_miss_reset(void)
     surf_evict_n = 0;
     surf_cpu_n = 0;
     surf_1x_n = 0;
+    zeta_tex_n = 0;
     surf_handoff_n = 0;
     blit_note_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
@@ -493,6 +531,18 @@ void nv2a_s2t_miss_dump(FILE *f)
                 e->surf_addr, e->surf_size, e->sfmt,
                 e->color ? "color" : "zeta", e->swizzle ? " swizzled" : "",
                 e->sw, e->sh, e->spitch, e->sbpp);
+    }
+    if (qatomic_read(&nv2a_prof_s2t_on)) {
+        fprintf(f, "# depth buffers sampled as textures (count of texture "
+                   "binds over the run; address, size, depth format, texture "
+                   "format, target scale; native = given at 1x)%s\n",
+                zeta_tex_n ? "" : ": none");
+        for (int i = 0; i < zeta_tex_n; i++) {
+            ZetaTex *e = &zeta_tex[i];
+            fprintf(f, "zeta-tex %" PRIu64 " %08x %ux%u zeta %02x as fmt %02x "
+                       "scale %u%s\n", e->count, e->addr, e->w, e->h, e->zfmt,
+                    e->tex_fmt, e->scale, e->native ? " native" : "");
+        }
     }
     if (qatomic_read(&nv2a_prof_surf_on) && !surf_site_n) {
         fprintf(f, "# surface downloads and uploads: none\n");

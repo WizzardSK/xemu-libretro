@@ -1706,6 +1706,8 @@ static bool opt_fog_carry_on;
 int xemu_libretro_native_2d;
 /* Texture Filtering: Nearest Neighbor (Vulkan, texture.c) */
 int xemu_libretro_texture_nearest;
+/* Scaled Depth Textures (Vulkan, texture.c) */
+int xemu_libretro_scaled_depth;
 /* set from the frontend thread, applied by the emulation loop, which holds
  * the BQL that nv2a_set_surface_scale_factor lets go of */
 static bool scale_threshold_changed;
@@ -2146,6 +2148,13 @@ static void update_variables(void)
 
     /* Debug > Fog Carryover: On, or Auto for the listed titles; applied by
      * update_fog_carry, read at each draw */
+    /* Debug > Scaled Depth Textures: read at each texture bind */
+    var.key = "xemu_scaled_depth";
+    var.value = NULL;
+    qatomic_set(&xemu_libretro_scaled_depth,
+                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                var.value && !strcmp(var.value, "enabled"));
+
     var.key = "xemu_fog_carry";
     var.value = NULL;
     opt_fog_carry_on =

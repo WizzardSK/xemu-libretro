@@ -752,6 +752,18 @@ static bool zeta_y16_view(const SurfaceBinding *surface,
            shape->levels == 1;
 }
 
+/* A Y16 view taken at the surface's scale. With Native 2D Sampling on it is
+ * taken at 1x through the native depth image instead: Native 2D reads it at
+ * the 1x pixel centres, which lie exactly between its two texels (the
+ * depth's halves), and in a scaled image the coordinate there is rounded
+ * either way, a wrong half in some columns (NNshi: thin vertical lines in
+ * MM3); at 1x it is exact, as before the view was scaled. */
+static bool zeta_y16_scaled(PGRAPHState *pg, const SurfaceBinding *surface,
+                            const TextureShape *shape)
+{
+    return zeta_y16_view(surface, shape) && !pgraph_glsl_native_2d_scale(pg);
+}
+
 static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surface,
                                          TextureBinding *texture)
 {
@@ -788,7 +800,7 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
     /* Native depth: the copy/pack/upload chain below runs at cw x ch
      * (native when the scratch blit is in play, scaled otherwise). */
     VkImage znative_scratch = VK_NULL_HANDLE;
-    if (surface->scale > 1 && !zeta_y16_view(surface, state)) {
+    if (surface->scale > 1 && !zeta_y16_scaled(pg, surface, state)) {
         znative_scratch = znative_get_scratch(pg, surface->host_fmt.vk_format,
                                               surface->width, surface->height);
     }
@@ -2163,7 +2175,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * slot, once taken, stays. */
     bool znative_zeta = surface_to_texture && !surface->color &&
                         surface->scale > 1 &&
-                        !zeta_y16_view(surface, &state) &&
+                        !zeta_y16_scaled(pg, surface, &state) &&
                         znative_get_scratch(pg, surface->host_fmt.vk_format,
                                             surface->width, surface->height) !=
                             VK_NULL_HANDLE;

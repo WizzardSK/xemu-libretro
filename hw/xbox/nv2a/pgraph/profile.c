@@ -323,6 +323,47 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color)
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
+/* With the surface list on: at each writeback of a color target built from
+ * RAM, the rows the GPU changed since (first..last, how many; noise = rows
+ * off by at most 2, the scaling round trip) */
+typedef struct SurfRows {
+    uint32_t addr;
+    unsigned w, h;
+    bool swizzle;
+    int first, last;
+    unsigned changed, noise;
+    uint64_t count;
+} SurfRows;
+static SurfRows surf_rows[64];
+static int surf_rows_n;
+
+void nv2a_surf_rows_note(uint32_t addr, unsigned w, unsigned h, bool swizzle,
+                         int first, int last, unsigned changed,
+                         unsigned noise)
+{
+    if (!qatomic_read(&nv2a_prof_surf_on)) {
+        return;
+    }
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < surf_rows_n; i++) {
+        SurfRows *e = &surf_rows[i];
+        if (e->addr == addr && e->w == w && e->h == h && e->first == first &&
+            e->last == last && e->changed == changed &&
+            e->swizzle == swizzle) {
+            e->count++;
+            e->noise = MAX(e->noise, noise);
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (surf_rows_n < (int)ARRAY_SIZE(surf_rows)) {
+        surf_rows[surf_rows_n++] = (SurfRows){ addr, w, h, swizzle, first,
+                                               last, changed, noise, 1 };
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
 /* With the surface list on: every 2D image blit (NV09F), by what it copies
  * and the guard that sent it the CPU way at 1x instead of a GPU copy at the
  * internal resolution (0: it was copied on the GPU) */
@@ -458,6 +499,7 @@ void nv2a_s2t_miss_reset(void)
     surf_evict_n = 0;
     surf_cpu_n = 0;
     surf_1x_n = 0;
+    surf_rows_n = 0;
     surf_handoff_n = 0;
     blit_note_n = 0;
     qemu_mutex_unlock(&s2t_miss_lock);
@@ -535,6 +577,26 @@ void nv2a_s2t_miss_dump(FILE *f)
             Surf1x *e = &surf_1x[i];
             fprintf(f, "surf-1x %" PRIu64 " %08x %ux%u %s\n", e->count,
                     e->addr, e->w, e->h, e->color ? "color" : "zeta");
+        }
+    }
+    if (qatomic_read(&nv2a_prof_surf_on)) {
+        fprintf(f, "# color targets built from RAM, at their writeback: the "
+                   "rows the GPU changed since (count over the run; address, "
+                   "size, first..last changed row, rows changed, at most "
+                   "this many rows off by 1-2 only; swizzled = one block)"
+                   "%s\n", surf_rows_n ? "" : ": none");
+        for (int i = 0; i < surf_rows_n; i++) {
+            SurfRows *e = &surf_rows[i];
+            if (e->first < 0) {
+                fprintf(f, "surf-rows %" PRIu64 " %08x %ux%u%s unchanged, "
+                           "noise %u\n", e->count, e->addr, e->w, e->h,
+                        e->swizzle ? " swizzled" : "", e->noise);
+            } else {
+                fprintf(f, "surf-rows %" PRIu64 " %08x %ux%u%s rows %d..%d "
+                           "changed %u, noise %u\n", e->count, e->addr, e->w,
+                        e->h, e->swizzle ? " swizzled" : "", e->first,
+                        e->last, e->changed, e->noise);
+            }
         }
     }
     if (qatomic_read(&nv2a_prof_surf_on)) {

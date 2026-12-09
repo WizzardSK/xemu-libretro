@@ -545,6 +545,92 @@ static void download_surface_to_buffer(NV2AState *d, SurfaceBinding *surface,
     }
 }
 
+/* Profile (surf-rows): the RAM a target was built from, kept until its next
+ * writeback, which then tells which rows the GPU changed in between
+ * (Midtown Madness 3: does its 640x480 target draw over the 256x256 one
+ * parked in its lower half, which the game samples next?) */
+typedef struct DiagUp {
+    uint64_t key;
+    uint8_t *data;
+    size_t len;
+} DiagUp;
+static DiagUp diag_up[32];
+static unsigned diag_up_next;
+
+static uint64_t diag_up_key(const SurfaceBinding *s)
+{
+    return (uint64_t)s->vram_addr << 32 | (uint64_t)s->width << 16 |
+           s->height;
+}
+
+static void diag_up_keep(NV2AState *d, const SurfaceBinding *s)
+{
+    if (!qatomic_read(&nv2a_prof_surf_on) || !s->color) {
+        return;
+    }
+    size_t len = (size_t)s->pitch * s->height;
+    uint64_t key = diag_up_key(s);
+    DiagUp *e = NULL;
+    for (unsigned i = 0; i < ARRAY_SIZE(diag_up); i++) {
+        if (diag_up[i].data && diag_up[i].key == key) {
+            e = &diag_up[i];
+            break;
+        }
+    }
+    if (!e) {
+        e = &diag_up[diag_up_next++ % ARRAY_SIZE(diag_up)];
+    }
+    g_free(e->data);
+    e->key = key;
+    e->len = len;
+    e->data = g_memdup2(d->vram_ptr + s->vram_addr, len);
+}
+
+static void diag_up_compare(NV2AState *d, const SurfaceBinding *s)
+{
+    if (!qatomic_read(&nv2a_prof_surf_on) || !s->color) {
+        return;
+    }
+    uint64_t key = diag_up_key(s);
+    for (unsigned i = 0; i < ARRAY_SIZE(diag_up); i++) {
+        DiagUp *e = &diag_up[i];
+        if (!e->data || e->key != key) {
+            continue;
+        }
+        const uint8_t *now = d->vram_ptr + s->vram_addr;
+        size_t row = s->swizzle ? s->size : s->pitch;
+        unsigned rows = s->swizzle ? 1 : s->height;
+        size_t used = s->swizzle ? s->size :
+                      (size_t)s->width * s->fmt.bytes_per_pixel;
+        int first = -1, last = -1;
+        unsigned changed = 0, noise = 0;
+        for (unsigned y = 0; y < rows && (y + 1) * row <= e->len; y++) {
+            unsigned maxd = 0;
+            for (size_t x = 0; x < used; x++) {
+                int dd = (int)now[y * row + x] - (int)e->data[y * row + x];
+                unsigned ad = dd < 0 ? -dd : dd;
+                if (ad > maxd) {
+                    maxd = ad;
+                }
+            }
+            if (maxd > 2) {
+                if (first < 0) {
+                    first = y;
+                }
+                last = y;
+                changed++;
+            } else if (maxd) {
+                noise++;
+            }
+        }
+        nv2a_surf_rows_note(s->vram_addr, s->width, s->height, s->swizzle,
+                            first, last, changed, noise);
+        g_free(e->data);
+        e->data = NULL;
+        return;
+    }
+}
+
 static void download_surface(NV2AState *d, SurfaceBinding *surface, bool force)
 {
     if (!(surface->download_pending || force) || !surface->width ||
@@ -555,6 +641,7 @@ static void download_surface(NV2AState *d, SurfaceBinding *surface, bool force)
     // FIXME: Respect write enable at last TOU?
 
     download_surface_to_buffer(d, surface, d->vram_ptr + surface->vram_addr);
+    diag_up_compare(d, surface);
 
     memory_region_set_client_dirty(d->vram, surface->vram_addr,
                                    surface->pitch * surface->height,
@@ -2475,6 +2562,8 @@ void (pgraph_vk_upload_surface_data)(NV2AState *d, SurfaceBinding *surface,
         surface->initialized = true;
         return;
     }
+
+    diag_up_keep(d, surface);
 
     uint8_t *data = d->vram_ptr;
     uint8_t *buf = data + surface->vram_addr;

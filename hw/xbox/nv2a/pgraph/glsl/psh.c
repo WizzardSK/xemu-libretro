@@ -274,6 +274,7 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
     /* high 4 bits: the units that are scaled depth buffers, low 4: those
      * read through zpickTex (shaders.c compares the high ones) */
     state->zeta_pick = (pg->tex_units_zeta & 0xf) << 4;
+    state->zeta_y16 = pg->tex_units_y16 & 0xf;
     state->window_clip_exclusive = pgraph_reg_r(pg, NV_PGRAPH_SETUPRASTER) &
                                    NV_PGRAPH_SETUPRASTER_WINDOWCLIPTYPE;
     state->combiner_control = pgraph_reg_r(pg, NV_PGRAPH_COMBINECTL);
@@ -1907,7 +1908,14 @@ static MString* psh_convert(struct PixelShader *ps)
                             /* Native 2D Sampling: the same test as for
                              * clampTex's definition below (a render target
                              * has none) */
-                            if (ps->state->clamp_tex_scale &&
+                            if (ps->state->zeta_y16 & (1 << i)) {
+                                mstring_append_fmt(
+                                    vars,
+                                    "vec3 tp%d = %s(pT%d.xyw);\n"
+                                    "vec4 t%d = y16Tex%d("
+                                    "tp%d.xy / max(tp%d.z, 1e-15));\n",
+                                    i, tex_remap, i, i, i, i, i);
+                            } else if (ps->state->clamp_tex_scale &&
                                 !(ps->state->clamp_tex_rt & (1 << i))) {
                                 mstring_append_fmt(
                                     vars,
@@ -2210,6 +2218,40 @@ static MString* psh_convert(struct PixelShader *ps)
              * the edge of its texel; at Nx that edge lies N/2 fine texels
              * before the fine pixel's own one, and at depth edges the
              * fine pixels read their neighbours' depth (outlines). */
+            /* A 32-bit depth buffer read as a Y16 image twice its width
+             * (zeta_y16): each depth pixel is two 16-bit halves side by
+             * side, so at Nx the halves of neighbouring fine pixels
+             * interleave and no single coordinate picks the half a 1x read
+             * takes for all the fine pixels it covers (Midtown Madness 3's
+             * stripes and dotted lines). The half and the 1x depth pixel come
+             * from the coordinate of the fragment's 1x pixel centre, as the
+             * game reads it at 1x; the fine depth pixel inside it from the
+             * fragment's place in its 1x pixel, so each fine pixel reads its
+             * own depth. Point read, clamped to the image. */
+            if ((ps->state->zeta_y16 & (1 << i)) &&
+                ps->tex_modes[i] == PS_TEXTUREMODES_PROJECT2D) {
+                mstring_append_fmt(preflight,
+                    "vec4 y16Tex%d(vec2 uv) {\n"
+                    "    ivec2 fsz = textureSize(texSamp%d, 0);\n"
+                    "    ivec2 n = max(surfaceScale, ivec2(1));\n"
+                    "    vec2 s = vec2(n);\n"
+                    "    vec2 t = uv * vec2(fsz) / s;\n"
+                    "    vec2 dx = dFdx(t), dy = dFdy(t);\n"
+                    "    vec2 cell = floor(gl_FragCoord.xy / s);\n"
+                    "    vec2 d = (cell + 0.5) * s - gl_FragCoord.xy;\n"
+                    "    vec2 tc = t + dx * d.x + dy * d.y;\n"
+                    "    ivec2 k = clamp(ivec2(floor(tc)), ivec2(0),\n"
+                    "                    fsz / n - ivec2(1));\n"
+                    "    ivec2 j = clamp(ivec2(floor(gl_FragCoord.xy - cell * s)),\n"
+                    "                    ivec2(0), n - ivec2(1));\n"
+                    "    if (dx.x < 0.0) j.x = n.x - 1 - j.x;\n"
+                    "    if (dy.y < 0.0) j.y = n.y - 1 - j.y;\n"
+                    "    ivec2 f = ivec2(2 * ((k.x >> 1) * n.x + j.x) + (k.x & 1),\n"
+                    "                    k.y * n.y + j.y);\n"
+                    "    return texelFetch(texSamp%d, clamp(f, ivec2(0), fsz - ivec2(1)), 0);\n"
+                    "}\n",
+                    i, i, i);
+            }
             if ((ps->state->zeta_pick & (1 << i)) &&
                 ps->tex_modes[i] == PS_TEXTUREMODES_PROJECT2D) {
                 mstring_append_fmt(preflight,

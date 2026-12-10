@@ -157,6 +157,8 @@ extern "C" {
 #define XEMU_VK_LOST_REPORT_INFO_0_AR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_AR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_AR NULL
+#define XEMU_FOG_CARRY_LABEL_AR NULL
+#define XEMU_FOG_CARRY_INFO_0_AR NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_AR NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_AR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_AR NULL
@@ -794,6 +796,22 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_AR,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_AR,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_AR },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -1193,6 +1211,8 @@ struct retro_core_options_v2 options_ar = {
 #define XEMU_VK_LOST_REPORT_INFO_0_AST NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_AST NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_AST NULL
+#define XEMU_FOG_CARRY_LABEL_AST NULL
+#define XEMU_FOG_CARRY_INFO_0_AST NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_AST NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_AST NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_AST NULL
@@ -1830,6 +1850,22 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_AST,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_AST,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_AST },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -2229,6 +2265,8 @@ struct retro_core_options_v2 options_ast = {
 #define XEMU_VK_LOST_REPORT_INFO_0_BE NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_BE NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_BE NULL
+#define XEMU_FOG_CARRY_LABEL_BE NULL
+#define XEMU_FOG_CARRY_INFO_0_BE NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_BE NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_BE NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_BE NULL
@@ -2866,6 +2904,22 @@ struct retro_core_option_v2_definition option_defs_be[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_BE,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_BE,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_BE },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -3265,6 +3319,8 @@ struct retro_core_options_v2 options_be = {
 #define XEMU_VK_LOST_REPORT_INFO_0_BG NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_BG NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_BG NULL
+#define XEMU_FOG_CARRY_LABEL_BG NULL
+#define XEMU_FOG_CARRY_INFO_0_BG NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_BG NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_BG NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_BG NULL
@@ -3902,6 +3958,22 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_BG,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_BG,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_BG },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -4222,8 +4294,8 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_RENDERER_INFO_0_CA "El motor de renderització utilitzat per dibuixar la GPU emulada. Vulkan és l'opció predeterminada; OpenGL és l'alternativa per als controladors en què Vulkan no funciona correctament. Els canvis s'apliquen després de reiniciar RetroArch. Android utilitza sempre Vulkan, mentre que macOS utilitza sempre OpenGL."
 #define OPTION_VAL_VULKAN_CA NULL
 #define OPTION_VAL_OPENGL_CA NULL
-#define XEMU_ASYNC_PIPELINES_LABEL_CA NULL
-#define XEMU_ASYNC_PIPELINES_INFO_0_CA NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_CA "Pipelines asíncrones (Vulkan)"
+#define XEMU_ASYNC_PIPELINES_INFO_0_CA "Els dibuixos els shaders o pipelines dels quals encara s'estan compilant s'ometen en comptes d'esperar-los. Elimina la majoria dels entrebancs inicials, els objectes apareixen una mica més tard. En el primer inici d'una partida, alguna cosa que només dibuixa una vegada pot quedar-se sense o incorrecta; a partir del següent inici, el que s'ha compilat abans s'utilitza alhora. Necessita les biblioteques de pipelines de Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_CA "Relació d'aspecte del sistema (Cal reiniciar)"
 #define XEMU_VIDEO_ASPECT_INFO_0_CA "La configuració de la forma de la pantalla determina què comuniquen els paràmetres de vídeo de la consola als jocs, en lloc d'utilitzar la configuració del tauler. En format 16:9, els jocs compatibles amb pantalla panoràmica s'executen en format panoràmic; en 4:3, s'executen en 4:3. Tria l'opció que correspongui a la forma de la teva pantalla. L'opció «Letterbox» aplica el format 4:3 del tauler, però mostra els jocs panoràmics amb bandes negres a la part superior i inferior. L'opció «Tauler» manté la configuració pròpia del tauler."
 #define OPTION_VAL_4_3_CA NULL
@@ -4232,7 +4304,7 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_ASPECT_RATIO_LABEL_CA "Relació d'aspecte del nucli"
 #define XEMU_ASPECT_RATIO_INFO_0_CA "La forma en què es mostra la imatge. El més recomanable és deixar-ho en «Auto», ja que s'adapta al joc: 16:9 quan la consola està configurada en pantalla panoràmica (a la configuració del sistema o al menú principal) i el joc es renderitza en 16:9, o bé quan s'aplica un pedaç per a pantalla panoràmica (que inclou termes com «Widescreen» o «16-9» al nom); en cas contrari —o si es tracta d'una placa Chihiro—, s'utilitza el format 4:3. L'opció 16:9 estira un joc en format 4:3 per adaptar-lo a una pantalla panoràmica."
 #define XEMU_OVERSCAN_CROP_LABEL_CA "Retallar sobreescombrat vertical"
-#define XEMU_OVERSCAN_CROP_INFO_0_CA "Alguns jocs generen una imatge de 448 línies dins de les 480 línies de l'Xbox, amb franges negres a la part superior i inferior. El sistema retalla automàticament 16 de cada 480 línies —tant a la part superior com a la inferior— en els jocs inclosos a la llista específica del nucli, i expandeix la resta fins a ocupar tota l'alçada, tot mantenint la relació d'aspecte."
+#define XEMU_OVERSCAN_CROP_INFO_0_CA "Alguns jocs generen una imatge de 448 línies dins de les 480 línies de l'Xbox, amb bandes negres a la part superior i inferior; d'altres en mostren una de més estreta, amb bandes als laterals. El sistema retalla automàticament les bandes dels jocs inclosos a la llista corresponent del nucli i expandeix la resta per ocupar tota la pantalla, tot mantenint la relació d'aspecte."
 #define XEMU_SURFACE_SCALE_LABEL_CA "Escala de resolució interna (Cal reiniciar)"
 #define XEMU_SURFACE_SCALE_INFO_0_CA "Escala la resolució interna de renderització. Valors alts poden millorar la qualitat per reduir el rendiment."
 #define OPTION_VAL_1_CA NULL
@@ -4268,7 +4340,7 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_VP_WORKERS_LABEL_CA "Fils del processador de veu (Cal reiniciar)"
 #define XEMU_VP_WORKERS_INFO_0_CA "Fils en què el processador de veu d'àudio mescla les veus. L'opció «Auto» n'utilitza un per cada nucli de la CPU."
 #define XEMU_MSPF_OVERLAY_LABEL_CA "Perfil (F10)"
-#define XEMU_MSPF_OVERLAY_INFO_0_CA NULL
+#define XEMU_MSPF_OVERLAY_INFO_0_CA "Mostra les dades a l'angle superior esquerre. FPS: els fotogrames per segon que mostra el joc —tal com es veu a la superposició de depuració de vídeo de la versió autònoma de Xemu—, calculats a partir dels últims 60 fotogrames. GPU: la taxa de fotogrames que el joc podria assolir segons el temps necessari per dibuixar un fotograma (el MSPF de la versió autònoma), calculada com a mitjana dels últims 60 fotogrames i actualitzada cada 20; aquest valor només és rellevant quan la GPU és el factor limitant del joc. NV2A IDLE: la proporció de temps —des de l'activació de l'eina d'anàlisi— durant la qual el fil de la GPU ha estat esperando que el joc enviés tasques; si aquest valor és elevat mentre la taxa de fotogrames és inferior a l'objectiu del joc, significa que la CPU és el factor limitant. DRAW: el nombre de crides de dibuix (*draw calls*) per fotograma, calculat com a mitjana sobre 20 fotogrames. La tecla F10 permet activar o desactivar l'eina d'anàlisi; cada vegada que s'activa, el comptador NV2A IDLE es reinicia. Si s'ha activat alguna de les opcions d'anàlisi (vegeu més avall), en desactivar l'eina es generarà un fitxer a `system/xemu/<commit> <game>.txt` (si es torna a executar el joc, el fitxer se sobreescriurà). Aquest fitxer conté: la versió del nucli (*core*), el joc, la configuració rellevant per al rendiment, les mitjanes de la sessió (FPS, GPU, NV2A IDLE i crides de dibuix per fotograma) i, finalment, les dades addicionals generades per les opcions seleccionades. Si no hi ha cap opció activada, només es mostrarà la informació en pantalla, sense generar cap fitxer. Mentre l'eina està activa, el nucli també registra al registre (*log*) de RetroArch —cada 300 execucions— la sincronització entre els fotogrames del sistema emulat i els cicles de l'entorn principal (*frontend*). Els canvis s'apliquen de manera immediata."
 #define XEMU_PROF_VCPU_LABEL_CA "Perfil: vCPU"
 #define XEMU_PROF_VCPU_INFO_0_CA "Windows: amb el perfilador activat, es prenen mostres dels punts on l'emulació de la CPU inverteix el temps (fet que alenteix lleugerament l'execució); en desactivar-lo, es registren les proporcions al registre (log) de RetroArch i cada mostra individual al fitxer de perfilat. Consulteu la informació sobre l'activació del perfilador."
 #define XEMU_PROF_PFIFO_LABEL_CA "Perfil: PFIFO/PGRAPH"
@@ -4278,7 +4350,7 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_PROF_S2T_LABEL_CA "Perfil: Objectius de renderitzadors perduts"
 #define XEMU_PROF_S2T_INFO_0_CA "Vulkan: el fitxer de perfil llista les textures que es troben a la memòria on el joc realitza el renderitzat, però que no s'obtenen d'aquest objectiu de renderitzat (sinó que passen per la memòria RAM, la qual cosa és lenta); per a cada cas, s'indica el recompte, així com l'adreça, el format, la mida i el *pitch* tant de la textura com de l'objectiu de renderitzat."
 #define XEMU_PROF_SURF_LABEL_CA "Perfil: Descàrregues i Pujades"
-#define XEMU_PROF_SURF_INFO_0_CA "Vulkan: el fitxer de perfil enumera els objectius de renderització llegits a la RAM i escrits a la GPU, per la part del renderitzador que ho va sol·licitar, amb l'adreça, la mida i el format de cada objectiu de renderització. També els objectius de renderització destituïts, amb el motiu i l'objectiu que els va substituir."
+#define XEMU_PROF_SURF_INFO_0_CA "Vulkan: el fitxer de perfil enumera els objectius de renderització llegits a la RAM i escrits a la GPU, per la part del renderitzador que ho va sol·licitar, amb l'adreça, la mida i el format de cada objectiu de renderització. També els objectius de renderització expulsats, amb el motiu i l'objectiu que els ha substituït, i cada blit d'imatge 2D (el blitter de la GPU, NV09F): copiats a la GPU a la resolució interna, o la via de la CPU a 1x i el motiu."
 #define XEMU_PROF_PACING_LABEL_CA "Perfil: Espaiat de fotogrames"
 #define XEMU_PROF_PACING_INFO_0_CA "Amb el perfilador activat, el nucli registra el moment de cada fotograma que el joc genera i de cada fotograma que lliura a RetroArch; també indica quants fotogrames nous del joc conté cadascun, quan va començar la seva execució i quant de temps va esperar el joc i el renderitzador. El fitxer de perfilat inclou els histogrames dels intervals, els intervals més llargs i el registre de cada fotograma. Consulteu la informació sobre el moment en què s'activa el perfilador."
 #define XEMU_PROF_HDD_LABEL_CA "Perfil: Memòria cau del joc"
@@ -4301,6 +4373,8 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_VK_LOST_REPORT_INFO_0_CA "Quan es perd la GPU (VK_ERROR_DEVICE_LOST), escriu a system/xemu/xemu_device_lost.txt: la crida que ha fallat, els darrers enviaments i la feina que estava fent la GPU quan es va perdre. El renderitzador marca cada pas de dibuix, esborrat, càrrega, conversió i renderització a la memòria de la GPU (marcadors de memòria intermèdia d'AMD, punts de control d'Nvidia) i afegeix la descripció de l'error del controlador on n'hi ha. Alenteix una mica la renderització. Es pren quan s'inicia el contingut."
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_CA "Omet les etapes de textura inactives"
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CA "Les textures de les etapes que el *pixel shader* del joc ha desactivat no es vinculen. Vincular-ne una pot fer que l'emulador copiï a la memòria convidada una textura que se superposa a un element acabat de renderitzar, i que després esperi la GPU —cosa que el Carve fa pràcticament en cada operació de dibuix—, fet que permet passar d'uns 20-30 fps a 50-65 fps (sense límit). L'efecte és immediat."
+#define XEMU_FOG_CARRY_LABEL_CA "Arrossegament de boira"
+#define XEMU_FOG_CARRY_INFO_0_CA NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_CA "Copia només els vèrtexs dibuixats"
 #define XEMU_VK_REMAP_RANGE_INFO_0_CA "Vulkan: atributs de vèrtex que la GPU no pot llegir, ja que es reempaqueten en un buffer per a cada operació de dibuix. Si està activat, només es copien i s'assigna espai als vèrtexs compresos entre l'índex més baix i el més alt de l'operació de dibuix; si està desactivat, es processen tots els vèrtexs des del primer, tal com es feia abans. En el cas de Driv3r, es va passar d'uns 22 a 52 fps. Els canvis s'apliquen a l'instant."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CA "Desplaçament de mig píxel"
@@ -4938,6 +5012,22 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_CA,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_CA,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_CA },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -5304,7 +5394,7 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_VP_WORKERS_LABEL_CHS NULL
 #define XEMU_VP_WORKERS_INFO_0_CHS NULL
 #define XEMU_MSPF_OVERLAY_LABEL_CHS NULL
-#define XEMU_MSPF_OVERLAY_INFO_0_CHS NULL
+#define XEMU_MSPF_OVERLAY_INFO_0_CHS "在左上角显示各项数据。帧率（FPS）：游戏展示的每秒帧数，和独立版 xemu 的视频调试叠加层一致，基于最近 60 帧统计。GPU：根据绘制一帧所需时间算出的游戏可达到的帧率（独立版的每帧毫秒数 MSPF），取最近 60 帧平均值，每 20 帧更新一次；该数值仅在 GPU 为性能瓶颈时有效。NV2A 空闲（NV2A IDLE）：性能分析器开启后，GPU 线程等待游戏下发任务的时间占比；如果帧率低于游戏目标值，同时该项数值偏高，则代表瓶颈在 CPU。绘制调用（DRAW）：游戏单帧的绘制调用次数，取 20 帧平均值。键盘 F10 键用于开启或关闭性能分析器，每次开启时 NV2A 空闲统计会重新开始。如果开启下方任意一项分析选项，关闭分析器时会在 system/xemu/<提交版本> <游戏名>.txt 生成文件（再次运行会覆盖该文件）：内容包含核心版本、游戏名称、影响运行速度的相关设置，以及本次运行的平均帧率、GPU 数据、NV2A 空闲占比和每帧绘制调用量，再加上所选分析选项对应的额外信息。如果下方所有分析选项都未开启，则只显示叠加层，不输出文件。分析器开启期间，模拟器核心还会每 300 次运行向 RetroArch 日志输出主机帧与前端运行的对齐情况。修改后立即生效。"
 #define XEMU_PROF_VCPU_LABEL_CHS NULL
 #define XEMU_PROF_VCPU_INFO_0_CHS NULL
 #define XEMU_PROF_PFIFO_LABEL_CHS NULL
@@ -5324,7 +5414,7 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_HARD_FPU_LABEL_CHS NULL
 #define XEMU_HARD_FPU_INFO_0_CHS NULL
 #define XEMU_VK_FAST_PATHS_LABEL_CHS "Vulkan 快速路径 (需重启)"
-#define XEMU_VK_FAST_PATHS_INFO_0_CHS NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_CHS "目前仅确认可在英伟达显卡上正常使用，在AMD显卡上会出现异常。该设置会影响Vulkan的着色器编译速度。选择“全部”时速度最快，但可能导致部分游戏崩溃。对于AMD显卡，“自动”等效为“无”；其他显卡则等效为“全部”。"
 #define OPTION_VAL_ALL_CHS "全部"
 #define OPTION_VAL_NO_GPL_CHS "禁用管线库"
 #define OPTION_VAL_NO_DYN_CHS "禁用动态状态"
@@ -5337,6 +5427,8 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_VK_LOST_REPORT_INFO_0_CHS NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_CHS NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHS NULL
+#define XEMU_FOG_CARRY_LABEL_CHS NULL
+#define XEMU_FOG_CARRY_INFO_0_CHS NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_CHS NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_CHS NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CHS "半像素偏移值"
@@ -5392,7 +5484,7 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_CHIHIRO_STEERING_EFFECT_INFO_0_CHS NULL
 #define OPTION_VAL_CUBIC_CHS NULL
 #define OPTION_VAL_SQUARE_CHS NULL
-#define XEMU_CHIHIRO_STEERING_INNER_LABEL_CHS NULL
+#define XEMU_CHIHIRO_STEERING_INNER_LABEL_CHS "转向内侧区域"
 #define XEMU_CHIHIRO_STEERING_INNER_INFO_0_CHS NULL
 #define OPTION_VAL_35_CHS NULL
 #define OPTION_VAL_40_CHS NULL
@@ -5974,6 +6066,22 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_CHS,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_CHS,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_CHS },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -6373,6 +6481,8 @@ struct retro_core_options_v2 options_chs = {
 #define XEMU_VK_LOST_REPORT_INFO_0_CHT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_CHT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHT NULL
+#define XEMU_FOG_CARRY_LABEL_CHT NULL
+#define XEMU_FOG_CARRY_INFO_0_CHT NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_CHT NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_CHT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CHT NULL
@@ -7010,6 +7120,22 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_CHT,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_CHT,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_CHT },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -7409,6 +7535,8 @@ struct retro_core_options_v2 options_cht = {
 #define XEMU_VK_LOST_REPORT_INFO_0_CS NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_CS NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CS NULL
+#define XEMU_FOG_CARRY_LABEL_CS NULL
+#define XEMU_FOG_CARRY_INFO_0_CS NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_CS NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_CS NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CS NULL
@@ -8046,6 +8174,22 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_CS,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_CS,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_CS },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -8445,6 +8589,8 @@ struct retro_core_options_v2 options_cs = {
 #define XEMU_VK_LOST_REPORT_INFO_0_CY NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_CY NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CY NULL
+#define XEMU_FOG_CARRY_LABEL_CY NULL
+#define XEMU_FOG_CARRY_INFO_0_CY NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_CY NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_CY NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CY NULL
@@ -9082,6 +9228,22 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_CY,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_CY,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_CY },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -9481,6 +9643,8 @@ struct retro_core_options_v2 options_cy = {
 #define XEMU_VK_LOST_REPORT_INFO_0_DA NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_DA NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_DA NULL
+#define XEMU_FOG_CARRY_LABEL_DA NULL
+#define XEMU_FOG_CARRY_INFO_0_DA NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_DA NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_DA NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_DA NULL
@@ -10118,6 +10282,22 @@ struct retro_core_option_v2_definition option_defs_da[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_DA,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_DA,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_DA },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -10433,13 +10613,13 @@ struct retro_core_options_v2 options_da = {
 #define OPTION_VAL_CHINESE_DE "Chinesisch"
 #define OPTION_VAL_PORTUGUESE_DE "Portugiesisch"
 #define XEMU_HDD_TRIM_LABEL_DE "Festplatte beim Schließen bereinigen"
-#define XEMU_HDD_TRIM_INFO_0_DE NULL
+#define XEMU_HDD_TRIM_INFO_0_DE "Wenn der Inhalt geschlossen wird, werden die Cache-Partitionen X, Y und Z des gemeinsamen Festplattenabbilds (xbox_hdd.qcow2) geleert und das Abbild ohne ungenutzten Speicherplatz neu geschrieben, sodass die Datei schrumpft. Spiele speichern ihre Caches inzwischen in eigenen Abbildern (system/xemu/cache) und verwenden diese Partitionen nicht mehr; sie bleiben unberührt. Um den Cache eines Spiels zu leeren, lösche dort dessen Datei. Die Spielstände auf E: und F: bleiben erhalten. Vorübergehend wird mindestens so viel freier Speicherplatz benötigt, wie das Abbild Daten enthält. Der Vorgang wird übersprungen, wenn das Abbild einen Savestate enthält. Er erfolgt beim Schließen des Inhalts, nicht erst beim nächsten Start."
 #define XEMU_RENDERER_LABEL_DE "Grafik-API (Neustart)"
 #define XEMU_RENDERER_INFO_0_DE "Renderer für die Darstellung der emulierten GPU. Vulkan ist die Standardeinstellung; OpenGL dient als Ausweichlösung bei Treibern, mit denen Vulkan Probleme verursacht. Änderung wird nach einem Neustart von RetroArch wirksam. Unter Android wird immer Vulkan verwendet, unter macOS immer OpenGL."
 #define OPTION_VAL_VULKAN_DE NULL
 #define OPTION_VAL_OPENGL_DE NULL
-#define XEMU_ASYNC_PIPELINES_LABEL_DE NULL
-#define XEMU_ASYNC_PIPELINES_INFO_0_DE NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_DE "Asynchrone Pipelines (Vulkan)"
+#define XEMU_ASYNC_PIPELINES_INFO_0_DE "Zeichenaufrufe, deren Shader oder Pipelines noch kompiliert werden, werden übersprungen, statt auf sie zu warten. Dadurch entfällt das meiste Ruckeln beim ersten Start; Objekte erscheinen etwas später. Beim ersten Start eines Spiels kann etwas, das nur einmal gezeichnet wird, fehlen oder falsch aussehen. Ab dem nächsten Start werden zuvor kompilierte Komponenten sofort verwendet. Erfordert die Pipeline-Bibliotheken von Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_DE "Systemseitenverhältnis (Neustart)"
 #define XEMU_VIDEO_ASPECT_INFO_0_DE "Das Anzeigeformat, das die Videoeinstellungen der Konsole den Spielen melden, anstelle der Einstellung des Dashboards. Bei 16:9 laufen Spiele, die Breitbild unterstützen, im Breitbildformat; bei 4:3 laufen sie im 4:3-Format. Auf das Format des Displays einstellen. „Letterbox“ entspricht dem 4:3-Format des Dashboards, wobei Breitbildspiele mit schwarzen Balken angezeigt werden."
 #define OPTION_VAL_4_3_DE NULL
@@ -10448,7 +10628,7 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_ASPECT_RATIO_LABEL_DE "Core-Seitenverhältnis"
 #define XEMU_ASPECT_RATIO_INFO_0_DE "Das Seitenverhältnis, in dem das Bild angezeigt wird. Am besten auf „Automatisch“ belassen, da sich die Einstellung nach dem Spiel richtet: 16:9, wenn die Konsole auf Breitbild eingestellt ist (System-Seitenverhältnis oder Dashboard) und das Spiel in 16:9 rendert oder wenn ein Breitbild-Patch (mit „Widescreen“ oder „16-9“ im Namen) aktiviert ist; andernfalls und bei einem Chihiro 4:3. Bei 16:9 wird ein Spiel im Format 4:3 auf Breitbild gestreckt."
 #define XEMU_OVERSCAN_CROP_LABEL_DE "Vertikalen Overscan zuschneiden"
-#define XEMU_OVERSCAN_CROP_INFO_0_DE "Einige Spiele geben ein 448 Zeilen hohes Bild innerhalb der 480 Zeilen der Xbox aus, mit schwarzen Balken oben und unten. Bei „Automatisch“ werden bei den in der entsprechenden Liste des Cores aufgeführten Spielen oben und unten jeweils 16 der 480 Zeilen abgeschnitten und der verbleibende Bildbereich auf die volle Höhe gestreckt, wobei das Seitenverhältnis erhalten bleibt."
+#define XEMU_OVERSCAN_CROP_INFO_0_DE "Einige Spiele zeichnen ein Bild mit 448 Zeilen innerhalb der 480 Zeilen der Xbox, mit schwarzen Balken oben und unten; manche außerdem ein schmaleres Bild mit Balken an den Seiten. „Automatisch“ schneidet die Balken bei Spielen auf der Liste des Cores ab und skaliert den Rest unter Beibehaltung des Seitenverhältnisses auf den gesamten Bildbereich."
 #define XEMU_SURFACE_SCALE_LABEL_DE "Interne Auflösungsskalierung (Neustart)"
 #define XEMU_SURFACE_SCALE_INFO_0_DE "Skaliert die interne Renderauflösung. Höhere Werte verbessern die Bildqualität, verringern aber die Leistung."
 #define OPTION_VAL_1_DE "1× (640 × 480)"
@@ -10464,7 +10644,7 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_SCALE_THRESHOLD_LABEL_DE "Upscaling-Schwellenwert"
 #define XEMU_SCALE_THRESHOLD_INFO_0_DE "Bei einem internen Auflösungsskalierungsfaktor über 1× werden Renderziele, deren längere Seite höchstens diese Größe aufweist, mit 1× gerendert. Kleine Puffer, beispielsweise für Bloom-, Glow- oder Reflexionseffekte, behalten dadurch ihr ursprüngliches Aussehen, anstatt zu scharfen, blockartigen Artefakten zu werden. Nur Vulkan. Bei einer Änderung werden die Renderziele neu erstellt."
 #define XEMU_TEXTURE_UPSCALING_LABEL_DE "Texturfilterung"
-#define XEMU_TEXTURE_UPSCALING_INFO_0_DE NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_DE "Legt fest, wie Texturen bei jeder internen Auflösungsskalierung gefiltert werden. „Automatisch“ verwendet den vom Spiel angeforderten Filter. „Nächster Nachbar“ liest jede Textur beim Vergrößern und Verkleinern ohne Filterung (Mipmaps bleiben erhalten), ausgenommen die eigenen Renderziele des Spiels (Bloom, Unschärfe und das 3D-Bild). Dies dient als Testschalter, um Artefakte durch bilineare Abtastung, etwa an Texturkanten, von anderen Fehlern zu unterscheiden. Nur mit Vulkan."
 #define OPTION_VAL_NEAREST_DE "Nächste-Nachbarn"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_DE "Anisotrope Filterung"
 #define XEMU_ANISOTROPIC_FILTERING_INFO_0_DE "Die geringste anisotrope Filterung, die auf die Texturen des Spiels mit weicher Filterung angewendet wird und dafür sorgt, dass schräg dargestellte Texturen scharf bleiben. „Nativ“ übernimmt die Einstellung des Spiels, die bei den meisten Xbox-Spielen keiner anisotropen Filterung entspricht."
@@ -10484,7 +10664,7 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_VP_WORKERS_LABEL_DE "Voice-Processor-Threads (Neustart)"
 #define XEMU_VP_WORKERS_INFO_0_DE "Die Threads, auf denen der Audioprozessor die Stimmen mischt. Bei „Automatisch“ wird ein Thread pro CPU-Kern verwendet."
 #define XEMU_MSPF_OVERLAY_LABEL_DE NULL
-#define XEMU_MSPF_OVERLAY_INFO_0_DE NULL
+#define XEMU_MSPF_OVERLAY_INFO_0_DE "Zeigt die Werte oben links an. FPS: Bilder pro Sekunde, die das Spiel ausgibt, wie im Video-Debug-Overlay der eigenständigen xemu-Version, gemessen über die letzten 60 Bilder. GPU: Bildrate, die das Spiel anhand der zum Zeichnen eines Bildes benötigten Zeit erreichen könnte (MSPF der eigenständigen Version), gemittelt über die letzten 60 Bilder und alle 20 Bilder aktualisiert; nur aussagekräftig, wenn die GPU die Leistung begrenzt. NV2A IDLE: Anteil der Zeit seit dem Aktivieren des Profilers, in der der GPU-Thread auf Arbeit vom Spiel gewartet hat. Ein hoher Wert bei einer Bildrate unter dem Zielwert des Spiels weist auf eine Begrenzung durch die CPU hin. DRAW: Anzahl der Zeichenaufrufe pro Spielbild, gemittelt über 20 Bilder. F10 auf der Tastatur schaltet den Profiler ein oder aus; bei jedem Einschalten beginnt NV2A IDLE von vorn. Wenn eine der folgenden Profiler-Optionen aktiv ist, schreibt das Ausschalten des Profilers eine Datei nach system/xemu/<commit> <game>.txt (ein weiterer Lauf desselben Spiels überschreibt sie): Version des Cores, Spiel, für die Leistung relevante Einstellungen und die durchschnittlichen Werte des Laufs für FPS, GPU, NV2A IDLE und Zeichenaufrufe pro Bild, gefolgt von den Daten der aktivierten Optionen. Sind keine dieser Optionen aktiv, gibt es nur das Overlay und keine Datei. Während der Profiler aktiv ist, schreibt der Core außerdem alle 300 Durchläufe ins RetroArch-Protokoll, wie die Bilder des emulierten Systems und die Durchläufe des Frontends zusammenfielen. Wird sofort wirksam."
 #define XEMU_PROF_VCPU_LABEL_DE NULL
 #define XEMU_PROF_VCPU_INFO_0_DE "Windows: Bei eingeschaltetem Profiler erfasst der Core, wofür die CPU-Emulation Rechenzeit aufwendet (dadurch wird sie etwas verlangsamt). Beim Ausschalten werden die Zeitanteile ins RetroArch-Protokoll und alle einzelnen Messwerte in die Profildatei geschrieben. Wird beim Einschalten des Profilers ausgelesen."
 #define XEMU_PROF_PFIFO_LABEL_DE NULL
@@ -10494,35 +10674,37 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_PROF_S2T_LABEL_DE "Profiler: Nicht erkannte Renderziele"
 #define XEMU_PROF_S2T_INFO_0_DE "Vulkan: Die Profildatei listet die Texturen auf, die sich im Speicherbereich befinden, in den das Spiel rendert, aber nicht direkt aus diesem Renderziel übernommen werden (stattdessen werden sie über den RAM übertragen, was langsam ist). Jeder Fall wird einmal mit seiner Häufigkeit sowie der Adresse, dem Format, der Größe und dem Zeilenabstand der Textur und des Renderziels aufgeführt."
 #define XEMU_PROF_SURF_LABEL_DE "Profiler: Oberflächenübertragungen zum und vom RAM"
-#define XEMU_PROF_SURF_INFO_0_DE "Vulkan: Die Profildatei listet die Renderziele auf, die vom Renderer angefordert und zurück in den RAM ausgelesen sowie anschließend wieder zur GPU übertragen wurden. Dabei wird angegeben, welcher Teil des Renderers die Übertragung angefordert hat, sowie die Adresse, Größe und das Format des jeweiligen Renderziels. Außerdem werden die aus dem Speicher entfernten Renderziele aufgeführt, einschließlich des Grundes und des Renderziels, das sie ersetzt hat."
+#define XEMU_PROF_SURF_INFO_0_DE "Vulkan: Die Profildatei listet Renderziele auf, die in den RAM zurückgelesen und wieder auf die GPU geschrieben wurden, geordnet nach dem Teil des Renderers, der dies angefordert hat. Für jedes Renderziel werden Adresse, Größe und Format angegeben. Außerdem werden verdrängte Renderziele mit Grund und ersetzendem Ziel sowie jeder 2D-Bildtransfer aufgeführt (GPU-Blitter NV09F): ob er auf der GPU in interner Auflösung oder auf der CPU bei 1× erfolgte und warum."
 #define XEMU_PROF_PACING_LABEL_DE "Profiler: Frame-Taktung"
 #define XEMU_PROF_PACING_INFO_0_DE "Bei eingeschaltetem Profiler erfasst der Core den Zeitpunkt jedes Frames, den das Spiel ausgibt und den es an RetroArch übergibt, einschließlich der Anzahl neuer Spielframes, die jeweils angezeigt wurden, des Beginns des zugehörigen Durchlaufs und der Wartezeit auf das Spiel und den Renderer. Die Profildatei enthält Histogramme der Zeitintervalle, die längsten Intervalle und sämtliche Frames. Wird beim Einschalten des Profilers ausgelesen."
-#define XEMU_PROF_HDD_LABEL_DE NULL
-#define XEMU_PROF_HDD_INFO_0_DE NULL
+#define XEMU_PROF_HDD_LABEL_DE "Profiler: Spiel-Cache-Datenträger"
+#define XEMU_PROF_HDD_INFO_0_DE "Am Ende der Profildatei steht für die Cache-Partitionen X, Y und Z, was das Spiel während des Laufs mit ihnen getan hat, jeweils in MB: gelesene Daten, Lesezugriffe auf leere Bereiche des Cache-Abbilds (nie beschrieben, etwa wenn ein Spiel seinen zuvor angelegten Cache nicht findet), geschriebene und mit Nullen gefüllte Daten."
 #define XEMU_CPU_BOOST_LABEL_DE "CPU-Boost (Neustart)"
 #define XEMU_CPU_BOOST_INFO_0_DE "Schnellere Ausführungspfade für die Gast-CPU und den Audioprozessor: native SSE-Befehle und ein größerer Sprung-Cache. Bei Problemen mit einem Spiel deaktivieren. Wird beim Starten des Inhalts übernommen."
 #define XEMU_HARD_FPU_LABEL_DE "Hardware-FPU-Emulation (Neustart)"
 #define XEMU_HARD_FPU_INFO_0_DE "Die FPU des Hostsystems für die x87-Emulation verwenden. Schneller, aber möglicherweise mit geringfügigen Ungenauigkeiten. Wird beim Starten des Inhalts übernommen."
 #define XEMU_VK_FAST_PATHS_LABEL_DE "Vulkan-Schnellpfade (Neustart)"
-#define XEMU_VK_FAST_PATHS_INFO_0_DE NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_DE "Die Funktion ist derzeit nur für Nvidia-Grafikkarten als funktionsfähig bestätigt und auf AMD-Grafikkarten defekt. Sie beeinflusst die Geschwindigkeit der Shader-Kompilierung unter Vulkan. „Alle“ ist am schnellsten, kann aber manche Spiele zum Absturz bringen. „Automatisch“ entspricht auf AMD-Grafikkarten „Keine“, auf anderen Karten „Alle“."
 #define OPTION_VAL_ALL_DE "Alle"
 #define OPTION_VAL_NO_GPL_DE "Keine Pipelinebibliotheken"
 #define OPTION_VAL_NO_DYN_DE "Keine dynamischen Zustände"
 #define OPTION_VAL_NONE_DE "Nein"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_DE NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_DE NULL
-#define OPTION_VAL_OWN_DE NULL
-#define OPTION_VAL_FRONTEND_DE NULL
-#define XEMU_VK_LOST_REPORT_LABEL_DE NULL
-#define XEMU_VK_LOST_REPORT_INFO_0_DE NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_DE NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_DE NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_DE NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_DE NULL
+#define XEMU_VK_RENDERER_QUEUE_LABEL_DE "Vulkan: Renderer-Warteschlange (Neustart)"
+#define XEMU_VK_RENDERER_QUEUE_INFO_0_DE "Legt fest, wo der Renderer seine GPU-Arbeit einreicht, wenn die GPU in der Warteschlangenfamilie von RetroArch eine zweite Warteschlange bereitstellt. „Eigene“ verwendet diese zweite Warteschlange, sodass der Renderer während der Bildausgabe durch RetroArch nicht warten muss. „RetroArchs“ teilt sich die Warteschlange von RetroArch; dies hilft Werkzeugen zur Bildaufnahme (RenderDoc), die möglicherweise nicht mit zwei Warteschlangen umgehen können. Wird beim Start des Inhalts übernommen."
+#define OPTION_VAL_OWN_DE "Eigene"
+#define OPTION_VAL_FRONTEND_DE "RetroArchs"
+#define XEMU_VK_LOST_REPORT_LABEL_DE "Vulkan: Bericht über Geräteverlust (Neustart)"
+#define XEMU_VK_LOST_REPORT_INFO_0_DE "Wenn die GPU ausfällt (VK_ERROR_DEVICE_LOST), wird system/xemu/xemu_device_lost.txt geschrieben: der fehlgeschlagene Aufruf, die letzten eingereichten Aufgaben und die Arbeit, die die GPU beim Ausfall ausführte. Dazu markiert der Renderer jeden Zeichen-, Lösch-, Upload-, Konvertierungs- und Renderdurchlauf im GPU-Speicher (AMD-Puffermarkierungen, Nvidia-Prüfpunkte) und ergänzt, falls verfügbar, die Fehlerbeschreibung des Treibers. Dies verlangsamt das Rendern etwas. Wird beim Start des Inhalts übernommen."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_DE "Inaktive Texturstufen überspringen"
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_DE "Texturen von Stufen, die der Pixel-Shader des Spiels deaktiviert hat, werden nicht gebunden. Andernfalls kann der Emulator eine Textur, die sich mit gerade gerenderten Daten überschneidet, zurück in den Gastspeicher kopieren und auf die GPU warten. Bei Carve geschieht das bei fast jedem Zeichenaufruf; das Überspringen steigert dort die ungebremste Bildrate (von etwa 20–30 auf 50–65 fps). Wird sofort wirksam."
+#define XEMU_FOG_CARRY_LABEL_DE "Nebelwert fortführen"
+#define XEMU_FOG_CARRY_INFO_0_DE "Der Nebelwert, den ein Vertex-Programm hinterlässt, wird wie auf der Xbox zum nächsten Zeichenaufruf übernommen. Nur wenige Spiele benötigen dies (Schattenfarbe in Blade II sowie FIFA- und Madden-Spiele). Dafür wird jedes Vertex-Programm nach jedem Zeichenaufruf auf der CPU ausgeführt, was bei Spielen mit vielen Zeichenaufrufen Leistung kostet (PGR). „Automatisch“ aktiviert die Funktion für Spiele, die sie bekanntermaßen benötigen, „Ein“ für alle Spiele. Wird sofort wirksam."
+#define XEMU_VK_REMAP_RANGE_LABEL_DE "Nur gezeichnete Vertices kopieren"
+#define XEMU_VK_REMAP_RANGE_INFO_0_DE "Vulkan: Vertex-Attribute, die die GPU nicht direkt lesen kann, werden für jeden Zeichenaufruf in einen Puffer umgepackt. Bei „Ein“ werden nur die Vertices zwischen dem niedrigsten und dem höchsten Index des Aufrufs kopiert und dafür Speicher bereitgestellt; bei „Aus“ wie bisher alle Vertices ab dem ersten. Driv3r erreichte damit statt etwa 22 rund 52 fps. Wird sofort wirksam."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_DE "Halbpixel-Offset"
-#define XEMU_HALF_PIXEL_OFFSET_INFO_0_DE NULL
-#define XEMU_NATIVE_2D_SAMPLING_LABEL_DE NULL
-#define XEMU_NATIVE_2D_SAMPLING_INFO_0_DE NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_DE "Bei einer internen Auflösungsskalierung über 1× werden die Ecken flacher 2D-Primitive (Benutzeroberfläche, Menüs, Vollbildbilder und Renderdurchläufe), die das Spiel auf halbe Pixel gesetzt hat, so verschoben, dass ihre Kanten dieselben Pixel bedecken wie bei 1×. Dadurch entstehen keine schmalen Nähte, Lücken oder doppelten Linien an Balken, Letterbox-Bereichen und bildschirmgebundenen Bildern. Die Textur bleibt an ihrer Position. Eine Änderung kompiliert neue Shader."
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_DE "Native 2D-Abtastung"
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_DE "Bei einer internen Auflösungsskalierung über 1× lesen flache, nicht gedrehte 2D-Zeichenaufrufe (Benutzeroberfläche, Menüs, Text und Vollbildbilder) ihre Texturen in der Mitte des ursprünglichen 1×-Pixels. So zeigen sie dieselben Texel wie das Spiel bei 1×: kein um ein halbes Pixel versetzter Text und kein Überlaufen benachbarter Bilder eines Texturatlasses an den Kanten. Die eigenen Renderziele des Spiels und additiv gemischte Effekte (Blendeffekte, Licht) werden wie vom Spiel vorgegeben gelesen. Eine Änderung kompiliert neue Shader."
 #define XEMU_RUMBLE_P1_LABEL_DE "Vibration (Spieler 1)"
 #define XEMU_RUMBLE_P1_INFO_0_DE "Der Controller von Spieler 1 vibriert bei Xbox-Spielen und durch das Force Feedback von Chihiro-Rennspielen. Bei „Aus“ wird keine dieser Funktionen verwendet."
 #define XEMU_RUMBLE_P2_LABEL_DE "Vibration (Spieler 2)"
@@ -10564,16 +10746,16 @@ struct retro_core_options_v2 options_da = {
 #define OPTION_VAL_200_DE "200 %"
 #define XEMU_CHIHIRO_CROSSHAIR_LABEL_DE "Fadenkreuz"
 #define XEMU_CHIHIRO_CROSSHAIR_INFO_0_DE "Zeigt die Zielposition jedes Spielers als Fadenkreuz über dem Spielbild an, Spieler 1 in Rot, Spieler 2 in Blau."
-#define XEMU_CHIHIRO_STEERING_LABEL_DE NULL
-#define XEMU_CHIHIRO_STEERING_INFO_0_DE NULL
+#define XEMU_CHIHIRO_STEERING_LABEL_DE "Lenkverhalten"
+#define XEMU_CHIHIRO_STEERING_INFO_0_DE "Legt fest, wie der linke Stick in OutRun 2, OutRun 2 SP, Maximum Tune 1 und 2, Crazy Taxi 3 und Ollie King lenkt. „Linear“ übernimmt die Stickauslenkung direkt. „Logarithmisch“ verwendet eine Kurve mit weniger Lenkbewegung um die Mitte und stärkerem Anstieg zu den Enden, sodass der Stick weniger nervös lenkt. Die Form bestimmen „Lenkwirkung“ und „Innerer Lenkbereich“. Das Steuerkreuz ist nicht betroffen."
 #define OPTION_VAL_LINEAR_DE NULL
-#define OPTION_VAL_LOGARITHMIC_DE NULL
-#define XEMU_CHIHIRO_STEERING_EFFECT_LABEL_DE NULL
-#define XEMU_CHIHIRO_STEERING_EFFECT_INFO_0_DE NULL
-#define OPTION_VAL_CUBIC_DE NULL
-#define OPTION_VAL_SQUARE_DE NULL
-#define XEMU_CHIHIRO_STEERING_INNER_LABEL_DE NULL
-#define XEMU_CHIHIRO_STEERING_INNER_INFO_0_DE NULL
+#define OPTION_VAL_LOGARITHMIC_DE "Logarithmisch"
+#define XEMU_CHIHIRO_STEERING_EFFECT_LABEL_DE "Lenkwirkung"
+#define XEMU_CHIHIRO_STEERING_EFFECT_INFO_0_DE "Bei logarithmischem Lenkverhalten: Wie stark die übrige Lenkbewegung bis zum vollen Einschlag zunimmt. „Kubisch“ wirkt stark, „Quadratisch“ schwach."
+#define OPTION_VAL_CUBIC_DE "Kubisch (stark)"
+#define OPTION_VAL_SQUARE_DE "Quadratisch (schwach)"
+#define XEMU_CHIHIRO_STEERING_INNER_LABEL_DE "Innerer Lenkbereich"
+#define XEMU_CHIHIRO_STEERING_INNER_INFO_0_DE "Bei logarithmischem Lenkverhalten: Anteil der Lenkbewegung, der von der Mitte aus gleichmäßig zunimmt. Ein niedrigerer Wert sorgt um die Mitte für ruhigere Steuerung."
 #define OPTION_VAL_35_DE "35 %"
 #define OPTION_VAL_40_DE "40 %"
 #define OPTION_VAL_45_DE "45 %"
@@ -11154,6 +11336,22 @@ struct retro_core_option_v2_definition option_defs_de[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_DE,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_DE,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_DE },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -11553,6 +11751,8 @@ struct retro_core_options_v2 options_de = {
 #define XEMU_VK_LOST_REPORT_INFO_0_EL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_EL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EL NULL
+#define XEMU_FOG_CARRY_LABEL_EL NULL
+#define XEMU_FOG_CARRY_INFO_0_EL NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_EL NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_EL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_EL NULL
@@ -12190,6 +12390,22 @@ struct retro_core_option_v2_definition option_defs_el[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_EL,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_EL,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_EL },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -12589,6 +12805,8 @@ struct retro_core_options_v2 options_el = {
 #define XEMU_VK_LOST_REPORT_INFO_0_EN NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_EN NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EN NULL
+#define XEMU_FOG_CARRY_LABEL_EN NULL
+#define XEMU_FOG_CARRY_INFO_0_EN NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_EN NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_EN NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_EN NULL
@@ -13226,6 +13444,22 @@ struct retro_core_option_v2_definition option_defs_en[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_EN,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_EN,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_EN },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -13625,6 +13859,8 @@ struct retro_core_options_v2 options_en = {
 #define XEMU_VK_LOST_REPORT_INFO_0_EO NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_EO NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EO NULL
+#define XEMU_FOG_CARRY_LABEL_EO NULL
+#define XEMU_FOG_CARRY_INFO_0_EO NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_EO NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_EO NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_EO NULL
@@ -14262,6 +14498,22 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_EO,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_EO,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_EO },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -14582,7 +14834,7 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_RENDERER_INFO_0_ES "El renderizador con el que se dibujará la GPU emulada. Vulkan es el predeterminado, OpenGL es el de respaldo para aquellos controladores en los que Vulkan dé problemas. Es necesario reiniciar RetroArch. Android utilizará siempre Vulkan y macOS utilizará OpenGL."
 #define OPTION_VAL_VULKAN_ES NULL
 #define OPTION_VAL_OPENGL_ES NULL
-#define XEMU_ASYNC_PIPELINES_LABEL_ES NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_ES "Canalizaciones asíncronas (Vulkan)"
 #define XEMU_ASYNC_PIPELINES_INFO_0_ES NULL
 #define XEMU_VIDEO_ASPECT_LABEL_ES "Relación de aspecto del sistema (es necesario reiniciar)"
 #define XEMU_VIDEO_ASPECT_INFO_0_ES "La forma de la imagen que declara la configuración de vídeo de la consola a los juegos, ignorando la configuración de la Interfaz de Xbox. Si seleccionas 16:9, aquellos juegos compatibles con el formato panorámico se mostrarán así; seleccionando 4:3 se mostrarán en 4:3. Elige la relación de aspecto de tu pantalla. Con bandas mostrará la relación a 4:3 de la interfaz y mostrará los juegos panorámicos con bandas negras."
@@ -14592,7 +14844,7 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_ASPECT_RATIO_LABEL_ES "Relación de aspecto del núcleo"
 #define XEMU_ASPECT_RATIO_INFO_0_ES "La forma con la que se mostrará la imagen. Lo mejor es seleccionar el valor automático, que respetará lo que diga el juego: 16:9 si la consola está configurada en formato panorámico (ya sea con Relación de aspecto del sistema o dentro de la interfaz de la consola) y el juego pueda renderizarse a 16:9, o si se está utilizando un parche de imagen panorámica (con el nombre Widescreen, panorámico o 16-9), 4:3 en caso contrario y con juegos para Chihiro. 16:9 estirará un juego en 4:3 a una imagen panorámica."
 #define XEMU_OVERSCAN_CROP_LABEL_ES "Recortar sobrebarrido vertical"
-#define XEMU_OVERSCAN_CROP_INFO_0_ES "Algunos juegos muestran una imagen con 448 líneas con bandas negras por encima y por debajo dentro de las 480 que muestra Xbox. El valor automático recortará 16 líneas por encima y otras tantas por debajo en aquellos juegos que estén en la lista del núcleo y conservará la altura completa del resto para preservar la relación de aspecto."
+#define XEMU_OVERSCAN_CROP_INFO_0_ES "Algunos juegos muestran una imagen con 448 líneas con bandas negras por encima y por debajo dentro de las 480 que muestra Xbox. El valor automático recortará las bandas negras en los juegos que estén en la lista del núcleo y estirará el resto de líneas a la totalidad del fotograma para para preservar la relación de aspecto."
 #define XEMU_SURFACE_SCALE_LABEL_ES "Escala de resolución interna (es necesario reiniciar)"
 #define XEMU_SURFACE_SCALE_INFO_0_ES "Escala la resolución interna de renderizado. Un valor más alto mejorará la calidad, pero reducirá el rendimiento."
 #define OPTION_VAL_1_ES "× 1 (640 × 480)"
@@ -14628,7 +14880,7 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_VP_WORKERS_LABEL_ES "Hilos de procesamiento de voces (es necesario reiniciar)"
 #define XEMU_VP_WORKERS_INFO_0_ES "Los hilos usados por el procesador de voces de audio para mezclarlas. El valor automático utilizará un hilo por núcleo de la CPU."
 #define XEMU_MSPF_OVERLAY_LABEL_ES "Perfilador (F10)"
-#define XEMU_MSPF_OVERLAY_INFO_0_ES NULL
+#define XEMU_MSPF_OVERLAY_INFO_0_ES "Muestra sus líneas en la esquina superior izquierda de la imagen. FPS: los fotogramas por segundo mostrados por el juego, tal y como mostraría la superposición de depuración de vídeo de la versión independiente de xemu, medidos según los últimos 60 fotogramas. GPU: la velocidad de fotogramas que podría alcanzar el juego en el tiempo entre que se dibuja un fotograma (el valor MSPF de la aplicación independiente) promediados con sus últimos 60 fotogramas y actualizados cada 20, este valor solo es válido si es la GPU la que está limitando al juego. NV2A IDLE: la porción de tiempo entre que se activó el perfilador y el hilo de la GPU ha estado esperando a que el juego enviase contenidos; si el valor está elevado mientras la velocidad de fotogramas está por debajo del objetivo del juego, es que está siendo limitada por la CPU. DRAW: las llamadas de dibujado que ocupan cada fotograma del juego, cuyo valor se promedia cada 20 fotogramas. Pulsa F10 en el teclado para activar o desactivar el perfilador, cada vez que se active, el NV2A IDLE se reiniciará. Si activas una de estas opciones del perfilador, al desactivar el perfilador en sí se escribirá un archivo en system/xemu/<commit> <game>.txt (y si lo vuelves a ejecutar, se sobrescribirá), escribiendo la versión del núcleo, el juego y las configuraciones relevantes a la velocidad y la media de FPS, GPU, NV2A IDLE y dibujados de la ejecución, seguidas de en qué afectan esas opciones. Si no has activado ninguna de las opcines del perfilador, solo se activará la superposición y no se generará el archivo. Mientras esta opción esté activada, el núcleo también escribirá en el registro de RetroArch cada 300 ejecuciones la sincronización entre fotogramas del huésped y ejecuciones del front-end. Los cambios se aplicarán inmediatamente."
 #define XEMU_PROF_VCPU_LABEL_ES "Perfilador: vCPU"
 #define XEMU_PROF_VCPU_INFO_0_ES "Windows: al activar el perfilador, el núcleo tomará muestras de a qué está dedicando su tiempo la emulación de la CPU (ralentizándola un poco), y al desactivarla escribirá los porcentajes en el registro de RetroArch y todas las muestras en el archivo del perfil. Esta opción hará efecto cuando se active el perfilador."
 #define XEMU_PROF_PFIFO_LABEL_ES "Perfilador: PFIFO/PGRAPH"
@@ -14638,11 +14890,11 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_PROF_S2T_LABEL_ES "Perfilador: objetivos perdidos de renderizado"
 #define XEMU_PROF_S2T_INFO_0_ES "Vulkan: el archivo de perfil indicará todas las texturas almacenadas en memoria y a las que ha renderizado el juego, pero que no se han tomado de un objetivo de renderizado (en vez de eso, pasan por la RAM, lo cual es un proceso más lento), indicando en cada caso su número y los destinos, formatos, tamaño y pendiente de la textura y del objetivo de renderizado."
 #define XEMU_PROF_SURF_LABEL_ES "Perfilador: descargas y subidas de superficies"
-#define XEMU_PROF_SURF_INFO_0_ES "Vulkan: el archivoo de perfil mostrará una lista de los objetivos de renderizado que cotejan su información con la RAM para reescribirla a la GPU, indicando la parte del renderizador que ha hecho la petición, así como la dirección, tamaño y formato de cada objetivo de renderizado. También incluirá los objetivos de renderizado desalojados y el motivo por el que el objetivo los ha reemplazado."
+#define XEMU_PROF_SURF_INFO_0_ES NULL
 #define XEMU_PROF_PACING_LABEL_ES "Perfilador: ritmo de fotogramas"
 #define XEMU_PROF_PACING_INFO_0_ES "Al activar el perfilador, el núcleo registrará la duración de cada fotograma generado por el juego y la duración de cada fotograma entregado a RetroArch, incluyendo cuántos fotogramas nuevos han mostrado ambos, cuándo empezó su ejecución y cuánto tiempo han estado esperando al juego y al renderizador. El archivo de perfil incluirá los histogramas de los intervalos, los intervalos más largos y cada fotograma. Esta opción hará efecto cuando se active el perfilador."
 #define XEMU_PROF_HDD_LABEL_ES "Perfilador: caché del juego en disco"
-#define XEMU_PROF_HDD_INFO_0_ES NULL
+#define XEMU_PROF_HDD_INFO_0_ES "El final del archivo de perfil mostrará lo que hizo el juego con sus particiones de caché X, Y y Z a lo largo de la ejecución, contando en MB: lecturas, lecturas cuando la imagen de la caché no contenga nada (cuando no ha sido escrita, como haría un juego que no encuentra una caché que haya escrito), escrituras y borrados a cero."
 #define XEMU_CPU_BOOST_LABEL_ES "Acelerar CPU (es necesario reiniciar)"
 #define XEMU_CPU_BOOST_INFO_0_ES "Rutas más rápidas para la CPU invitada y para el procesador de audio: SSE nativo y una mayor caché de saltos. Desactiva esta opción si un juego empieza a dar problemas. Esta opción se aplicará al iniciar un contenido."
 #define XEMU_HARD_FPU_LABEL_ES "Emulación de FPU de hardware (es necesario reiniciar)"
@@ -14661,8 +14913,10 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_VK_LOST_REPORT_INFO_0_ES "Cuando se pierda la GPU (VK_ERROR_DEVICE_LOST), se escribirá system/xemu/xemu_device_lost.txt: la llamada que ha fallado, las últimas transmisiones y el trabajo que estaba haciendo la GPU en el momento de perderse. El renderizador indicará cada dibujado, borrado, subida, conversión y pasada de renderizado que tuviese la memoria de la GPU (marcadores de búferes de AMD, puntos de control de Nvidia...) y añadirá la descripción de fallo del controlador si existe. Ralentizará un poco el renderizado. Esta opción hará efecto al ejecutar el contenido."
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_ES NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_ES NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_ES NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_ES NULL
+#define XEMU_FOG_CARRY_LABEL_ES NULL
+#define XEMU_FOG_CARRY_INFO_0_ES NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_ES "Copiar solo los vértices dibujados"
+#define XEMU_VK_REMAP_RANGE_INFO_0_ES "Vulkan: reempaqueta los atributos de vértices que no pueda leer la GPU tal cual en un búfer para cada dibujado. Si activas esta opción, solo se copiarán y asignarán los vértices que se encuentren entre el índice más bajo y el más alto del dibujado, si desactivas esta opción, se copiarán y asignarán todos los vértices a partir del primero, como se hacía normalmente. Driv3r pasa de 22 a 52 FPS. Los cambios se aplicarán inmediatamente."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_ES "Compensación de medio píxel"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_ES "Si la escala de resolución interna es superior a × 1, se moverán las esquinas de los primitivos 2D planos (interfaces, menús, imágenes y pasadas a pantalla completa...) que el juego haya situado a mitad de un píxel para que sus bordes cubran los píxeles que cubrirían a una escala de × 1: evitará los vacíos, bordes o líneas dobles en barras, bandas negras y otras imágenes alineadas a la pantalla. La textura en sí no cambiará. Si cambias esta opción, se compilarán shaders nuevos."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_ES "Muestreo 2D nativo"
@@ -15298,6 +15552,22 @@ struct retro_core_option_v2_definition option_defs_es[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_ES,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_ES,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_ES },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -15697,6 +15967,8 @@ struct retro_core_options_v2 options_es = {
 #define XEMU_VK_LOST_REPORT_INFO_0_FA NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_FA NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FA NULL
+#define XEMU_FOG_CARRY_LABEL_FA NULL
+#define XEMU_FOG_CARRY_INFO_0_FA NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_FA NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_FA NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_FA NULL
@@ -16334,6 +16606,22 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_FA,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_FA,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_FA },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -16733,6 +17021,8 @@ struct retro_core_options_v2 options_fa = {
 #define XEMU_VK_LOST_REPORT_INFO_0_FI NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_FI NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FI NULL
+#define XEMU_FOG_CARRY_LABEL_FI NULL
+#define XEMU_FOG_CARRY_INFO_0_FI NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_FI NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_FI NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_FI NULL
@@ -17370,6 +17660,22 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_FI,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_FI,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_FI },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -17769,6 +18075,8 @@ struct retro_core_options_v2 options_fi = {
 #define XEMU_VK_LOST_REPORT_INFO_0_FR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_FR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FR NULL
+#define XEMU_FOG_CARRY_LABEL_FR NULL
+#define XEMU_FOG_CARRY_INFO_0_FR NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_FR NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_FR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_FR "Décalage d'un demi-pixel"
@@ -18406,6 +18714,22 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_FR,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_FR,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_FR },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -18736,7 +19060,7 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_ASPECT_RATIO_LABEL_GA "Cóimheas Gné Croí"
 #define XEMU_ASPECT_RATIO_INFO_0_GA "An cruth ina dtaispeántar an íomhá. Is fearr é a fhágáil ar 'Auto', a leanann an cluiche: 16:9 nuair a bhíonn an consól socraithe ar scáileán leathan ('System Aspect Ratio' nó an deais) agus an cluiche á rindreáil i 16:9, nó nuair a bhíonn paiste scáileáin leathan (le 'Widescreen' nó '16-9' ina ainm) i bhfeidhm; 4:3 i gcásanna eile agus ar chóras Chihiro. Síneann an cóimheas 16:9 cluiche 4:3 amach chun a bheith ina scáileán leathan."
 #define XEMU_OVERSCAN_CROP_LABEL_GA "Bearr Ró-scanadh Ingearach"
-#define XEMU_OVERSCAN_CROP_INFO_0_GA "Tarraingíonn roinnt cluichí íomhá 448 líne laistigh de na 480 líne atá ag an Xbox, le barraí dubha os a cionn agus faoina bun. Déantar 16 líne as gach 480 líne a bhearradh go huathoibríoch ag barr agus ag bun na gcluichí atá ar liosta an chroí-chórais de chluichí den sórt sin, agus síntear an chuid eile go dtí an airde iomlán, agus an cóimheas gné á chaomhnú."
+#define XEMU_OVERSCAN_CROP_INFO_0_GA "Tarraingíonn roinnt cluichí íomhá 448 líne laistigh de na 480 líne atá ag an Xbox, le barraí dubha thuas agus thíos; bíonn íomhá níos cúinge ag cuid acu freisin, le barraí ar na taobhanna. Déantar na barraí a bhaint go huathoibríoch i gcás na gcluichí atá ar liosta an chroí-chórais, agus síntear an chuid eile chun an fráma iomlán a líonadh, agus an cóimheas gné á chaomhnú."
 #define XEMU_SURFACE_SCALE_LABEL_GA "Scála Réitigh Inmheánaigh (Atosaigh)"
 #define XEMU_SURFACE_SCALE_INFO_0_GA "Déanann sé scálú ar an réiteach inmheánach rindreála. Feabhsaíonn luachanna níos airde an caighdeán ach laghdaíonn siad an fheidhmíocht."
 #define OPTION_VAL_1_GA NULL
@@ -18782,7 +19106,7 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_PROF_S2T_LABEL_GA "Próifíleoir: Spriocanna Rindreála ar Iarraidh"
 #define XEMU_PROF_S2T_INFO_0_GA "Vulkan: liostaíonn an comhad próifíle na huigeachtaí atá suite sa chuimhne a ndéanann an cluiche rindreáil inti, ach nach dtarraingítear ón sprioc-rindreála sin (téann siad trí RAM ina ionad sin, rud atá mall); taispeántar gach cás uair amháin, mar aon leis an líon uaireanta a tharla sé, chomh maith le seoladh, formáid, méid agus *pitch* na huigeachta agus na sprice rindreála."
 #define XEMU_PROF_SURF_LABEL_GA "Próifíleoir: Íoslódálacha agus Uaslódálacha ar an Dromchla"
-#define XEMU_PROF_SURF_INFO_0_GA "Vulkan: liostaíonn an comhad próifíle na spriocanna rindreála a léadh ar ais isteach sa RAM agus a scríobhadh ar ais chuig an GPU — arna ndéanamh ag an gcuid den rindreálaí a d’iarr é sin — mar aon le seoladh, méid agus formáid gach sprioc rindreála. Áirítear ann freisin na spriocanna rindreála a baineadh amach, an chúis a baineadh amach iad, agus an sprioc a tháinig ina n-áit."
+#define XEMU_PROF_SURF_INFO_0_GA "Vulkan: liostaíonn an comhad próifíle na spriocanna rindreála a léadh ar ais isteach sa RAM agus a scríobhadh ar ais chuig an GPU — arna ndéanamh ag an gcuid den rindreálaí a d’iarr é — mar aon le seoladh, méid agus formáid gach sprioc rindreála. Chomh maith leis sin, na spriocanna rindreála a baineadh amach, agus an fáth agus an sprioc a tháinig ina n-áit, agus gach blit íomhá 2T (blit an GPU, NV09F): cóipeáilte ar an GPU ag an taifeach inmheánach, nó bealach an LAP ag 1x agus cén fáth."
 #define XEMU_PROF_PACING_LABEL_GA "Próifíleoir: Luas na bhFrámaí"
 #define XEMU_PROF_PACING_INFO_0_GA "Nuair a bhíonn an próifíleoir gníomhach, déanann an croí taifead ar am gach fráma a ghineann an cluiche agus gach fráma a sheoltar chuig RetroArch; áirítear leis seo líon na bhfrámaí cluiche nua a bhí i gceist i ngach cás, an t-am ar cuireadh tús leis an rith, agus an fad ama a caitheadh ​​ag fanacht leis an gcluiche agus leis an rindreálaí. Cuimsíonn an comhad próifíle histogramaí na n-eatramh, na heatraimh is faide, agus sonraí faoi gach fráma. Déantar taifead nuair a chuirtear an próifíleoir ar siúl."
 #define XEMU_PROF_HDD_LABEL_GA "Próifíleoir: Diosca Taisce Cluiche"
@@ -18805,6 +19129,8 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_VK_LOST_REPORT_INFO_0_GA "Má chailltear an GPU (VK_ERROR_DEVICE_LOST), scríobhtar an comhad system/xemu/xemu_device_lost.txt: ina sonraítear an glao a theip, na seoltaí deireanacha, agus an obair a bhí ar siúl ag an GPU tráth a cailleadh é. Marcálann an rindreálaí gach oibríocht líníochta, glanta, uaslódála, tiontaithe agus pas rindreála i gcuimhne an GPU (trí úsáid a bhaint as marcóirí maoláin AMD nó pointí seiceála Nvidia), agus cuireann sé síos ar an earráid de réir mar a sholáthraíonn an tiománaí é. Cuireann sé moill bheag ar an rindreáil. Cruthaítear an comhad seo nuair a thosaíonn an t-ábhar."
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_GA "Scipeáil Céimeanna Uigeachta Neamhghníomhacha"
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_GA "Níl uigeachtaí na gcéimeanna a bhfuil scáthaitheoir picteilíní an chluiche múchta ceangailte. Trí cheann a cheangal, is féidir leis an aithriseoir uigeacht a chóipeáil a fhorluíonn rud éigin a rindreáladh díreach ar ais chuig cuimhne an aoi agus fanacht leis an GPU, rud a dhéanann Carve ar bheagnach gach tarraingt (ó thart ar 20-30 fps go 50-65 fps gan teorainn). Tagann sé i bhfeidhm láithreach."
+#define XEMU_FOG_CARRY_LABEL_GA "Iompar Ceo"
+#define XEMU_FOG_CARRY_INFO_0_GA NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_GA "Cóipeáil Na Buaicphointí Tarraingthe Amháin"
 #define XEMU_VK_REMAP_RANGE_INFO_0_GA "Vulkan: tréithe veirteics nach féidir leis an GPU a léamh, ós rud é go ndéantar iad a athphacáil i maolán do gach oibríocht líníochta. Má bhíonn sé ar siúl, ní chóipeáiltear ach na veirteicseanna atá idir an t-innéacs is ísle agus an t-innéacs is airde den líníocht, agus leithdháiltear spás dóibh; má bhíonn sé múchta, cóipeáiltear gach veirteics ón gcéad cheann amach, mar a bhíodh roimhe seo. Chuaigh Driv3r ó thart ar 22 go 52 fps. Tagann an t-athrú i bhfeidhm láithreach."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_GA "Fritháireamh Leathphixel"
@@ -19442,6 +19768,22 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_GA,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_GA,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_GA },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -19841,6 +20183,8 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_VK_LOST_REPORT_INFO_0_GL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_GL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_GL NULL
+#define XEMU_FOG_CARRY_LABEL_GL NULL
+#define XEMU_FOG_CARRY_INFO_0_GL NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_GL NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_GL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_GL NULL
@@ -20478,6 +20822,22 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_GL,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_GL,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_GL },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -20877,6 +21237,8 @@ struct retro_core_options_v2 options_gl = {
 #define XEMU_VK_LOST_REPORT_INFO_0_HE NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_HE NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HE NULL
+#define XEMU_FOG_CARRY_LABEL_HE NULL
+#define XEMU_FOG_CARRY_INFO_0_HE NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_HE NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_HE NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_HE NULL
@@ -21514,6 +21876,22 @@ struct retro_core_option_v2_definition option_defs_he[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_HE,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_HE,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_HE },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -21913,6 +22291,8 @@ struct retro_core_options_v2 options_he = {
 #define XEMU_VK_LOST_REPORT_INFO_0_HR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_HR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HR NULL
+#define XEMU_FOG_CARRY_LABEL_HR NULL
+#define XEMU_FOG_CARRY_INFO_0_HR NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_HR NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_HR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_HR NULL
@@ -22550,6 +22930,22 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_HR,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_HR,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_HR },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -22949,6 +23345,8 @@ struct retro_core_options_v2 options_hr = {
 #define XEMU_VK_LOST_REPORT_INFO_0_HU NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_HU NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HU NULL
+#define XEMU_FOG_CARRY_LABEL_HU NULL
+#define XEMU_FOG_CARRY_INFO_0_HU NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_HU NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_HU NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_HU NULL
@@ -23586,6 +23984,22 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_HU,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_HU,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_HU },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -23985,6 +24399,8 @@ struct retro_core_options_v2 options_hu = {
 #define XEMU_VK_LOST_REPORT_INFO_0_ID NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_ID NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_ID NULL
+#define XEMU_FOG_CARRY_LABEL_ID NULL
+#define XEMU_FOG_CARRY_INFO_0_ID NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_ID NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_ID NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_ID NULL
@@ -24622,6 +25038,22 @@ struct retro_core_option_v2_definition option_defs_id[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_ID,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_ID,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_ID },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -25021,6 +25453,8 @@ struct retro_core_options_v2 options_id = {
 #define XEMU_VK_LOST_REPORT_INFO_0_IT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_IT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_IT NULL
+#define XEMU_FOG_CARRY_LABEL_IT NULL
+#define XEMU_FOG_CARRY_INFO_0_IT NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_IT NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_IT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_IT NULL
@@ -25658,6 +26092,22 @@ struct retro_core_option_v2_definition option_defs_it[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_IT,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_IT,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_IT },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -26057,6 +26507,8 @@ struct retro_core_options_v2 options_it = {
 #define XEMU_VK_LOST_REPORT_INFO_0_JA NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_JA NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_JA NULL
+#define XEMU_FOG_CARRY_LABEL_JA NULL
+#define XEMU_FOG_CARRY_INFO_0_JA NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_JA NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_JA NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_JA NULL
@@ -26694,6 +27146,22 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_JA,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_JA,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_JA },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -27093,6 +27561,8 @@ struct retro_core_options_v2 options_ja = {
 #define XEMU_VK_LOST_REPORT_INFO_0_KO NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_KO NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_KO NULL
+#define XEMU_FOG_CARRY_LABEL_KO NULL
+#define XEMU_FOG_CARRY_INFO_0_KO NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_KO NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_KO NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_KO NULL
@@ -27730,6 +28200,22 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_KO,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_KO,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_KO },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -28129,6 +28615,8 @@ struct retro_core_options_v2 options_ko = {
 #define XEMU_VK_LOST_REPORT_INFO_0_NL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_NL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_NL NULL
+#define XEMU_FOG_CARRY_LABEL_NL NULL
+#define XEMU_FOG_CARRY_INFO_0_NL NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_NL NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_NL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_NL NULL
@@ -28766,6 +29254,22 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_NL,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_NL,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_NL },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -29165,6 +29669,8 @@ struct retro_core_options_v2 options_nl = {
 #define XEMU_VK_LOST_REPORT_INFO_0_NO NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_NO NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_NO NULL
+#define XEMU_FOG_CARRY_LABEL_NO NULL
+#define XEMU_FOG_CARRY_INFO_0_NO NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_NO NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_NO NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_NO NULL
@@ -29802,6 +30308,22 @@ struct retro_core_option_v2_definition option_defs_no[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_NO,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_NO,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_NO },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -30201,6 +30723,8 @@ struct retro_core_options_v2 options_no = {
 #define XEMU_VK_LOST_REPORT_INFO_0_OR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_OR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_OR NULL
+#define XEMU_FOG_CARRY_LABEL_OR NULL
+#define XEMU_FOG_CARRY_INFO_0_OR NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_OR NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_OR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_OR NULL
@@ -30838,6 +31362,22 @@ struct retro_core_option_v2_definition option_defs_or[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_OR,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_OR,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_OR },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -31237,6 +31777,8 @@ struct retro_core_options_v2 options_or = {
 #define XEMU_VK_LOST_REPORT_INFO_0_PL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_PL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PL NULL
+#define XEMU_FOG_CARRY_LABEL_PL NULL
+#define XEMU_FOG_CARRY_INFO_0_PL NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_PL NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_PL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_PL NULL
@@ -31874,6 +32416,22 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_PL,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_PL,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_PL },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -32273,6 +32831,8 @@ struct retro_core_options_v2 options_pl = {
 #define XEMU_VK_LOST_REPORT_INFO_0_PT_BR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_BR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_BR NULL
+#define XEMU_FOG_CARRY_LABEL_PT_BR NULL
+#define XEMU_FOG_CARRY_INFO_0_PT_BR NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_PT_BR NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_PT_BR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_PT_BR NULL
@@ -32910,6 +33470,22 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_PT_BR,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_PT_BR,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_PT_BR },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -33309,6 +33885,8 @@ struct retro_core_options_v2 options_pt_br = {
 #define XEMU_VK_LOST_REPORT_INFO_0_PT_PT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_PT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_PT NULL
+#define XEMU_FOG_CARRY_LABEL_PT_PT NULL
+#define XEMU_FOG_CARRY_INFO_0_PT_PT NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_PT_PT NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_PT_PT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_PT_PT NULL
@@ -33946,6 +34524,22 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_PT_PT,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_PT_PT,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_PT_PT },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -34345,6 +34939,8 @@ struct retro_core_options_v2 options_pt_pt = {
 #define XEMU_VK_LOST_REPORT_INFO_0_RU NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_RU NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_RU NULL
+#define XEMU_FOG_CARRY_LABEL_RU NULL
+#define XEMU_FOG_CARRY_INFO_0_RU NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_RU NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_RU NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_RU NULL
@@ -34982,6 +35578,22 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_RU,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_RU,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_RU },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -35264,11 +35876,11 @@ struct retro_core_options_v2 options_ru = {
 /* RETRO_LANGUAGE_SK */
 
 #define CATEGORY_SYSTEM_LABEL_SK "Systém (reštart)"
-#define CATEGORY_SYSTEM_INFO_0_SK NULL
+#define CATEGORY_SYSTEM_INFO_0_SK "Samotný stroj: pamäť, sieť, štart a jazyk. Prevezme sa pri spustení obsahu (Orezať HDD pri zatvorení pri jeho zatvorení)."
 #define CATEGORY_VIDEO_LABEL_SK NULL
 #define CATEGORY_VIDEO_INFO_0_SK "Nastavenia vykresľovania videa."
 #define CATEGORY_DEBUG_LABEL_SK "Ladenie"
-#define CATEGORY_DEBUG_INFO_0_SK NULL
+#define CATEGORY_DEBUG_INFO_0_SK "Profiler a prepínače na zistenie, čo hru spomaľuje alebo rozbíja: rýchle cesty CPU a GPU a detaily renderera. Inak je najlepšie nechať ich tak."
 #define CATEGORY_AUDIO_LABEL_SK "Zvuk"
 #define CATEGORY_AUDIO_INFO_0_SK "Nastavenia emulácie zvuku."
 #define CATEGORY_CONTROLS_LABEL_SK "Ovládanie"
@@ -35285,7 +35897,7 @@ struct retro_core_options_v2 options_ru = {
 #define XEMU_SKIP_BOOT_ANIM_LABEL_SK "Preskočiť úvodnú animáciu"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_SK "Preskočí úvodnú animáciu Xboxu."
 #define XEMU_LANGUAGE_LABEL_SK "Jazyk systému"
-#define XEMU_LANGUAGE_INFO_0_SK NULL
+#define XEMU_LANGUAGE_INFO_0_SK "Jazyk, ktorý nastavenia konzoly dávajú hrám, namiesto nastavenia dashboardu. Auto je jazyk RetroArchu, ak ho Xbox má, inak angličtina."
 #define OPTION_VAL_AUTO_SK NULL
 #define OPTION_VAL_ENGLISH_SK "Angličtina"
 #define OPTION_VAL_JAPANESE_SK "Japončina"
@@ -35297,22 +35909,22 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_CHINESE_SK "Čínština"
 #define OPTION_VAL_PORTUGUESE_SK "Portugalčina"
 #define XEMU_HDD_TRIM_LABEL_SK "Orezať HDD pri zatvorení"
-#define XEMU_HDD_TRIM_INFO_0_SK NULL
+#define XEMU_HDD_TRIM_INFO_0_SK "Pri zatvorení obsahu vyprázdni cache oddiely X, Y a Z spoločného obrazu pevného disku (xbox_hdd.qcow2) a prepíše ho bez nevyužitého miesta, takže súbor sa zmenší. Hry si cache držia vo vlastných obrazoch (system/xemu/cache) a tieto oddiely už nepoužívajú; tých sa to netýka: cache hry sa vymaže odstránením jej súboru tam. Uložené hry na E: a F: ostávajú. Na chvíľu potrebuje toľko voľného miesta, koľko dát má obraz. Preskočí sa, kým obraz obsahuje uložený stav. Vykoná sa pri zatvorení obsahu, nie pri jeho ďalšom spustení."
 #define XEMU_RENDERER_LABEL_SK "Grafické API (reštart)"
 #define XEMU_RENDERER_INFO_0_SK "Renderer, ktorým sa kreslí emulované GPU. Vulkan je predvolený; OpenGL je záloha pre ovládače, kde Vulkan nefunguje správne. Prejaví sa po reštarte RetroArchu. Android vždy používa Vulkan, macOS vždy OpenGL."
 #define OPTION_VAL_VULKAN_SK NULL
 #define OPTION_VAL_OPENGL_SK NULL
-#define XEMU_ASYNC_PIPELINES_LABEL_SK NULL
-#define XEMU_ASYNC_PIPELINES_INFO_0_SK NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_SK "Asynchrónne pipeline (Vulkan)"
+#define XEMU_ASYNC_PIPELINES_INFO_0_SK "Vykresľovania, ktorých shadery alebo pipeline sa ešte kompilujú, sa preskočia namiesto čakania na ne. Odstráni väčšinu zasekávania pri prvom zobrazení, objekty sa objavia o niečo neskôr. Pri prvom spustení hry môže niečo, čo kreslí len raz, chýbať alebo byť nesprávne; od ďalšieho spustenia sa to, čo už bolo skompilované, použije hneď. Vyžaduje knižnice pipeline z Rýchlych ciest Vulkanu."
 #define XEMU_VIDEO_ASPECT_LABEL_SK "Systémový pomer strán (reštart)"
-#define XEMU_VIDEO_ASPECT_INFO_0_SK NULL
+#define XEMU_VIDEO_ASPECT_INFO_0_SK "Tvar displeja, ktorý video nastavenia konzoly hlásia hrám, namiesto nastavenia dashboardu. Pri 16:9 bežia hry, ktoré podporujú širokouhlý obraz, širokouhlo; pri 4:3 bežia v 4:3. Nastav ho podľa tvaru svojho displeja. Letterbox je 4:3 dashboardu so širokouhlými hrami v letterboxe."
 #define OPTION_VAL_4_3_SK NULL
 #define OPTION_VAL_16_9_SK NULL
 #define OPTION_VAL_LETTERBOX_SK NULL
 #define XEMU_ASPECT_RATIO_LABEL_SK "Pomer strán jadra"
 #define XEMU_ASPECT_RATIO_INFO_0_SK "Pomer strán obrazu. Odporúča sa ponechať možnosť Automaticky, ktorá sa riadi hrou. Pomer 16:9 použije, ak je konzola nastavená na širokouhlý obraz (v nastavení pomeru strán systému alebo v ponuke konzoly) a hra sa vykresľuje v pomere 16:9, alebo ak je zapnutá širokouhlá úprava (s názvom obsahujúcim Widescreen alebo 16-9). Inak použije 4:3, rovnako ako na konzole Chihiro. Voľba 16:9 roztiahne hru s pomerom 4:3 na širokouhlý obraz."
 #define XEMU_OVERSCAN_CROP_LABEL_SK "Orezať vertikálny overscan"
-#define XEMU_OVERSCAN_CROP_INFO_0_SK "Niektoré hry kreslia 448-riadkový obraz vnútri 480 riadkov Xboxu, s čiernymi pruhmi hore a dole. Auto oreže 16 zo 480 riadkov hore aj dole v hrách zo zoznamu takých hier v jadre a zvyšok roztiahne na celú výšku so zachovaním pomeru strán."
+#define XEMU_OVERSCAN_CROP_INFO_0_SK NULL
 #define XEMU_SURFACE_SCALE_LABEL_SK "Mierka interného rozlíšenia (reštart)"
 #define XEMU_SURFACE_SCALE_INFO_0_SK "Škáluje interné rozlíšenie vykresľovania. Vyššie hodnoty zlepšujú kvalitu, ale znižujú výkon."
 #define OPTION_VAL_1_SK NULL
@@ -35325,13 +35937,13 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_8_SK NULL
 #define OPTION_VAL_9_SK NULL
 #define OPTION_VAL_10_SK NULL
-#define XEMU_SCALE_THRESHOLD_LABEL_SK NULL
-#define XEMU_SCALE_THRESHOLD_INFO_0_SK NULL
+#define XEMU_SCALE_THRESHOLD_LABEL_SK "Prah upscalovania"
+#define XEMU_SCALE_THRESHOLD_INFO_0_SK "Pri Mierke interného rozlíšenia nad 1x sa vykresľovacie ciele, ktorých väčšia strana je najviac takáto veľká, kreslia v 1x. Malé buffery, napríklad prechody bloom, žiary alebo odrazov, potom zodpovedajú pôvodnému vzhľadu a nemenia sa na ostré hranaté artefakty. Len Vulkan. Zmena znova vytvorí vykresľovacie ciele."
 #define XEMU_TEXTURE_UPSCALING_LABEL_SK "Filtrovanie textúr"
-#define XEMU_TEXTURE_UPSCALING_INFO_0_SK NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_SK "Ako sa filtrujú textúry pri akejkoľvek Mierke interného rozlíšenia. „Auto“ použije filter, ktorý si hra vyžiada. „Najbližší sused“ číta každú textúru bez filtrovania, zväčšenú aj zmenšenú (mipmapy ostávajú), okrem vlastných vykresľovacích cieľov hry (bloom, rozmazanie, 3D obraz): testovací prepínač na odlíšenie artefaktov spôsobených bilineárnym vzorkovaním, napríklad na okrajoch textúr, od ostatných. Len Vulkan."
 #define OPTION_VAL_NEAREST_SK "Najbližší sused"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_SK "Anizotropné filtrovanie"
-#define XEMU_ANISOTROPIC_FILTERING_INFO_0_SK NULL
+#define XEMU_ANISOTROPIC_FILTERING_INFO_0_SK "Najmenšie anizotropné filtrovanie, ktoré dostanú plynulo filtrované textúry hry; udržiava ostré textúry pod uhlom. Natívne ponechá vlastné nastavenie hry, ktoré je pri väčšine hier pre Xbox žiadne."
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_SK "Natívne"
 #define OPTION_VAL_2_XEMU_ANISOTROPIC_FILTERING_SK NULL
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SK NULL
@@ -35339,54 +35951,56 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_16_SK NULL
 #define XEMU_AUDIO_THREAD_LABEL_SK "Zvukové vlákno (reštart)"
 #define XEMU_AUDIO_THREAD_INFO_0_SK "Odovzdáva zvuk zvukovému vláknu RetroArchu tak, ako ho APU mixuje, ako ho prehráva samostatný xemu, namiesto dávky na každú snímku: zvuk pokračuje, aj keď sa snímky zastavia, napríklad počas kompilácie shaderov. Verzie RetroArchu spred novembra 2026 s ním spomaľujú menu, keď je Snímková frekvencia ponuky (Frame Throttle) nastavená na Frekvencia displeja; tam ju nastavte na Frekvencia obsahu."
-#define XEMU_USE_DSP_LABEL_SK NULL
-#define XEMU_USE_DSP_INFO_0_SK NULL
+#define XEMU_USE_DSP_LABEL_SK "Emulácia APU DSP"
+#define XEMU_USE_DSP_INFO_0_SK "Emuluje DSP čipu APU, ktorý prehráva efekty hier, dozvuk a veľkú časť ich hudby: bez neho je zvuk plochý. Prejaví sa hneď."
 #define XEMU_DSP_JIT_LABEL_SK NULL
-#define XEMU_DSP_JIT_INFO_0_SK NULL
+#define XEMU_DSP_JIT_INFO_0_SK "Spúšťa programy Emulácie APU DSP ako skompilovaný kód namiesto ich interpretácie: rýchlejšie, ako DSP JIT samostatného xemu. Robí niečo len so zapnutou Emuláciou APU DSP. Prejaví sa hneď."
 #define XEMU_HRTF_LABEL_SK NULL
 #define XEMU_HRTF_INFO_0_SK "Umiestňuje 3D hlasy hier, ktoré ich používajú, pomocou funkcií prenosu vzhľadom na hlavu, ako na konzole, pre slúchadlá a stereo reproduktory."
 #define XEMU_VP_WORKERS_LABEL_SK "Vlákna hlasového procesora (reštart)"
 #define XEMU_VP_WORKERS_INFO_0_SK "Vlákna, na ktorých zvukový hlasový procesor mixuje hlasy. Auto použije jedno na každé jadro procesora."
 #define XEMU_MSPF_OVERLAY_LABEL_SK NULL
-#define XEMU_MSPF_OVERLAY_INFO_0_SK NULL
+#define XEMU_MSPF_OVERLAY_INFO_0_SK "Zobrazuje svoje riadky v ľavom hornom rohu. FPS: snímky za sekundu, ktoré hra zobrazuje, ako vo video debug overlayi samostatného xemu, za posledných 60 snímok. GPU: snímková frekvencia, ktorú by hra mohla dosiahnuť podľa času vykreslenia snímky (MSPF samostatného xemu), priemer za posledných 60 snímok, aktualizovaný každých 20 snímok; platí len vtedy, keď hru obmedzuje GPU. NV2A IDLE: podiel času od zapnutia profilera, keď GPU vlákno čakalo, kým mu hra pošle prácu; vysoká hodnota pri snímkovej frekvencii pod cieľom hry znamená, že hru obmedzuje CPU. DRAW: počet volaní vykresľovania na snímku hry, priemer za 20 snímok. F10 na klávesnici profiler zapína a vypína a pri každom zapnutí NV2A IDLE začína odznova. Ak je zapnutá niektorá z volieb Profiler nižšie, vypnutie profilera zapíše súbor do system/xemu/<commit> <hra>.txt (rovnaký beh ho znova prepíše): verziu jadra, hru, nastavenia dôležité pre rýchlosť a priemerné FPS, GPU, NV2A IDLE a vykresľovania na snímku z behu, potom to, čo pridajú tieto voľby. Ak nie je zapnutá žiadna, je len overlay a žiadny súbor. Kým je zapnutý, jadro tiež každých 300 behov zapisuje do logu RetroArchu, ako sa zarovnali snímky hosťa a behy frontendu. Prejaví sa hneď."
 #define XEMU_PROF_VCPU_LABEL_SK NULL
-#define XEMU_PROF_VCPU_INFO_0_SK NULL
+#define XEMU_PROF_VCPU_INFO_0_SK "Windows: so zapnutým profilerom jadro vzorkuje, kde emulácia CPU trávi čas (mierne ju to spomalí), a po vypnutí zapíše podiely do logu RetroArchu a každú vzorku do súboru profilu. Načíta sa pri zapnutí profilera."
 #define XEMU_PROF_PFIFO_LABEL_SK NULL
-#define XEMU_PROF_PFIFO_INFO_0_SK NULL
-#define XEMU_PROF_COUNTERS_LABEL_SK NULL
-#define XEMU_PROF_COUNTERS_INFO_0_SK NULL
-#define XEMU_PROF_S2T_LABEL_SK NULL
-#define XEMU_PROF_S2T_INFO_0_SK NULL
-#define XEMU_PROF_SURF_LABEL_SK NULL
+#define XEMU_PROF_PFIFO_INFO_0_SK "Windows: so zapnutým profilerom sa popri emulácii CPU vzorkuje aj GPU vlákno (pushbuffer a renderer) a súbor profilu dostane jeho sekciu za sekciou CPU: kde trávi čas a na čo čaká. Načíta sa pri zapnutí profilera."
+#define XEMU_PROF_COUNTERS_LABEL_SK "Profiler: Počítadlá renderera"
+#define XEMU_PROF_COUNTERS_INFO_0_SK "Súbor profilu končí počítadlami renderera za sekundu počas behu: vykresľovania, väzby pipeline a shaderov, nahrávania textúr, sťahovania povrchov, synchronizácie s GPU hostiteľa a ich dôvody."
+#define XEMU_PROF_S2T_LABEL_SK "Profiler: Nezachytené vykresľovacie ciele"
+#define XEMU_PROF_S2T_INFO_0_SK "Vulkan: súbor profilu vypíše textúry, ktoré ležia v pamäti, do ktorej hra vykresľuje, ale nie sú prevzaté z tohto vykresľovacieho cieľa (idú namiesto toho cez RAM, čo je pomalé), každý prípad raz s počtom a s adresou, formátom, veľkosťou a pitchom textúry aj vykresľovacieho cieľa."
+#define XEMU_PROF_SURF_LABEL_SK "Profiler: Sťahovania a nahrávania povrchov"
 #define XEMU_PROF_SURF_INFO_0_SK NULL
-#define XEMU_PROF_PACING_LABEL_SK NULL
-#define XEMU_PROF_PACING_INFO_0_SK NULL
-#define XEMU_PROF_HDD_LABEL_SK NULL
-#define XEMU_PROF_HDD_INFO_0_SK NULL
-#define XEMU_CPU_BOOST_LABEL_SK NULL
-#define XEMU_CPU_BOOST_INFO_0_SK NULL
-#define XEMU_HARD_FPU_LABEL_SK NULL
-#define XEMU_HARD_FPU_INFO_0_SK NULL
+#define XEMU_PROF_PACING_LABEL_SK "Profiler: Časovanie snímok"
+#define XEMU_PROF_PACING_INFO_0_SK "So zapnutým profilerom jadro zaznamenáva čas každej snímky, ktorú hra prepne, a každej snímky, ktorú odovzdá RetroArchu, s počtom nových herných snímok, ktoré každá ukázala, kedy začal jej beh a ako dlho čakala na hru a renderer. Súbor profilu dostane histogramy intervalov, najdlhšie intervaly a každú snímku. Načíta sa pri zapnutí profilera."
+#define XEMU_PROF_HDD_LABEL_SK "Profiler: Disk s cache hier"
+#define XEMU_PROF_HDD_INFO_0_SK "Súbor profilu končí tým, čo hra počas behu robila so svojimi cache oddielmi X, Y a Z, v MB pre každý: čítané, čítané tam, kde jej cache obraz nič neobsahuje (nikdy nezapísané, ako keď hra nenájde cache, ktorú predtým zapísala), zapísané a vynulované."
+#define XEMU_CPU_BOOST_LABEL_SK "Zrýchlenie CPU (reštart)"
+#define XEMU_CPU_BOOST_INFO_0_SK "Rýchlejšie cesty pre hosťovské CPU a zvukový procesor: natívne SSE a širšia vyrovnávacia pamäť skokov. Ak sa hra správa zle, vypni ho. Prevezme sa pri spustení obsahu."
+#define XEMU_HARD_FPU_LABEL_SK "Hardvérová emulácia FPU (reštart)"
+#define XEMU_HARD_FPU_INFO_0_SK "Na emuláciu x87 použije FPU hostiteľa. Rýchlejšie, ale môže mať drobné nepresnosti. Prevezme sa pri spustení obsahu."
 #define XEMU_VK_FAST_PATHS_LABEL_SK "Rýchle cesty Vulkanu (reštart)"
-#define XEMU_VK_FAST_PATHS_INFO_0_SK NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_SK "Zatiaľ potvrdené len na grafických kartách Nvidia, na AMD nefunguje. Ovplyvňuje rýchlosť kompilácie shaderov vo Vulkane. „Všetko“ je najrýchlejšie, ale niektoré hry môže zhodiť. „Auto“ je Žiadne na grafických kartách AMD a Všetko na ostatných."
 #define OPTION_VAL_ALL_SK "Všetko"
 #define OPTION_VAL_NO_GPL_SK "Bez knižníc pipeline"
 #define OPTION_VAL_NO_DYN_SK "Bez dynamických stavov"
 #define OPTION_VAL_NONE_SK "Žiadne"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_SK NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_SK NULL
-#define OPTION_VAL_OWN_SK NULL
-#define OPTION_VAL_FRONTEND_SK NULL
-#define XEMU_VK_LOST_REPORT_LABEL_SK NULL
-#define XEMU_VK_LOST_REPORT_INFO_0_SK NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SK NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SK NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_SK NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_SK NULL
+#define XEMU_VK_RENDERER_QUEUE_LABEL_SK "Vulkan: Rad renderera (reštart)"
+#define XEMU_VK_RENDERER_QUEUE_INFO_0_SK "Kam renderer odosiela svoju prácu pre GPU, keď má GPU druhý rad v rodine radov RetroArchu. „Vlastný“ použije tento druhý rad, takže renderer nečaká, kým RetroArch zobrazuje. „RetroArchu“ zdieľa rad RetroArchu, pre nástroje na zachytenie snímky (RenderDoc), ktoré nemusia zvládať dva rady. Prevezme sa pri spustení obsahu."
+#define OPTION_VAL_OWN_SK "Vlastný"
+#define OPTION_VAL_FRONTEND_SK "RetroArchu"
+#define XEMU_VK_LOST_REPORT_LABEL_SK "Vulkan: Hlásenie o strate zariadenia (reštart)"
+#define XEMU_VK_LOST_REPORT_INFO_0_SK "Keď sa GPU stratí (VK_ERROR_DEVICE_LOST), zapíše system/xemu/xemu_device_lost.txt: volanie, ktoré zlyhalo, posledné odoslania a prácu, ktorú GPU robilo, keď sa stratilo. Renderer na to označuje v pamäti GPU každé vykresľovanie, mazanie, nahrávanie, konverziu a vykresľovací prechod (buffer markery AMD, checkpointy Nvidia) a pridá popis chyby od ovládača, ak ho má. Mierne spomaľuje vykresľovanie. Prevezme sa pri spustení obsahu."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SK "Preskakovať neaktívne stupne textúr"
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SK "Textúry stupňov, ktoré pixelový shader hry vypol, sa neviažu. Naviazanie takej textúry môže emulátor prinútiť skopírovať textúru, ktorá sa prekrýva s niečím práve vykresleným, späť do pamäte hosťa a čakať na GPU, čo Carve robí takmer pri každom vykresľovaní (z približne 20-30 fps na 50-65 fps bez obmedzenia). Prejaví sa hneď."
+#define XEMU_FOG_CARRY_LABEL_SK NULL
+#define XEMU_FOG_CARRY_INFO_0_SK NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_SK "Kopírovať len vykreslené vrcholy"
+#define XEMU_VK_REMAP_RANGE_INFO_0_SK "Vulkan: atribúty vrcholov, ktoré GPU nedokáže čítať tak, ako sú, sa pri každom vykresľovaní prebalia do buffera. Zapnuté skopíruje a vyhradí miesto len pre vrcholy medzi najnižším a najvyšším indexom vykresľovania; vypnuté pre každý vrchol od prvého, ako doteraz. Driv3r stúpol z približne 22 na 52 fps. Prejaví sa hneď."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_SK "Posun o pol pixela"
-#define XEMU_HALF_PIXEL_OFFSET_INFO_0_SK NULL
-#define XEMU_NATIVE_2D_SAMPLING_LABEL_SK NULL
-#define XEMU_NATIVE_2D_SAMPLING_INFO_0_SK NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_SK "Pri Mierke interného rozlíšenia nad 1x sa rohy plochých 2D primitív (UI, ponuky, celoobrazovkové obrázky a prechody), ktoré hra umiestnila na polovicu pixelu, posunú tak, aby ich okraje pokryli tie pixely, ktoré pokrývajú v 1x: žiadne tenké švy, medzery ani zdvojené čiary pri pruhoch, letterboxoch a obrázkoch zarovnaných s obrazovkou. Textúra ostáva, kde je. Zmena skompiluje nové shadery."
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_SK "Natívne 2D vzorkovanie"
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_SK "Pri Mierke interného rozlíšenia nad 1x čítajú ploché neotočené 2D vykresľovania (UI, ponuky, text, celoobrazovkové obrázky) svoje textúry v strede pôvodného pixelu 1x, takže ukazujú texely, ktoré hra ukazuje v 1x: žiadny text posunutý o pol pixelu, žiadne susedné obrázky atlasu textúr presakujúce do okrajov. Vlastné vykresľovacie ciele hry a aditívne miešané efekty (oslnenie, svetlá) sa čítajú tak, ako hra žiada. Zmena skompiluje nové shadery."
 #define XEMU_RUMBLE_P1_LABEL_SK "Vibrácie (hráč 1)"
 #define XEMU_RUMBLE_P1_INFO_0_SK "Gamepad hráča 1 vibruje z hier pre Xbox aj zo spätnej väzby pretekárskych hier Chihiro. Vypnuté: ani jedno."
 #define XEMU_RUMBLE_P2_LABEL_SK "Vibrácie (hráč 2)"
@@ -36018,6 +36632,22 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_SK,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_SK,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_SK },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -36417,6 +37047,8 @@ struct retro_core_options_v2 options_sk = {
 #define XEMU_VK_LOST_REPORT_INFO_0_SR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_SR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SR NULL
+#define XEMU_FOG_CARRY_LABEL_SR NULL
+#define XEMU_FOG_CARRY_INFO_0_SR NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_SR NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_SR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_SR NULL
@@ -37054,6 +37686,22 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_SR,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_SR,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_SR },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -37369,13 +38017,13 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_CHINESE_SV "Kinesiska"
 #define OPTION_VAL_PORTUGUESE_SV "Portugisiska"
 #define XEMU_HDD_TRIM_LABEL_SV "Trimma hårddisken vid stängning"
-#define XEMU_HDD_TRIM_INFO_0_SV NULL
+#define XEMU_HDD_TRIM_INFO_0_SV "När innehållet stängs töms cachepartitionerna X, Y och Z i den gemensamma hårddiskavbildningen (xbox_hdd.qcow2), som sedan skrivs om utan oanvänt utrymme så att filen blir mindre. Spel använder numera egna avbildningar för cache (system/xemu/cache) och inte dessa partitioner; de påverkas inte. En spelcache rensas genom att dess fil tas bort där. Sparfilerna på E: och F: lämnas kvar. Kräver tillfälligt lika mycket ledigt utrymme som avbildningens data. Hoppas över om avbildningen innehåller ett sparat tillstånd. Körs när innehållet stängs, inte vid nästa start."
 #define XEMU_RENDERER_LABEL_SV "Grafik-API (omstart)"
 #define XEMU_RENDERER_INFO_0_SV "Den renderare som används för den emulerade GPU:n. Vulkan är standard; OpenGL används när Vulkan inte fungerar korrekt med grafikdrivrutinen. Ändringen börjar gälla när RetroArch har startats om. Android använder alltid Vulkan och macOS alltid OpenGL."
 #define OPTION_VAL_VULKAN_SV NULL
 #define OPTION_VAL_OPENGL_SV NULL
-#define XEMU_ASYNC_PIPELINES_LABEL_SV NULL
-#define XEMU_ASYNC_PIPELINES_INFO_0_SV NULL
+#define XEMU_ASYNC_PIPELINES_LABEL_SV "Asynkrona pipelines (Vulkan)"
+#define XEMU_ASYNC_PIPELINES_INFO_0_SV "Ritningar vars skuggare eller pipelines fortfarande kompileras hoppas över i stället för att invänta dem. Det minskar de flesta hack vid första körningen, men objekt visas något senare. Vid första spelstarten kan något som bara ritas en gång saknas eller se fel ut; vid nästa start används redan kompilerade delar direkt. Kräver pipelinebiblioteken för Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_SV "Systemets bildförhållande (starta om)"
 #define XEMU_VIDEO_ASPECT_INFO_0_SV "Det bildformat som konsolens videoinställningar rapporterar till spel, i stället för instrumentpanelens inställning. Vid 16:9 körs spel med stöd för bredbild i bredbild; vid 4:3 körs de i 4:3. Ställ in det på din bildskärms bildformat. Letterbox är instrumentpanelens 4:3 med bredbildsspel i letterbox-format."
 #define OPTION_VAL_4_3_SV NULL
@@ -37384,7 +38032,7 @@ struct retro_core_options_v2 options_sr = {
 #define XEMU_ASPECT_RATIO_LABEL_SV "Kärnspecifikt bildformat"
 #define XEMU_ASPECT_RATIO_INFO_0_SV "Bildformatet. Låt helst Automatiskt vara valt. Då följer inställningen spelet. 16:9 används om konsolen är inställd på bredbild (Systemets bildförhållande eller instrumentpanelen) och spelet renderas i 16:9. Detsamma gäller när en bredbildskorrigering (Widescreen eller 16-9 i namnet) är aktiverad. Annars används 4:3, även på Chihiro. 16:9 sträcker ut ett 4:3-spel till bredbild."
 #define XEMU_OVERSCAN_CROP_LABEL_SV "Beskär vertikal överskanning"
-#define XEMU_OVERSCAN_CROP_INFO_0_SV "Vissa spel renderar en bild på 448 linjer inom Xboxens 480 linjer, med svarta fält upptill och nedtill. Funktionen beskär automatiskt 16 av de 480 linjerna – både upptill och nedtill – för spel som finns med på kärnans lista över sådana titlar, och sträcker sedan ut resten till full höjd samtidigt som bildförhållandet bevaras."
+#define XEMU_OVERSCAN_CROP_INFO_0_SV NULL
 #define XEMU_SURFACE_SCALE_LABEL_SV "Intern upplösningsskala (starta om)"
 #define XEMU_SURFACE_SCALE_INFO_0_SV "Skalar den interna renderingsupplösningen. Högre värden förbättrar kvaliteten men minskar prestandan."
 #define OPTION_VAL_1_SV NULL
@@ -37397,13 +38045,13 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_8_SV NULL
 #define OPTION_VAL_9_SV NULL
 #define OPTION_VAL_10_SV NULL
-#define XEMU_SCALE_THRESHOLD_LABEL_SV NULL
-#define XEMU_SCALE_THRESHOLD_INFO_0_SV NULL
+#define XEMU_SCALE_THRESHOLD_LABEL_SV "Gräns för uppskalning"
+#define XEMU_SCALE_THRESHOLD_INFO_0_SV "Om den interna upplösningsskalan är högre än 1x ritas renderingsmål vars längsta sida är högst den här storleken i 1x. Små buffertar, till exempel för blomning, sken eller reflektioner, behåller då originalutseendet i stället för att bli skarpa och kantiga. Endast Vulkan. Om värdet ändras byggs renderingsmålen om."
 #define XEMU_TEXTURE_UPSCALING_LABEL_SV "Texturfiltrering"
-#define XEMU_TEXTURE_UPSCALING_INFO_0_SV NULL
+#define XEMU_TEXTURE_UPSCALING_INFO_0_SV "Så filtreras texturer vid alla interna upplösningsskalor. ”Auto” använder filtret som spelet begär. ”Närmaste granne” läser varje textur utan filtrering vid både förstoring och förminskning (mipmappar används fortfarande), utom spelets egna renderingsmål (blomning, oskärpa och 3D-bilden). Det är ett testläge för att skilja artefakter från bilinjär samplning, till exempel vid texturkanter, från andra artefakter. Endast Vulkan."
 #define OPTION_VAL_NEAREST_SV "Närmsta granne"
 #define XEMU_ANISOTROPIC_FILTERING_LABEL_SV "Anisotropisk filtrering"
-#define XEMU_ANISOTROPIC_FILTERING_INFO_0_SV NULL
+#define XEMU_ANISOTROPIC_FILTERING_INFO_0_SV "Den lägsta nivån av anisotropisk filtrering som används på spelets texturer, så att snedställda texturer förblir skarpa. Native behåller spelets eget val, vilket för de flesta Xbox-spel innebär ingen filtrering."
 #define OPTION_VAL_1_XEMU_ANISOTROPIC_FILTERING_SV "Inbyggd"
 #define OPTION_VAL_2_XEMU_ANISOTROPIC_FILTERING_SV NULL
 #define OPTION_VAL_4_XEMU_ANISOTROPIC_FILTERING_SV NULL
@@ -37420,9 +38068,9 @@ struct retro_core_options_v2 options_sr = {
 #define XEMU_VP_WORKERS_LABEL_SV "Trådar för röstprocessor (starta om)"
 #define XEMU_VP_WORKERS_INFO_0_SV "Antal trådar som ljudets röstprocessor mixar rösterna på. Auto använder en per processorkärna."
 #define XEMU_MSPF_OVERLAY_LABEL_SV "Profilerare (F10)"
-#define XEMU_MSPF_OVERLAY_INFO_0_SV NULL
-#define XEMU_PROF_VCPU_LABEL_SV NULL
-#define XEMU_PROF_VCPU_INFO_0_SV NULL
+#define XEMU_MSPF_OVERLAY_INFO_0_SV "Visar raderna i det övre vänstra hörnet. FPS: bildrutorna per sekund som spelet visar, liksom i fristående xemus videofelsökningslager, baserat på de senaste 60 bildrutorna. GPU: den bildfrekvens spelet skulle kunna nå utifrån tiden det tar att rita en bildruta (fristående xemus MSPF), medelvärdesbildad över de senaste 60 bildrutorna och uppdaterad var 20:e bildruta; endast relevant när GPU:n begränsar spelet. NV2A IDLE: andelen av tiden sedan profileraren aktiverades som GPU-tråden väntade på att spelet skulle skicka arbete. Ett högt värde när bildfrekvensen ligger under spelets mål betyder att CPU:n begränsar spelet. DRAW: spelets antal ritningsanrop per bildruta, medelvärdesbildat över 20 bildrutor. Tryck på F10 på tangentbordet för att slå på eller av profileraren; varje gång den slås på nollställs NV2A IDLE. Om något av profileringsalternativen nedan är aktiverat skrivs en fil till system/xemu/<commit> <game>.txt när profileraren stängs av (samma körning skriver över filen): kärnans version, spelet, inställningar som påverkar hastigheten och körningens genomsnittliga FPS, GPU, NV2A IDLE och ritningar per bildruta, följt av det alternativen lägger till. Om inget alternativ är aktiverat visas bara lagret och ingen fil skapas. När profileraren är på skriver kärnan även till RetroArchs logg var 300:e körning hur spelets bildrutor och frontendens körningar sammanföll. Börjar gälla direkt."
+#define XEMU_PROF_VCPU_LABEL_SV "Profilerare: vCPU"
+#define XEMU_PROF_VCPU_INFO_0_SV "I Windows samlar kärnan, när profileraren är aktiverad, in var CPU-emuleringen lägger sin tid (det gör emuleringen något långsammare). När den stängs av skrivs tidsandelarna till RetroArchs logg och varje mätvärde till profilfilen. Läs av när profileraren startar."
 #define XEMU_PROF_PFIFO_LABEL_SV "Profilerare: PFIFO/PGRAPH"
 #define XEMU_PROF_PFIFO_INFO_0_SV "Windows: när profileraren är aktiverad samplas GPU-tråden (pushbufferten och renderaren) parallellt med CPU-emuleringen, och profilfilen får sitt avsnitt efter avsnittet om processorn: var den tillbringar tid och vad den väntar på. Läses in när profileraren aktiveras."
 #define XEMU_PROF_COUNTERS_LABEL_SV "Profilerare: renderarstatistik"
@@ -37430,11 +38078,11 @@ struct retro_core_options_v2 options_sr = {
 #define XEMU_PROF_S2T_LABEL_SV "Profilerare: missade renderingsmål"
 #define XEMU_PROF_S2T_INFO_0_SV "Vulkan: profilfilen listar texturer som ligger i minne som spelet renderar till men inte hämtas från det renderingsmålet (de går i stället via RAM, vilket är långsamt), varje fall en gång med antal samt texturens och renderingsmålets adress, format, storlek och radsteg."
 #define XEMU_PROF_SURF_LABEL_SV "Profilerare: hämtning och överföring av ytor"
-#define XEMU_PROF_SURF_INFO_0_SV "Vulkan: profilfilen listar renderingsmålen som läses tillbaka till RAM och skrivs tillbaka till grafikprocessorn efter vilken del av renderaren som begärde det, med varje renderingsmåls adress, storlek och format. Den listar även renderingsmål som kastats ut, varför och målet som ersatte dem."
-#define XEMU_PROF_PACING_LABEL_SV NULL
-#define XEMU_PROF_PACING_INFO_0_SV NULL
-#define XEMU_PROF_HDD_LABEL_SV NULL
-#define XEMU_PROF_HDD_INFO_0_SV NULL
+#define XEMU_PROF_SURF_INFO_0_SV "Vulkan: profilfilen listar renderingsmål som läses tillbaka till RAM och skrivs tillbaka till GPU:n, inklusive vilken del av renderaren som begärde det samt varje renderingsmåls adress, storlek och format. Den listar också renderingsmål som kastats ut, orsaken och målet som ersatte dem, samt varje 2D-bildblit (GPU:ns blitter, NV09F): om den kopierades på GPU:n med intern upplösning eller på CPU:n med 1x-upplösning, och varför."
+#define XEMU_PROF_PACING_LABEL_SV "Profilerare: bildrutetiming"
+#define XEMU_PROF_PACING_INFO_0_SV "När profileraren är aktiverad registrerar kärnan tidpunkten för varje bildruta som spelet växlar till och varje bildruta som skickas till RetroArch, hur många nya spelbildrutor som visades, när körningen började samt hur länge den väntade på spelet och renderaren. Profilfilen innehåller histogram över intervallen, de längsta intervallen och varje bildruta. Läs av när profileraren startar."
+#define XEMU_PROF_HDD_LABEL_SV "Profilerare: spelcache på disk"
+#define XEMU_PROF_HDD_INFO_0_SV "I slutet av profilfilen anges vad spelet gjorde med cachepartitionerna X, Y och Z under körningen, i MB för varje partition: läst, läst från en cacheavbildning som inte innehåller något (aldrig skrivits till, till exempel när spelet inte hittar tidigare cache), skrivet och nollställt."
 #define XEMU_CPU_BOOST_LABEL_SV "CPU-boost (omstart)"
 #define XEMU_CPU_BOOST_INFO_0_SV "Snabbare kodvägar för gästprocessorn och ljudprocessorn: inbyggd SSE och en större hoppcache. Stäng av om ett spel inte fungerar som det ska. Inställningen läses in när innehållet startar."
 #define XEMU_HARD_FPU_LABEL_SV "Maskinvaru-FPU-emulering (omstart)"
@@ -37445,20 +38093,22 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_NO_GPL_SV "Inga pipelinebibliotek"
 #define OPTION_VAL_NO_DYN_SV "Inga dynamiska tillstånd"
 #define OPTION_VAL_NONE_SV "Ingen"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_SV NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_SV NULL
-#define OPTION_VAL_OWN_SV NULL
-#define OPTION_VAL_FRONTEND_SV NULL
-#define XEMU_VK_LOST_REPORT_LABEL_SV NULL
-#define XEMU_VK_LOST_REPORT_INFO_0_SV NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SV NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SV NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_SV NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_SV NULL
+#define XEMU_VK_RENDERER_QUEUE_LABEL_SV "Vulkan: renderarkö (starta om)"
+#define XEMU_VK_RENDERER_QUEUE_INFO_0_SV "Här skickar renderaren sitt GPU-arbete om GPU:n har en andra kö i RetroArchs köfamilj. ”Egen” använder den andra kön, så renderaren behöver inte vänta medan RetroArch visar bilden. ”RetroArchs” delar RetroArchs kö, vilket passar verktyg som fångar en bildruta (RenderDoc) och kanske inte hanterar två köer. Gäller från nästa start av innehållet."
+#define OPTION_VAL_OWN_SV "Egen"
+#define OPTION_VAL_FRONTEND_SV "RetroArchs"
+#define XEMU_VK_LOST_REPORT_LABEL_SV "Vulkan: rapport vid enhetsbortfall (starta om)"
+#define XEMU_VK_LOST_REPORT_INFO_0_SV "När GPU:n förloras (VK_ERROR_DEVICE_LOST) skrivs system/xemu/xemu_device_lost.txt med anropet som misslyckades, de senaste inskickade jobben och GPU-arbetet vid felet. Renderaren märker upp varje ritning, rensning, uppladdning, konvertering och renderingspass i GPU-minnet (AMD-buffertmarkörer, Nvidia-kontrollpunkter) och lägger till drivrutinens felbeskrivning om en sådan finns. Gör renderingen något långsammare. Aktiveras när innehållet startar."
+#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SV "Hoppa över inaktiva texturstege"
+#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SV "Texturer för steg som spelets pixel-skuggare har stängt av binds inte. En bindning kan få emulatorn att kopiera en textur som överlappar något som just ritats tillbaka till gästminnet och vänta på GPU:n. Carve gör detta vid nästan varje ritning (från cirka 20–30 till 50–65 bilder/s utan bildrutebegränsning). Börjar gälla direkt."
+#define XEMU_FOG_CARRY_LABEL_SV NULL
+#define XEMU_FOG_CARRY_INFO_0_SV NULL
+#define XEMU_VK_REMAP_RANGE_LABEL_SV "Kopiera endast ritade hörn"
+#define XEMU_VK_REMAP_RANGE_INFO_0_SV "Vulkan: vertexattribut som GPU:n inte kan läsa direkt packas om i en buffert för varje ritning. På kopieras endast vertexarna mellan ritningens lägsta och högsta index, med utrymme för dem; av kopieras alla vertexar från början, som tidigare. Driv3r gick från cirka 22 till 52 bilder/s. Börjar gälla direkt."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_SV "Halvpixelförskjutning"
-#define XEMU_HALF_PIXEL_OFFSET_INFO_0_SV NULL
-#define XEMU_NATIVE_2D_SAMPLING_LABEL_SV NULL
-#define XEMU_NATIVE_2D_SAMPLING_INFO_0_SV NULL
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_SV "Om den interna upplösningsskalan är högre än 1x flyttas hörnen på platta 2D-element (gränssnitt, menyer, helskärmsbilder och pass) som spelet placerat på en halv pixel, så att kanterna täcker samma pixlar som vid 1x. Det förhindrar tunna sömmar, glipor och dubbla linjer vid svarta kanter och skärmanpassade bilder. Texturen ligger kvar på samma plats. Om värdet ändras kompileras nya skuggare."
+#define XEMU_NATIVE_2D_SAMPLING_LABEL_SV "Ursprunglig 2D-sampling"
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_SV "Om den interna upplösningsskalan är högre än 1x läser platta, roterade 2D-element (gränssnitt, menyer, text och helskärmsbilder) texturerna i mitten av den ursprungliga 1x-pixeln. Då visas samma texel som vid 1x: text hamnar inte en halv pixel fel och intilliggande bilder från en texturatlas läcker inte in vid kanterna. Spelets egna renderingsmål och additivt blandade effekter (bländning, ljus) läses enligt spelets begäran. Om värdet ändras kompileras nya skuggare."
 #define XEMU_RUMBLE_P1_LABEL_SV "Vibration (spelare 1)"
 #define XEMU_RUMBLE_P1_INFO_0_SV "Spelare 1:s handkontroll vibrerar både från Xbox-spelen och från force feedback i Chihiro-racingspel. Av stänger av båda."
 #define XEMU_RUMBLE_P2_LABEL_SV "Vibration (spelare 2)"
@@ -38090,6 +38740,22 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_SV,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_SV,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_SV },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -38489,6 +39155,8 @@ struct retro_core_options_v2 options_sv = {
 #define XEMU_VK_LOST_REPORT_INFO_0_TH NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_TH NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TH NULL
+#define XEMU_FOG_CARRY_LABEL_TH NULL
+#define XEMU_FOG_CARRY_INFO_0_TH NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_TH NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_TH NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_TH NULL
@@ -39126,6 +39794,22 @@ struct retro_core_option_v2_definition option_defs_th[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_TH,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_TH,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_TH },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -39525,6 +40209,8 @@ struct retro_core_options_v2 options_th = {
 #define XEMU_VK_LOST_REPORT_INFO_0_TR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_TR NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TR NULL
+#define XEMU_FOG_CARRY_LABEL_TR NULL
+#define XEMU_FOG_CARRY_INFO_0_TR NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_TR NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_TR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_TR NULL
@@ -40162,6 +40848,22 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_TR,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_TR,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_TR },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -40561,6 +41263,8 @@ struct retro_core_options_v2 options_tr = {
 #define XEMU_VK_LOST_REPORT_INFO_0_TT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_TT NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TT NULL
+#define XEMU_FOG_CARRY_LABEL_TT NULL
+#define XEMU_FOG_CARRY_INFO_0_TT NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_TT NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_TT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_TT NULL
@@ -41198,6 +41902,22 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_TT,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_TT,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_TT },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -41597,6 +42317,8 @@ struct retro_core_options_v2 options_tt = {
 #define XEMU_VK_LOST_REPORT_INFO_0_UK NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_UK NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_UK NULL
+#define XEMU_FOG_CARRY_LABEL_UK NULL
+#define XEMU_FOG_CARRY_INFO_0_UK NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_UK NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_UK NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_UK NULL
@@ -42234,6 +42956,22 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_UK,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_UK,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_UK },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -42633,6 +43371,8 @@ struct retro_core_options_v2 options_uk = {
 #define XEMU_VK_LOST_REPORT_INFO_0_VAL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_VAL NULL
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_VAL NULL
+#define XEMU_FOG_CARRY_LABEL_VAL NULL
+#define XEMU_FOG_CARRY_INFO_0_VAL NULL
 #define XEMU_VK_REMAP_RANGE_LABEL_VAL NULL
 #define XEMU_VK_REMAP_RANGE_INFO_0_VAL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_VAL NULL
@@ -43270,6 +44010,22 @@ struct retro_core_option_v2_definition option_defs_val[] = {
         },
         "disabled"
     },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_VAL,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_VAL,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_VAL },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */
     {
@@ -43556,7 +44312,7 @@ struct retro_core_options_v2 options_val = {
 #define CATEGORY_VIDEO_LABEL_VN NULL
 #define CATEGORY_VIDEO_INFO_0_VN "Cấu hình các thiết lập Dựng hình hình ảnh."
 #define CATEGORY_DEBUG_LABEL_VN "Gỡ lỗi"
-#define CATEGORY_DEBUG_INFO_0_VN "Bộ công cụ phân tích hiệu năng và các tùy chọn tìm nguyên nhân khiến trò chơi chạy chậm hoặc gặp lỗi: các chế độ xử lý nhanh của bộ xử lý và bộ xử lý đồ họa, cùng thông tin chi tiết về bộ kết xuất hình ảnh. Tốt nhất nên giữ nguyên các thiết lập này nếu không có lý do cần thay đổi."
+#define CATEGORY_DEBUG_INFO_0_VN "Bộ công cụ phân tích hiệu năng và các tùy chọn tìm nguyên nhân khiến trò chơi chạy chậm hoặc gặp lỗi: các chế độ xử lý nhanh của bộ xử lý và bộ xử lý đồ họa, cùng thông tin chi tiết về bộ Dựng hình hình ảnh. Tốt nhất nên giữ nguyên các thiết lập này nếu không có lý do cần thay đổi."
 #define CATEGORY_AUDIO_LABEL_VN "Âm thanh"
 #define CATEGORY_AUDIO_INFO_0_VN "Cấu hình các thiết lập mô phỏng âm thanh."
 #define CATEGORY_CONTROLS_LABEL_VN "Điều khiển"
@@ -43600,7 +44356,7 @@ struct retro_core_options_v2 options_val = {
 #define XEMU_ASPECT_RATIO_LABEL_VN "Tỷ lệ khung hình của trình giả lập"
 #define XEMU_ASPECT_RATIO_INFO_0_VN "Tỷ lệ khung hình hiển thị của hình ảnh. Tốt nhất nên để Tự động để tự điều chỉnh theo trò chơi: 16:9 khi máy chơi game được thiết lập ở chế độ màn hình rộng (Tỷ lệ khung hình hệ thống hoặc trong bảng điều khiển) và trò chơi xuất hình ảnh theo tỷ lệ 16:9, hoặc khi bản vá màn hình rộng (có tên chứa Widescreen hoặc 16-9) được bật; nếu không sẽ là 4:3, kể cả trên máy Chihiro. Tỷ lệ 16:9 sẽ kéo giãn hình ảnh trò chơi 4:3 để hiển thị trên màn hình rộng."
 #define XEMU_OVERSCAN_CROP_LABEL_VN "Cắt phần Dư Khung hình Dọc"
-#define XEMU_OVERSCAN_CROP_INFO_0_VN "Một số trò chơi hiển thị hình ảnh cao 448 dòng bên trong 480 dòng của Xbox, với các dải đen ở phía trên và phía dưới. Tự động cắt bỏ 16 dòng trong mỗi 480 dòng ở phía trên và phía dưới của các trò chơi nằm trong danh sách trò chơi có đặc điểm này của trình giả lập, sau đó kéo giãn phần còn lại để lấp đầy toàn bộ chiều cao, đồng thời giữ nguyên tỷ lệ khung hình."
+#define XEMU_OVERSCAN_CROP_INFO_0_VN "Một số trò chơi hiển thị hình ảnh có 448 dòng trong tổng số 480 dòng của Xbox, với các dải đen ở phía trên và phía dưới. Một số trò chơi còn sử dụng vùng hiển thị hẹp hơn, có thêm các dải đen ở hai bên. Chế độ tự động sẽ cắt bỏ các dải đen của những trò chơi nằm trong danh sách hỗ trợ của Trình giả lập, sau đó phóng to phần hình ảnh còn lại để lấp đầy toàn bộ khung hình mà vẫn giữ nguyên tỷ lệ khung hình."
 #define XEMU_SURFACE_SCALE_LABEL_VN "Tỷ lệ độ phân giải nội bộ (cần khởi động lại)"
 #define XEMU_SURFACE_SCALE_INFO_0_VN "Điều chỉnh độ phân giải Dựng hình nội bộ. Giá trị cao hơn cải thiện chất lượng hình ảnh nhưng làm giảm hiệu năng."
 #define OPTION_VAL_1_VN NULL
@@ -43614,7 +44370,7 @@ struct retro_core_options_v2 options_val = {
 #define OPTION_VAL_9_VN NULL
 #define OPTION_VAL_10_VN NULL
 #define XEMU_SCALE_THRESHOLD_LABEL_VN "Ngưỡng nâng độ phân giải"
-#define XEMU_SCALE_THRESHOLD_INFO_0_VN "Khi Tỷ lệ độ phân giải nội bộ lớn hơn 1x, các vùng kết xuất có cạnh dài nhất nhỏ hơn hoặc bằng kích thước này sẽ được vẽ ở mức 1x. Các vùng đệm nhỏ như hiệu ứng quầng sáng, phát sáng hoặc phản chiếu sẽ giữ được hình ảnh giống bản gốc thay vì biến thành các hình ảnh nhiễu dạng khối sắc cạnh. Chỉ hỗ trợ Vulkan. Thay đổi thiết lập này sẽ tạo lại các vùng kết xuất."
+#define XEMU_SCALE_THRESHOLD_INFO_0_VN "Khi Tỷ lệ độ phân giải nội bộ lớn hơn 1x, các vùng Dựng hình có cạnh dài nhất nhỏ hơn hoặc bằng kích thước này sẽ được vẽ ở mức 1x. Các vùng đệm nhỏ như hiệu ứng quầng sáng, phát sáng hoặc phản chiếu sẽ giữ được hình ảnh giống bản gốc thay vì biến thành các hình ảnh nhiễu dạng khối sắc cạnh. Chỉ hỗ trợ Vulkan. Thay đổi thiết lập này sẽ tạo lại các vùng Dựng hình."
 #define XEMU_TEXTURE_UPSCALING_LABEL_VN "Lọc họa tiết"
 #define XEMU_TEXTURE_UPSCALING_INFO_0_VN "Cách lọc họa tiết ở mọi mức tỷ lệ độ phân giải nội bộ. \"Tự động\" sử dụng bộ lọc mà trò chơi yêu cầu. \"Láng giềng gần nhất\" đọc từng họa tiết mà không áp dụng bộ lọc khi phóng to hoặc thu nhỏ (vẫn giữ nguyên bản đồ họa tiết thu nhỏ), ngoại trừ các vùng hình ảnh do chính trò chơi tạo ra (hiệu ứng phát sáng, làm mờ, hình ảnh 3D): đây là tùy chọn thử nghiệm giúp phân biệt lỗi hình ảnh do lấy mẫu song tuyến tính, chẳng hạn như ở mép họa tiết, với các lỗi khác. Chỉ hỗ trợ Vulkan."
 #define OPTION_VAL_NEAREST_VN "Điểm ảnh gần nhất"
@@ -43636,7 +44392,7 @@ struct retro_core_options_v2 options_val = {
 #define XEMU_VP_WORKERS_LABEL_VN "Số luồng xử lý giọng nói (khởi động lại)"
 #define XEMU_VP_WORKERS_INFO_0_VN "Số luồng dùng để xử lý và phối trộn các âm thanh giọng nói. Tự động sử dụng một luồng cho mỗi trình giả lập bộ xử lý."
 #define XEMU_MSPF_OVERLAY_LABEL_VN "Bộ phân tích hiệu năng (F10)"
-#define XEMU_MSPF_OVERLAY_INFO_0_VN "Hiển thị các thông số ở góc trên bên trái màn hình. FPS: số khung hình mỗi giây mà trò chơi hiển thị, tương tự lớp phủ thông tin gỡ lỗi hình ảnh của xemu chạy độc lập, được tính dựa trên 60 khung hình gần nhất. GPU: tốc độ khung hình mà trò chơi có thể đạt được dựa trên thời gian GPU cần để kết xuất một khung hình (MSPF của phiên bản chạy độc lập), được tính trung bình trên 60 khung hình gần nhất và cập nhật sau mỗi 20 khung hình; chỉ có giá trị khi GPU là yếu tố giới hạn tốc độ trò chơi. NV2A IDLE: tỷ lệ thời gian kể từ khi bật công cụ đo hiệu năng mà luồng GPU phải chờ trò chơi gửi công việc; nếu tỷ lệ này cao trong khi tốc độ khung hình thấp hơn mục tiêu của trò chơi, điều đó có nghĩa là CPU là yếu tố giới hạn hiệu năng. DRAW: số lệnh vẽ cần thiết để kết xuất một khung hình của trò chơi, được tính trung bình trên 20 khung hình. Nhấn F10 trên bàn phím để bật hoặc tắt công cụ đo hiệu năng. Mỗi lần bật lại, bộ đếm NV2A IDLE sẽ được đặt lại. Khi một trong các tùy chọn đo hiệu năng bên dưới được bật, việc tắt công cụ đo hiệu năng sẽ ghi một tập tin vào system/xemu/<commit> <game>.txt (chạy lại sẽ ghi đè tập tin cũ): phiên bản trình giả lập, trò chơi, các thiết lập ảnh hưởng đến tốc độ và giá trị trung bình trong lần chạy của FPS, GPU, NV2A IDLE cùng số lệnh vẽ trên mỗi khung hình, sau đó là thông tin bổ sung tương ứng với các tùy chọn đã bật. Nếu không bật tùy chọn nào trong số đó, chỉ có lớp phủ thông tin được hiển thị và không có tập tin nào được tạo. Trong khi công cụ đo hiệu năng đang bật, trình giả lập cũng ghi vào nhật ký của RetroArch thông tin về mức độ đồng bộ giữa các khung hình của máy chơi game và số lần chạy của giao diện chính sau mỗi 300 lần chạy. Có hiệu lực ngay lập tức."
+#define XEMU_MSPF_OVERLAY_INFO_0_VN "Hiển thị các thông số ở góc trên bên trái màn hình. FPS: số khung hình mỗi giây mà trò chơi hiển thị, tương tự lớp phủ thông tin gỡ lỗi hình ảnh của xemu chạy độc lập, được tính dựa trên 60 khung hình gần nhất. GPU: tốc độ khung hình mà trò chơi có thể đạt được dựa trên thời gian GPU cần để Dựng hình một khung hình (MSPF của phiên bản chạy độc lập), được tính trung bình trên 60 khung hình gần nhất và cập nhật sau mỗi 20 khung hình; chỉ có giá trị khi GPU là yếu tố giới hạn tốc độ trò chơi. NV2A IDLE: tỷ lệ thời gian kể từ khi bật công cụ đo hiệu năng mà luồng GPU phải chờ trò chơi gửi công việc; nếu tỷ lệ này cao trong khi tốc độ khung hình thấp hơn mục tiêu của trò chơi, điều đó có nghĩa là CPU là yếu tố giới hạn hiệu năng. DRAW: số lệnh vẽ cần thiết để Dựng hình một khung hình của trò chơi, được tính trung bình trên 20 khung hình. Nhấn F10 trên bàn phím để bật hoặc tắt công cụ đo hiệu năng. Mỗi lần bật lại, bộ đếm NV2A IDLE sẽ được đặt lại. Khi một trong các tùy chọn đo hiệu năng bên dưới được bật, việc tắt công cụ đo hiệu năng sẽ ghi một tập tin vào system/xemu/<commit> <game>.txt (chạy lại sẽ ghi đè tập tin cũ): phiên bản trình giả lập, trò chơi, các thiết lập ảnh hưởng đến tốc độ và giá trị trung bình trong lần chạy của FPS, GPU, NV2A IDLE cùng số lệnh vẽ trên mỗi khung hình, sau đó là thông tin bổ sung tương ứng với các tùy chọn đã bật. Nếu không bật tùy chọn nào trong số đó, chỉ có lớp phủ thông tin được hiển thị và không có tập tin nào được tạo. Trong khi công cụ đo hiệu năng đang bật, trình giả lập cũng ghi vào nhật ký của RetroArch thông tin về mức độ đồng bộ giữa các khung hình của máy chơi game và số lần chạy của giao diện chính sau mỗi 300 lần chạy. Có hiệu lực ngay lập tức."
 #define XEMU_PROF_VCPU_LABEL_VN "Bộ phân tích hiệu năng: Cpu ảo"
 #define XEMU_PROF_VCPU_INFO_0_VN "Windows: khi bật bộ phân tích hiệu năng, trình giả lập sẽ lấy mẫu để xác định CPU dành thời gian xử lý ở đâu (điều này khiến tốc độ chậm đi đôi chút). Khi tắt, các tỷ lệ thời gian được ghi vào nhật ký của RetroArch và mọi mẫu được ghi vào tệp phân tích hiệu năng. Đọc tệp này khi bật bộ phân tích hiệu năng."
 #define XEMU_PROF_PFIFO_LABEL_VN "Phân tích hiệu năng: PFIFO/PGRAPH"
@@ -43646,9 +44402,9 @@ struct retro_core_options_v2 options_val = {
 #define XEMU_PROF_S2T_LABEL_VN "Phân tích hiệu năng: mục tiêu dựng hình bị bỏ lỡ"
 #define XEMU_PROF_S2T_INFO_0_VN "Vulkan: tệp phân tích hiệu năng liệt kê các họa tiết nằm trong vùng bộ nhớ mà trò chơi dùng để dựng hình nhưng không được đọc trực tiếp từ mục tiêu dựng hình đó (thay vào đó, chúng được đọc qua RAM, khiến tốc độ xử lý chậm hơn). Mỗi trường hợp chỉ được liệt kê một lần, kèm theo số lần xảy ra và địa chỉ, định dạng, kích thước cùng độ rộng hàng dữ liệu của họa tiết và mục tiêu dựng hình."
 #define XEMU_PROF_SURF_LABEL_VN "Phân tích hiệu năng: tải dữ liệu bề mặt xuống và tải lên"
-#define XEMU_PROF_SURF_INFO_0_VN "Vulkan: tệp hồ sơ liệt kê các mục tiêu kết xuất được đọc ngược vào RAM rồi ghi trở lại GPU bởi thành phần của bộ kết xuất đã yêu cầu thao tác này, kèm theo địa chỉ, kích thước và định dạng của từng mục tiêu kết xuất. Tệp cũng liệt kê các mục tiêu kết xuất bị loại khỏi bộ nhớ đệm, lý do loại bỏ và mục tiêu kết xuất thay thế chúng."
+#define XEMU_PROF_SURF_INFO_0_VN "Vulkan: tập tin hồ sơ liệt kê các vùng đích Dựng hình được đọc ngược vào RAM và ghi trở lại GPU, kèm theo bộ phận của trình Dựng hình yêu cầu thao tác đó, cùng địa chỉ, kích thước và định dạng của từng vùng đích Dựng hình. Ngoài ra còn liệt kê các vùng đích Dựng hình bị loại khỏi bộ nhớ, lý do loại bỏ và vùng đích thay thế chúng, cùng mọi thao tác sao chép hình ảnh hai chiều (bộ sao chép hình ảnh của GPU, NV09F): được sao chép trực tiếp trên GPU ở độ phân giải nội bộ hoặc bằng CPU ở độ phân giải gốc 1x, kèm theo lý do lựa chọn."
 #define XEMU_PROF_PACING_LABEL_VN "Bộ phân tích hiệu năng: Điều phối khung hình"
-#define XEMU_PROF_PACING_INFO_0_VN "Khi bật công cụ phân tích hiệu năng, trình giả lập ghi lại thời gian của từng khung hình mà trò chơi chuyển đổi và từng khung hình được gửi đến RetroArch, cùng với số khung hình mới của trò chơi được hiển thị trong mỗi lần, thời điểm quá trình chạy bắt đầu và khoảng thời gian chờ trò chơi cũng như bộ kết xuất. Tệp phân tích hiệu năng sẽ lưu biểu đồ phân bố thời gian của các khoảng chờ, những khoảng chờ dài nhất và dữ liệu của từng khung hình. Đọc dữ liệu khi công cụ phân tích hiệu năng được bật."
+#define XEMU_PROF_PACING_INFO_0_VN "Khi bật công cụ phân tích hiệu năng, trình giả lập ghi lại thời gian của từng khung hình mà trò chơi chuyển đổi và từng khung hình được gửi đến RetroArch, cùng với số khung hình mới của trò chơi được hiển thị trong mỗi lần, thời điểm quá trình chạy bắt đầu và khoảng thời gian chờ trò chơi cũng như bộ Dựng hình. Tệp phân tích hiệu năng sẽ lưu biểu đồ phân bố thời gian của các khoảng chờ, những khoảng chờ dài nhất và dữ liệu của từng khung hình. Đọc dữ liệu khi công cụ phân tích hiệu năng được bật."
 #define XEMU_PROF_HDD_LABEL_VN "Trình phân tích: Bộ nhớ đệm trò chơi trên ổ đĩa"
 #define XEMU_PROF_HDD_INFO_0_VN "Tập tin cấu hình ghi lại thống kê về những gì trò chơi đã thực hiện với các phân vùng bộ nhớ đệm X, Y và Z trong suốt quá trình chạy, đơn vị MB cho từng phân vùng: dữ liệu đã đọc, dữ liệu được đọc khi ảnh bộ nhớ đệm không chứa gì (chưa từng được ghi, chẳng hạn khi trò chơi không tìm thấy dữ liệu bộ nhớ đệm đã lưu trước đó), dữ liệu đã ghi và dữ liệu đã xóa về không."
 #define XEMU_CPU_BOOST_LABEL_VN "Tăng tốc CPU (Cần khởi động lại)"
@@ -43661,14 +44417,16 @@ struct retro_core_options_v2 options_val = {
 #define OPTION_VAL_NO_GPL_VN "Không dùng thư viện quy trình xử lý"
 #define OPTION_VAL_NO_DYN_VN "Không dùng trạng thái động"
 #define OPTION_VAL_NONE_VN "Không"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_VN "Vulkan: Hàng đợi bộ kết xuất (Khởi động lại)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_VN "Nơi bộ kết xuất gửi các tác vụ xử lý đồ họa đến GPU khi GPU có hàng đợi thứ hai trong nhóm hàng đợi của RetroArch. \"Riêng\" sử dụng hàng đợi thứ hai đó, nhờ vậy bộ kết xuất không phải chờ trong khi RetroArch xuất hình ảnh ra màn hình. \"Của RetroArch\" dùng chung hàng đợi của RetroArch, dành cho các công cụ ghi lại khung hình (RenderDoc) có thể không xử lý được hai hàng đợi cùng lúc. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
+#define XEMU_VK_RENDERER_QUEUE_LABEL_VN "Vulkan: Hàng đợi bộ Dựng hình (Khởi động lại)"
+#define XEMU_VK_RENDERER_QUEUE_INFO_0_VN "Nơi bộ Dựng hình gửi các tác vụ xử lý đồ họa đến GPU khi GPU có hàng đợi thứ hai trong nhóm hàng đợi của RetroArch. \"Riêng\" sử dụng hàng đợi thứ hai đó, nhờ vậy bộ Dựng hình không phải chờ trong khi RetroArch xuất hình ảnh ra màn hình. \"Của RetroArch\" dùng chung hàng đợi của RetroArch, dành cho các công cụ ghi lại khung hình (RenderDoc) có thể không xử lý được hai hàng đợi cùng lúc. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
 #define OPTION_VAL_OWN_VN "Riêng"
 #define OPTION_VAL_FRONTEND_VN "Của RetroArch"
 #define XEMU_VK_LOST_REPORT_LABEL_VN "Vulkan: Báo cáo lỗi mất kết nối thiết bị (Khởi động lại)"
-#define XEMU_VK_LOST_REPORT_INFO_0_VN "Khi GPU bị mất kết nối (VK_ERROR_DEVICE_LOST), ghi tệp system/xemu/xemu_device_lost.txt: lệnh gọi bị lỗi, những lần gửi tác vụ gần nhất và các tác vụ GPU đang xử lý tại thời điểm xảy ra lỗi. Bộ kết xuất đánh dấu từng lệnh vẽ, xóa, tải dữ liệu lên, chuyển đổi và lượt kết xuất trong bộ nhớ GPU để phục vụ việc này (dấu đánh dấu bộ đệm của AMD, điểm kiểm tra của Nvidia), đồng thời bổ sung mô tả lỗi của trình điều khiển nếu có. Làm giảm nhẹ tốc độ kết xuất. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
+#define XEMU_VK_LOST_REPORT_INFO_0_VN "Khi GPU bị mất kết nối (VK_ERROR_DEVICE_LOST), ghi tệp system/xemu/xemu_device_lost.txt: lệnh gọi bị lỗi, những lần gửi tác vụ gần nhất và các tác vụ GPU đang xử lý tại thời điểm xảy ra lỗi. Bộ Dựng hình đánh dấu từng lệnh vẽ, xóa, tải dữ liệu lên, chuyển đổi và lượt Dựng hình trong bộ nhớ GPU để phục vụ việc này (dấu đánh dấu bộ đệm của AMD, điểm kiểm tra của Nvidia), đồng thời bổ sung mô tả lỗi của trình điều khiển nếu có. Làm giảm nhẹ tốc độ Dựng hình. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
 #define XEMU_SKIP_INACTIVE_STAGES_LABEL_VN "Bỏ qua các giai đoạn họa tiết không hoạt động"
 #define XEMU_SKIP_INACTIVE_STAGES_INFO_0_VN "Các họa tiết của các màn chơi mà bộ đổ bóng pixel của trò chơi đã tắt sẽ không được liên kết. Việc liên kết một họa tiết có thể khiến trình giả lập sao chép một họa tiết chồng lên thứ gì đó vừa được hiển thị trở lại bộ nhớ khách và chờ GPU, điều mà Carve thực hiện gần như mỗi lần vẽ (từ khoảng 20-30 khung hình/giây đến 50-65 khung hình/giây không giới hạn). Hiệu lực có ngay lập tức."
+#define XEMU_FOG_CARRY_LABEL_VN "Giữ lại giá trị sương mù"
+#define XEMU_FOG_CARRY_INFO_0_VN "Giá trị sương mù mà chương trình xử lý đỉnh để lại sẽ được giữ lại cho lần vẽ tiếp theo, giống như trên Xbox. Chỉ một số ít trò chơi cần chức năng này (màu bóng đổ trong Blade II, các trò chơi FIFA và Madden); chức năng này chạy chương trình xử lý đỉnh trên bộ xử lý trung tâm sau mỗi lần vẽ và làm giảm tốc độ trong các trò chơi có nhiều lần vẽ (PGR). Tự động sẽ bật chức năng này cho những trò chơi đã biết là cần sử dụng, Bật sẽ áp dụng cho tất cả trò chơi. Có hiệu lực ngay lập tức."
 #define XEMU_VK_REMAP_RANGE_LABEL_VN "Chỉ sao chép các đỉnh được vẽ"
 #define XEMU_VK_REMAP_RANGE_INFO_0_VN "Vulkan: Các thuộc tính đỉnh mà GPU không thể đọc trực tiếp sẽ được sắp xếp lại vào một vùng đệm cho mỗi lần vẽ. Khi bật, chỉ các đỉnh nằm giữa chỉ số nhỏ nhất và lớn nhất của lần vẽ mới được sao chép và cấp dung lượng; khi tắt, mọi đỉnh kể từ đỉnh đầu tiên đều được sao chép như trước đây. Driv3r tăng tốc độ từ khoảng 22 lên 52 khung hình/giây. Có hiệu lực ngay lập tức."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_VN "Độ lệch nửa điểm ảnh"
@@ -44305,6 +45063,22 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
             { NULL, NULL },
         },
         "disabled"
+    },
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
+    {
+        "xemu_fog_carry",
+        XEMU_FOG_CARRY_LABEL_VN,
+        NULL,
+        XEMU_FOG_CARRY_INFO_0_VN,
+        NULL,
+        "debug",
+        {
+            { "auto",    OPTION_VAL_AUTO_VN },
+            { "enabled", NULL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
      * an option so a regression can be told apart without bisecting */

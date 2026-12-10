@@ -98,7 +98,10 @@ on backwards, until the code that runs together is of one kind. Not so
 for floating-point code, which TCG runs many times slower than the host
 does: a block that has three x87, MMX or SSE instructions before one the
 translator does not take ends before that instruction, and a block with
-floating-point instructions is never given to TCG for leaving.
+floating-point instructions is never given to TCG for leaving. An integer
+block observed leaving with live floating-point context remembers that
+affinity for its translated lifetime. Later integer-only visits do not
+promote it merely for handoffs; fault and I/O learning remain independent.
 
 ## Floating point, MMX and SSE
 

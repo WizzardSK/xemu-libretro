@@ -392,6 +392,10 @@ static void xd_left(CPUX86State *env, TranslationBlock *tb)
         return;
     }
     if (tb->xd_fp || env_cpu(env)->neg.xd_fp_left) {
+        /* An integer block can belong to a floating-point chain. Remember
+         * that observation for this TB, so a later integer-only visit does
+         * not permanently move it and its FP callers to the other core. */
+        tb->xd_fp = 1;
         /* Not a block with floating-point instructions, and not one that
          * left with the guest's floating-point state in the host's: the
          * code around it is floating-point code, which the recompiler

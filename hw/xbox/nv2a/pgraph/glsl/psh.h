@@ -100,6 +100,13 @@ typedef struct PshState {
      * reads the target (blendDest) and blends itself. In the struct's
      * padding, so the shader seeds keep their layout. */
     uint8_t signed_blend;
+    /* Scaled depth: bit 4 + n, unit n is a depth buffer
+     * at the internal resolution; bit n, it is point-sampled too: read 1:1 with D3D's
+     * half-texel convention, its coordinate is moved half a native texel
+     * so that each fine pixel takes its own fine texel (NNshi: Battlefront
+     * II's outlines). In the struct's padding, so other shaders keep their
+     * seeds. */
+    uint8_t zeta_pick;
 } PshState;
 
 void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state);

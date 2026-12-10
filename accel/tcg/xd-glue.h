@@ -49,6 +49,13 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
  * (cpu-exec.c); xd_left_by_lookup() when what it found is not one. */
 const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from);
 void xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb);
+/* A fresh computed FP arrival may retire only an advisory LEFT-only target.
+ * True requires the caller to return the normal lookup-miss epilogue. */
+bool xd_recover_fp_site(CPUArchState *env, const TranslationBlock *from,
+                        TranslationBlock *target, vaddr pc, uint32_t flags,
+                        uint64_t cs_base, uint32_t cflags);
+bool xd_reuse_allowed(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
+                       uint32_t flags, uint64_t cs_base, uint32_t cflags);
 void xd_lookup_count(int to_tcg, int cached);
 
 /* The soft TLB's answer for an access to addr, with no fault raised and

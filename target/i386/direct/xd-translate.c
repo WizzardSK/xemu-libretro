@@ -2807,7 +2807,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             /* This way out is not to one of the translator's blocks. Now
              * and then is fine; XD_LEAVES times, the block is better left
              * to the other translator, with the blocks around it:
-             * sub dword [rip + count], 1; jnz over; left(env, tb) */
+             * sub dword [rip + count], 1; jnz over; left(env, tb, slot) */
             e8(e, 0x83);
             e8(e, 0x2D);
             count_fix[lv[i].slot] = e->n;
@@ -2816,7 +2816,24 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             e8(e, 0x75);
             skip = e->n;
             e8(e, 0);
+            if (b->use_budget) {
+                e_budget_publish(e);
+            }
+            /* Registers/flags are already materialized by spill.
+             * Third ABI argument: SysV EDX, Windows R8D. Cold path only. */
+            if (cfg->win64) {
+                e8(e, 0x41); e8(e, 0xB8);
+            } else {
+                e8(e, 0xBA);
+            }
+            e32(e, (unsigned int)lv[i].slot);
             e_call_env_tb(e, cfg->left);
+            if (b->use_budget) {
+                e_budget_reload(e);
+            }
+            if (e->n - skip - 1 > 127) {
+                return 0;
+            }
             e->p[skip] = (unsigned char)(e->n - skip - 1);
             e8(e, 0xE9);
             b->jmp_insn[lv[i].slot] = (int)e->n;

@@ -32,6 +32,9 @@
 #define XD_META_SIZE  32
 #define XD_LEAVES     64
 
+/* No fixed exit slot: the computed lookup's C-side LEFT observation. */
+#define XD_LEFT_COMPUTED 2u
+
 /* The x87, MMX and SSE instructions at the start of a block that make it
  * worth taking up to an instruction the translator does not take */
 #define XD_FP_PART 3
@@ -119,8 +122,10 @@ typedef struct XDConfig {
     XDAddr lookup;       /* void *(*)(env, tb): the code of the block at
                             off_eip, entered as from the code around; tb
                             is the block that asks */
-    XDAddr left;         /* void (*)(env, tb): tb left XD_LEAVES times by
-                            one exit for a block not the translator's */
+    XDAddr left;         /* void (*)(env, tb, unsigned slot): cold fixed
+                            exit 0/1; budget is published/reloaded around
+                            the call when enabled. Computed C callers
+                            use XD_LEFT_COMPUTED, never a fixed slot. */
     XDAddr flags_sync;   /* void (*)(env): flags to off_cc_src */
     XDAddr moved;        /* void (*)(env): XDBlock.pc_guard failed; it does
                             not come back */

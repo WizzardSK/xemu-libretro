@@ -208,6 +208,53 @@ int pgraph_glsl_native_2d_scale(PGRAPHState *pg)
     return MIN(pg->surface_scale_factor, 255);
 }
 
+/* Colour formats whose signed channels are decoded as they are (G8B8 has
+ * its own byte mapping) */
+static bool signed_rgba_format(unsigned int color_format)
+{
+    switch (color_format) {
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_A1R5G5B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_X1R5G5B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_A4R4G4B4:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_R5G6B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_A8R8G8B8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_X8R8G8B8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_L_DXT1_A1R5G5B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_L_DXT23_A8R8G8B8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_L_DXT45_A8R8G8B8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_A1R5G5B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_R5G6B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_A8R8G8B8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_X1R5G5B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_A4R4G4B4:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_X8R8G8B8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_A8B8G8R8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_B8G8R8A8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_R8G8B8A8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_A8B8G8R8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_B8G8R8A8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_R8G8B8A8:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool signed_rgba_has_alpha(unsigned int color_format)
+{
+    switch (color_format) {
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_X1R5G5B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_R5G6B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_SZ_X8R8G8B8:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_R5G6B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_X1R5G5B5:
+    case NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_X8R8G8B8:
+        return false;
+    default:
+        return true;
+    }
+}
+
 int pgraph_glsl_signed_blend(PGRAPHState *pg)
 {
     const uint32_t blend = pgraph_reg_r(pg, NV_PGRAPH_BLEND);
@@ -219,6 +266,8 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
 {
     state->clamp_tex_scale = pgraph_glsl_native_2d_scale(pg);
     state->signed_blend = pgraph_glsl_signed_blend(pg);
+    state->signed_rgba = 0;
+    state->signed_clamp = 0;
     /* the game's own render targets (bloom, blur, the 3D picture) are read
      * as the game asks (NNshi) */
     state->clamp_tex_rt = state->clamp_tex_scale ? pg->tex_units_rt : 0;
@@ -328,6 +377,11 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
          * sampler's computed LOD; mipmapped filtering decodes each mip's taps. */
         bool gb = color_format == NV097_SET_TEXTURE_FORMAT_COLOR_SZ_G8B8 ||
                   color_format == NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_G8B8;
+        /* Other colour formats read with signed channels: the same decode
+         * on each channel as it is (NNshi: Fable A8R8G8B8, Midnight Club 3
+         * DXT1, Gunvalkyrie R5G6B5, Crimson Skies A8B8G8R8) */
+        bool rgba = signed_rgba_format(color_format);
+        bool sg = gb || rgba;
         unsigned mode = (state->shader_stage_program >> (i * 5)) & 31;
         unsigned mag_filter = GET_MASK(filter, NV_PGRAPH_TEXFILTER0_MAG);
         bool linear_filter = mag_filter == 2 &&
@@ -351,7 +405,8 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
             (mag_filter == 2 && min_filter == NV_PGRAPH_TEXFILTER0_MIN_BOX_LOD0);
         bool mip_filter = false;
         bool mip_lod0 = false;
-        if (gb && !f.linear && !cubemap && state->dim_tex[i] == 2 &&
+        unsigned clamp_uv = 0;
+        if (sg && !f.linear && !cubemap && state->dim_tex[i] == 2 &&
             GET_MASK(tex_fmt, NV_PGRAPH_TEXFMT0_MIPMAP_LEVELS) > 1 &&
             (linear_filter || point_filter)) {
             uint32_t address = pgraph_reg_r(pg, NV_PGRAPH_TEXADDRESS0 + i * 4);
@@ -359,16 +414,23 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
             mip_lod0 = shape.max_mipmap_level == 0;
             /* GL uses BASE_LEVEL for the lower clamp, while Vulkan uses
              * minLod. Leave nonzero lower clamps and other address modes on
-             * the existing path until their backend differences are covered. */
-            mip_filter = shape.min_mipmap_level == 0 &&
-                GET_MASK(address, NV_PGRAPH_TEXADDRESS0_ADDRU) ==
-                    NV_PGRAPH_TEXADDRESS0_ADDRU_WRAP &&
-                GET_MASK(address, NV_PGRAPH_TEXADDRESS0_ADDRV) ==
-                    NV_PGRAPH_TEXADDRESS0_ADDRU_WRAP &&
+             * the existing path until their backend differences are covered.
+             * The other formats also take clamp to edge. */
+            unsigned addr_u = GET_MASK(address, NV_PGRAPH_TEXADDRESS0_ADDRU);
+            unsigned addr_v = GET_MASK(address, NV_PGRAPH_TEXADDRESS0_ADDRV);
+            bool u_ok = addr_u == NV_PGRAPH_TEXADDRESS0_ADDRU_WRAP ||
+                (rgba && addr_u == NV_PGRAPH_TEXADDRESS0_ADDRU_CLAMP_TO_EDGE);
+            bool v_ok = addr_v == NV_PGRAPH_TEXADDRESS0_ADDRU_WRAP ||
+                (rgba && addr_v == NV_PGRAPH_TEXADDRESS0_ADDRU_CLAMP_TO_EDGE);
+            clamp_uv = (addr_u == NV_PGRAPH_TEXADDRESS0_ADDRU_CLAMP_TO_EDGE ?
+                        1 : 0) |
+                       (addr_v == NV_PGRAPH_TEXADDRESS0_ADDRU_CLAMP_TO_EDGE ?
+                        2 : 0);
+            mip_filter = shape.min_mipmap_level == 0 && u_ok && v_ok &&
                 min_filter >= NV_PGRAPH_TEXFILTER0_MIN_BOX_NEARESTLOD &&
                 min_filter <= NV_PGRAPH_TEXFILTER0_MIN_TENT_TENT_LOD;
         }
-        if (gb && mode == PS_TEXTUREMODES_PROJECT2D && !cubemap &&
+        if (sg && mode == PS_TEXTUREMODES_PROJECT2D && !cubemap &&
             state->dim_tex[i] == 2 && !state->border_adjust[i] &&
             (GET_MASK(tex_fmt, NV_PGRAPH_TEXFMT0_MIPMAP_LEVELS) == 1 || mip_filter) &&
             state->colorkey_mode[i] == COLOR_KEY_NONE &&
@@ -379,6 +441,18 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
                 ((filter & NV_PGRAPH_TEXFILTER0_GSIGNED) ? 2 : 0) |
                 ((filter & NV_PGRAPH_TEXFILTER0_RSIGNED) ? 4 : 0) |
                 ((filter & NV_PGRAPH_TEXFILTER0_ASIGNED) ? 8 : 0);
+            /* A format without alpha reads it as 1.0, not as a signed
+             * 0xFF (-1/127) */
+            if (rgba && !signed_rgba_has_alpha(color_format)) {
+                signs &= ~8u;
+            }
+            if (signs && rgba) {
+                state->signed_rgba |= 1 << i;
+                if (mip_filter) {
+                    state->signed_clamp |= ((clamp_uv & 1) << i) |
+                                           ((clamp_uv >> 1) << (4 + i));
+                }
+            }
             if (signs) {
                 state->g8b8_signed[i] = signs | (linear_filter ? 16 : 0) |
                     (mixed_filter ? 64 | (mag_filter == 2 ? 32 : 16) : 0) |
@@ -1295,11 +1369,156 @@ static void psh_append_signed_g8b8(const struct PixelShader *ps, MString *vars,
     }
 }
 
+/* Signed channels of the other colour formats (signed_rgba): R/G/B/A as
+ * they are, B/G/R/A signs in bits 0..3 as for G8B8 */
+static const unsigned signed_rgba_bit[4] = { 4, 2, 1, 8 };
+
+static void psh_append_sign3_vec4(MString *vars, const char *name)
+{
+    mstring_append_fmt(vars,
+        "%s = vec4(sign3(%s.x), sign3(%s.y), sign3(%s.z), sign3(%s.w));\n",
+        name, name, name, name, name);
+}
+
+/* As psh_append_signed_g8b8_mips, on all four channels, and with clamp to
+ * the edge as well as wrap */
+static void psh_append_signed_rgba_mips(const struct PixelShader *ps,
+                                        MString *vars, int source,
+                                        unsigned signs)
+{
+    bool linear = signs & 16;
+    bool trilinear = signs & 64;
+    bool clamp_u = ps->state->signed_clamp & (1 << source);
+    bool clamp_v = ps->state->signed_clamp & (16 << source);
+    mstring_append_fmt(vars,
+        "vec2 sgCoord%d = pT%d.xy / %spT%d.w%s;\n",
+        source, source, ps->opts.vulkan ? "max(" : "(", source,
+        ps->opts.vulkan ? ", 1e-15)" : ")");
+    if (signs & 32) {
+        mstring_append_fmt(vars, "float sgLod%d = 0.0;\n", source);
+    } else {
+        mstring_append_fmt(vars,
+            "float sgLod%d = max(textureQueryLod(texSamp%d, sgCoord%d).x, 0.0);\n",
+            source, source, source);
+    }
+    for (int mip = 0; mip < (trilinear ? 2 : 1); mip++) {
+        mstring_append_fmt(vars,
+            "int sgLevel%d_%d = int(%s(sgLod%d));\n"
+            "vec2 sgSize%d_%d = vec2(textureSize(texSamp%d, sgLevel%d_%d));\n"
+            "vec2 sgPos%d_%d = sgCoord%d * sgSize%d_%d%s;\n"
+            "vec2 sgBase%d_%d = floor(sgPos%d_%d);\n",
+            source, mip, mip ? "ceil" : "floor", source,
+            source, mip, source, source, mip,
+            source, mip, source, source, mip, linear ? " - 0.5" : "",
+            source, mip, source, mip);
+        for (int tap = 0; tap < (linear ? 4 : 1); tap++) {
+            g_autofree gchar *u = g_strdup_printf(
+                clamp_u ? "clamp(sgBase%d_%d.x + %d.0, 0.0, sgSize%d_%d.x - 1.0)"
+                        : "mod(sgBase%d_%d.x + %d.0, sgSize%d_%d.x)",
+                source, mip, tap & 1, source, mip);
+            g_autofree gchar *v = g_strdup_printf(
+                clamp_v ? "clamp(sgBase%d_%d.y + %d.0, 0.0, sgSize%d_%d.y - 1.0)"
+                        : "mod(sgBase%d_%d.y + %d.0, sgSize%d_%d.y)",
+                source, mip, tap >> 1, source, mip);
+            g_autofree gchar *name =
+                g_strdup_printf("sgTap%d_%d_%d", source, mip, tap);
+            mstring_append_fmt(vars,
+                "vec4 %s = texelFetch(texSamp%d, ivec2(%s, %s), sgLevel%d_%d);\n",
+                name, source, u, v, source, mip);
+            psh_append_sign3_vec4(vars, name);
+        }
+        if (linear) {
+            mstring_append_fmt(vars,
+                "vec2 sgWeight%d_%d = fract(sgPos%d_%d);\n"
+                "vec4 sgMip%d_%d = mix(mix(sgTap%d_%d_0, sgTap%d_%d_1, sgWeight%d_%d.x), "
+                "mix(sgTap%d_%d_2, sgTap%d_%d_3, sgWeight%d_%d.x), sgWeight%d_%d.y);\n",
+                source, mip, source, mip, source, mip,
+                source, mip, source, mip, source, mip,
+                source, mip, source, mip, source, mip, source, mip);
+        }
+    }
+    const char *value = linear ? "sgMip" : "sgTap";
+    const char *suffix = linear ? "" : "_0";
+    if (trilinear) {
+        mstring_append_fmt(vars,
+            "vec4 signedT%d = mix(%s%d_0%s, %s%d_1%s, fract(sgLod%d));\n",
+            source, value, source, suffix, value, source, suffix, source);
+    } else {
+        mstring_append_fmt(vars, "vec4 signedT%d = %s%d_0%s;\n",
+                           source, value, source, suffix);
+    }
+}
+
+/* As psh_append_signed_g8b8, on the channels as they are */
+static void psh_append_signed_rgba(const struct PixelShader *ps,
+                                   MString *vars, int source)
+{
+    unsigned signs = ps->state->g8b8_signed[source];
+    if (!signs) {
+        return;
+    }
+    if ((signs & 128) && (signs & (16 | 64))) {
+        psh_append_signed_rgba_mips(ps, vars, source, signs);
+        return;
+    }
+    g_autofree gchar *point = g_strdup_printf("signedT%d", source);
+    mstring_append_fmt(vars, "vec4 %s = t%d;\n", point, source);
+    psh_append_sign3_vec4(vars, point);
+    if (!(signs & (16 | 64))) {
+        return;
+    }
+    if (ps->state->rect_tex[source]) {
+        mstring_append_fmt(vars,
+            "vec2 sgCoord%d = norm%d(pT%d.xy / %spT%d.w%s);\n",
+            source, source, source, ps->opts.vulkan ? "max(" : "(", source,
+            ps->opts.vulkan ? ", 1e-15)" : ")");
+    } else {
+        mstring_append_fmt(vars,
+            "vec2 sgCoord%d = pT%d.xy / %spT%d.w%s;\n",
+            source, source, ps->opts.vulkan ? "max(" : "(", source,
+            ps->opts.vulkan ? ", 1e-15)" : ")");
+    }
+    mstring_append_fmt(vars,
+        "vec2 sgFrac%d = fract(sgCoord%d * vec2(textureSize(texSamp%d, 0)) - 0.5);\n",
+        source, source, source);
+    if (signs & 64) {
+        mstring_append_fmt(vars,
+            "bool sgLinear%d = textureQueryLod(texSamp%d, sgCoord%d).y %s 0.0;\n",
+            source, source, source, signs & 16 ? ">" : "<=");
+    }
+    for (int c = 0; c < 4; c++) {
+        if (!(signs & signed_rgba_bit[c])) {
+            continue;
+        }
+        g_autofree gchar *taps = g_strdup_printf("sgTaps%d_%d", source, c);
+        mstring_append_fmt(vars,
+            "vec4 %s = textureGather(texSamp%d, sgCoord%d, %d);\n",
+            taps, source, source, c);
+        psh_append_sign3_vec4(vars, taps);
+        /* Gather order: lower-left, lower-right, upper-right, upper-left. */
+        g_autofree gchar *destination = signs & 64 ?
+            g_strdup_printf("float sgFiltered%d_%d", source, c) :
+            g_strdup_printf("signedT%d.%c", source, "xyzw"[c]);
+        mstring_append_fmt(vars,
+            "%s = mix(mix(%s.w, %s.z, sgFrac%d.x), "
+            "mix(%s.x, %s.y, sgFrac%d.x), sgFrac%d.y);\n",
+            destination, taps, taps, source, taps, taps, source, source);
+        if (signs & 64) {
+            mstring_append_fmt(vars,
+                "signedT%d.%c = sgLinear%d ? sgFiltered%d_%d : signedT%d.%c;\n",
+                source, "xyzw"[c], source, source, c, source, "xyzw"[c]);
+        }
+    }
+}
+
 static void psh_append_signed_bump(const struct PixelShader *ps, MString *vars,
                                    int stage, const char *target)
 {
     int source = ps->input_tex[stage];
     unsigned signs = ps->state->g8b8_signed[source];
+    if (ps->state->signed_rgba & (1 << source)) {
+        return;
+    }
     for (int axis = 0; axis < 2; axis++) {
         if (signs & (1u << axis)) {
             mstring_append_fmt(vars, "%s%d.%c = signedGB%d.%c;\n",
@@ -2056,12 +2275,26 @@ static MString* psh_convert(struct PixelShader *ps)
                 "}\n",
                 i, i);
             }
-            psh_append_signed_g8b8(ps, vars, i);
+            if (ps->state->signed_rgba & (1 << i)) {
+                psh_append_signed_rgba(ps, vars, i);
+            } else {
+                psh_append_signed_g8b8(ps, vars, i);
+            }
         }
     }
 
     for (int unit = 0; unit < 4; unit++) {
         unsigned signs = ps->state->g8b8_signed[unit];
+        if (ps->state->signed_rgba & (1 << unit)) {
+            for (int c = 0; c < 4; c++) {
+                if (signs & signed_rgba_bit[c]) {
+                    mstring_append_fmt(vars,
+                        "t%d.%c = clamp(signedT%d.%c, -1.0, 1.0);\n",
+                        unit, "rgba"[c], unit, "xyzw"[c]);
+                }
+            }
+            continue;
+        }
         for (int component = 0; component < 4; component++) {
             unsigned bit = component == 0 ? 4 : component == 1 ? 2 :
                            component == 2 ? 1 : 8;

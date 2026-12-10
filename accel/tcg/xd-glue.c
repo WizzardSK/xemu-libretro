@@ -57,6 +57,7 @@
 #include "target/i386/direct/xd-translate.h"
 #include "target/i386/direct/xd-host.h"
 #include "xd-glue.h"
+#include "target/i386/tcg/tcg-cpu.h"
 
 int xd_active;
 static int xd_requested;
@@ -95,12 +96,21 @@ static struct {
 /* Instructions that left their block for TCG: by address, how often.
  * Direct-mapped; a collision only forgets a count. */
 #define XD_SITES     65536
-#define XD_SITE_TCG  0xFF   /* TCG's from now on */
+#define XD_SITE_TCG  0xFF   /* promoted; LEFT-only advice may recover */
 #define XD_SITE_MAX  3      /* faults a block's instruction may give TCG */
+enum XDSiteReason {
+    XD_SITE_LEFT = 1,
+    XD_SITE_BAIL = 2,
+    XD_SITE_FAULT = 4,
+    XD_SITE_IO = 8,
+};
 static struct {
     uint32_t pc;
     uint8_t n;
+    uint8_t reasons;
+    uint8_t fp_affinity;
 } xd_sites[XD_SITES];
+_Static_assert(sizeof(xd_sites[0]) == 8, "learner slot uses existing padding");
 
 static unsigned xd_site_slot(uint32_t pc)
 {
@@ -116,24 +126,101 @@ static int xd_site_stop(void *opaque, unsigned int pc)
            tb_io_insn_known(pc);
 }
 
-/* Returns whether the instruction at pc is TCG's from now on. */
-static bool xd_site_hit(uint32_t pc, bool always)
+/* Returns whether the instruction at pc is currently promoted to TCG. */
+static bool xd_site_hit(uint32_t pc, enum XDSiteReason reason)
 {
     unsigned i = xd_site_slot(pc);
 
     if (xd_sites[i].pc != pc) {
         xd_sites[i].pc = pc;
         xd_sites[i].n = 0;
+        xd_sites[i].reasons = 0;
+        xd_sites[i].fp_affinity = 0;
     }
+    /* A later real fault must remain authoritative even when an advisory
+     * handoff already promoted the PC. Never lose it at the saturated count. */
+    xd_sites[i].reasons |= reason;
     if (xd_sites[i].n == XD_SITE_TCG) {
         return true;
     }
-    if (always || ++xd_sites[i].n >= XD_SITE_MAX) {
+    if (reason == XD_SITE_LEFT || reason == XD_SITE_IO ||
+        ++xd_sites[i].n >= XD_SITE_MAX) {
         xd_sites[i].n = XD_SITE_TCG;
         xd_stats.sites++;
         return true;
     }
     return false;
+}
+
+static bool xd_site_fp_affinity(uint32_t pc)
+{
+    unsigned i = xd_site_slot(pc);
+
+    return xd_sites[i].pc == pc && xd_sites[i].fp_affinity;
+}
+
+static bool xd_site_context(CPUState *cpu, vaddr pc, uint32_t flags,
+                             uint64_t cs_base, uint32_t cflags)
+{
+    const uint32_t need = HF_PE_MASK | HF_CS32_MASK | HF_SS32_MASK;
+    const uint32_t deny = HF_ADDSEG_MASK | HF_CPL_MASK | HF_INHIBIT_IRQ_MASK |
+                          HF_SMM_MASK | HF_LMA_MASK | HF_CS64_MASK |
+                          HF_IOBPT_MASK | TF_MASK | RF_MASK | VM_MASK |
+                          AC_MASK;
+    const uint32_t cdeny = CF_XD_OFF | CF_NO_GOTO_TB | CF_NO_GOTO_PTR |
+                           CF_SINGLE_STEP | CF_MEMI_ONLY | CF_NOIRQ |
+                           CF_BP_PAGE;
+
+    return xd_active && pc <= UINT32_MAX && cs_base == 0 &&
+           cflags == cpu->tcg_cflags && cpu->cflags_next_tb == (uint32_t)-1 &&
+           QTAILQ_EMPTY(&cpu->breakpoints) && (flags & need) == need &&
+           !(flags & deny) && !(cflags & cdeny) &&
+           cpu_mmu_index(cpu, false) == xd_mmu_idx;
+}
+
+bool xd_recover_fp_site(CPUArchState *env, const TranslationBlock *from,
+                        TranslationBlock *target, vaddr pc, uint32_t flags,
+                        uint64_t cs_base, uint32_t cflags)
+{
+    CPUState *cpu = env_cpu(env);
+    unsigned i;
+
+    /* Only a Direct exit's freshly spilled context is evidence: either the
+     * computed lookup or its explicit fixed-slot callback. Main-loop fp_left
+     * can describe an older, unrelated predecessor. */
+    if (!xd_site_context(cpu, pc, flags, cs_base, cflags) ||
+        !from || !from->xd_entry || (tb_cflags(from) & CF_INVALID) ||
+        !target || target->xd_entry || (tb_cflags(target) & CF_INVALID) ||
+        !cpu->neg.xd_fp_left || cpu->neg.xd_fp_live || pc > UINT32_MAX) {
+        return false;
+    }
+    i = xd_site_slot(pc);
+    if (xd_sites[i].pc != pc || xd_sites[i].n != XD_SITE_TCG ||
+        xd_sites[i].reasons != XD_SITE_LEFT || tb_io_insn_known(pc)) {
+        return false;
+    }
+    xd_sites[i].n = 0;
+    xd_sites[i].reasons = 0;
+    xd_sites[i].fp_affinity = 1;
+    /* Not reusable: its byte hash does not encode the changed learner policy.
+     * The caller must take the ordinary lookup-miss exit, never this pointer. */
+    tb_phys_invalidate_recompile(target);
+    return true;
+}
+
+bool xd_reuse_allowed(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
+                       uint32_t flags, uint64_t cs_base, uint32_t cflags)
+{
+    unsigned i;
+
+    if (tb->xd_entry || !xd_site_context(cpu, pc, flags, cs_base, cflags)) {
+        return true;
+    }
+    i = xd_site_slot(pc);
+    /* An older kept TCG owner can predate the recovered policy. Regenerate
+     * it rather than resurrecting it by unchanged guest bytes alone. */
+    return !(xd_sites[i].pc == pc && xd_sites[i].fp_affinity &&
+             !(xd_sites[i].reasons & ~XD_SITE_LEFT));
 }
 
 /* The option is taken as it is when the machine is first made: its RAM
@@ -377,13 +464,54 @@ static uint64_t xd_clock(CPUState *cs)
 }
 
 /* A direct block that keeps leaving for a block that is not one (every
- * time, the guest's state is stored and loaded back): TCG's from now on,
+ * time, the guest's state is stored and loaded back): advisory TCG promotion,
  * if that is XD_LEAVES times within as many times XD_LEAVE_EVERY of the
  * guest's instructions (less often, what it costs is lost in what the
  * block saves). The blocks before it follow if they in turn keep leaving
- * for it, until what runs together is of one kind. */
+ * for it, until what runs together is of one kind. Later proven FP arrivals
+ * may recover LEFT-only promotions; fault and I/O reasons remain authoritative. */
 #define XD_LEAVE_EVERY 2000
-static void xd_left(CPUX86State *env, TranslationBlock *tb)
+static bool xd_recover_fp_link(CPUX86State *env, TranslationBlock *from,
+                               unsigned slot)
+{
+    CPUState *cpu = env_cpu(env);
+    TranslationBlock *target;
+    uintptr_t link;
+    TCGTBCPUState s;
+
+    if (slot >= 2 || !from || !from->xd_entry ||
+        (tb_cflags(from) & CF_INVALID) || !cpu->neg.xd_fp_left ||
+        cpu->neg.xd_fp_live) {
+        return false;
+    }
+    link = (uintptr_t)retro_atomic_load_acquire_64(&from->jmp_dest[slot]);
+    /* Bit0 closes insertion while its origin is invalidated. Never turn a
+     * tagged or absent link into a borrowed destination pointer. */
+    if (!link || (link & 1)) {
+        return false;
+    }
+    target = (TranslationBlock *)link;
+    if (target->xd_entry || (tb_cflags(target) & CF_INVALID)) {
+        return false;
+    }
+    s = x86_tb_cpu_state(cpu);
+    s.cflags = curr_cflags(cpu);
+    /* Match the lookup's exact/default context and its optional Boost ANY
+     * fallback before borrowing a linked destination as recovery evidence. */
+    if (tb_cflags(target) != s.cflags || target->cs_base != s.cs_base ||
+        (target->flags != s.flags &&
+         !(xemu_cpu_boost && target->flags == (s.flags | XEMU_TB_CF_ANY))) ||
+        (!(tb_cflags(target) & CF_PCREL) && target->pc != s.pc)) {
+        return false;
+    }
+    /* No jump lock is held: native invalidation unlinks all incoming jumps,
+     * including the current fixed stub's future post-callback continuation.
+     * Return normally through its now-reset jump and ordinary CPU epilogue. */
+    return xd_recover_fp_site(env, from, target, s.pc, s.flags, s.cs_base,
+                               s.cflags);
+}
+
+static void xd_left(CPUX86State *env, TranslationBlock *tb, unsigned slot)
 {
     uint8_t *meta = (uint8_t *)tb->tc.ptr + tb->tc.size - XD_META_SIZE;
     uint64_t now = xd_clock(env_cpu(env));
@@ -391,7 +519,11 @@ static void xd_left(CPUX86State *env, TranslationBlock *tb)
     if (tb_cflags(tb) & CF_INVALID) {
         return;
     }
-    if (tb->xd_fp || env_cpu(env)->neg.xd_fp_left) {
+    if (slot < 2) {
+        xd_recover_fp_link(env, tb, slot);
+    }
+    if (tb->xd_fp || env_cpu(env)->neg.xd_fp_left ||
+        xd_site_fp_affinity(xd_block_pc(tb))) {
         /* An integer block can belong to a floating-point chain. Remember
          * that observation for this TB, so a later integer-only visit does
          * not permanently move it and its FP callers to the other core. */
@@ -416,7 +548,7 @@ static void xd_left(CPUX86State *env, TranslationBlock *tb)
         return;
     }
     xd_stats.left++;
-    xd_site_hit(xd_block_pc(tb), true);
+    xd_site_hit(xd_block_pc(tb), XD_SITE_LEFT);
     tb_phys_invalidate_recompile(tb);
 }
 
@@ -429,7 +561,7 @@ void xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb)
     if (n) {
         stl_le_p(count, n - 1);
         if (n == 1) {
-            xd_left(env, tb);
+            xd_left(env, tb, XD_LEFT_COMPUTED);
         }
     }
 }
@@ -574,7 +706,7 @@ static void xd_bail(CPUX86State *env, TranslationBlock *tb)
     CPUState *cs = env_cpu(env);
 
     xd_stats.bails++;
-    if (xd_site_hit(env->eip, false) && !(tb_cflags(tb) & CF_INVALID)) {
+    if (xd_site_hit(env->eip, XD_SITE_BAIL) && !(tb_cflags(tb) & CF_INVALID)) {
         tb_phys_invalidate_recompile(tb);
     }
     cs->cflags_next_tb = (curr_cflags(cs) & ~CF_COUNT_MASK) | CF_XD_OFF | 1;
@@ -620,7 +752,7 @@ static void xd_step_tcg(CPUX86State *env, bool always)
     env->cc_src = f->rflags & (CC_O | CC_S | CC_Z | CC_A | CC_P | CC_C);
     env->cc_op = CC_OP_EFLAGS;
     xd_stats.steps++;
-    if (xd_site_hit(env->eip, always)) {
+    if (xd_site_hit(env->eip, always ? XD_SITE_IO : XD_SITE_FAULT)) {
         /* Its blocks end before it from now on. This one is not kept to
          * be found again by its bytes (tb-maint.c): it would come back
          * with the instruction in it. */

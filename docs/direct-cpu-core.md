@@ -102,6 +102,17 @@ floating-point instructions is never given to TCG for leaving. An integer
 block observed leaving with live floating-point context remembers that
 affinity for its translated lifetime. Later integer-only visits do not
 promote it merely for handoffs; fault and I/O learning remain independent.
+The PC-level learner also remembers why it promoted a site. A later computed
+lookup or fixed-exit callback with freshly spilled floating-point state can
+revoke a handoff-only promotion. It retires the selected TCG target before
+retrying translation. The fixed callback identifies its actual linked exit;
+normal invalidation resets that stub's following jump to the CPU exit before
+the callback returns. It does not replay the source block. Pending forced
+execution, debugging, fault and I/O policies are preserved. Older retained
+TCG code is regenerated in eligible contexts; other already-live variants
+may still run until normally retired. Cached computed hits retain their
+existing path and key format. Recovery uses the existing cold callbacks,
+not an additional call on every native handoff.
 
 ## Floating point, MMX and SSE
 

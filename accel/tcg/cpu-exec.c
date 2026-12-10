@@ -345,6 +345,10 @@ static bool inv_tb_lookup_cmp(const void *p, const void *d)
     const struct tb_desc *desc = d;
 
     return tb_lookup_cmp(p, d) &&
+#if XD_AVAILABLE
+           xd_reuse_allowed(env_cpu(desc->env), tb, desc->s.pc, desc->s.flags,
+                              desc->s.cs_base, desc->s.cflags) &&
+#endif
            tb->ihash == tb_code_hash_func(desc->env, desc->s.pc, tb->size);
 }
 
@@ -638,6 +642,11 @@ const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from)
     }
     tb = tb_lookup(cpu, s);
     if (tb == NULL) {
+        return tcg_code_gen_epilogue;
+    }
+    if (!tb->xd_entry && s.cflags == cpu->tcg_cflags &&
+        QTAILQ_EMPTY(&cpu->breakpoints) && s.cs_base == 0 &&
+        xd_recover_fp_site(env, from, tb, s.pc, s.flags, s.cs_base, s.cflags)) {
         return tcg_code_gen_epilogue;
     }
     if (!tb->xd_entry) {

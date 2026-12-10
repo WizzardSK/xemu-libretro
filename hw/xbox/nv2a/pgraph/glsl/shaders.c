@@ -152,6 +152,9 @@ bool pgraph_glsl_check_shader_state_dirty(PGRAPHState *pg,
     if ((pg->tex_units_zeta & 0xf) != (state->psh.zeta_pick >> 4)) {
         return true;
     }
+    if ((pg->tex_units_y16 & 0xf) != state->psh.zeta_y16) {
+        return true;
+    }
 
     /* Native 2D Sampling follows the option, the target's scale and the
      * blend state, and leaves render targets alone: a unit that switches

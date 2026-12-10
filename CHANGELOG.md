@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: Midtown Madness 3's depth pass above 1x has no stripes or dotted vertical lines. The game reads its 32-bit depth buffer as a 16-bit image twice its width, so each depth pixel is two 16-bit halves side by side, and at the internal resolution the halves of neighbouring pixels interleave. Such a read now takes the half and the depth pixel the 1x read would, and inside that pixel each fine pixel its own depth (NNshi).
 - Vulkan: a render target made over older ones in another layout (pitch, swizzle) takes their bytes on the GPU, and a texture lying under parked targets in other layouts is built from them on the GPU too: Midtown Madness 3's 256x256 target under its 640x480 one no longer goes through RAM at 1x every frame (NNshi).
 - Vulkan: a 32-bit depth buffer the game samples as a 16-bit image twice its width (Midtown Madness 3, its 640x480 depth buffer as a 1280x480 Y16 texture three times a frame) is given to the texture on the GPU at the internal resolution, instead of being read back to RAM and sampled at 1x (NNshi: Midtown Madness 3's lamp posts not scaled).
 - Vulkan: a render target's memory is no longer watched for CPU reads after a read found it current, until the GPU draws into it again; writes are still watched (NNshi: Midtown Madness 3 read four small targets about 46,000 times a second, each read trapped and taking the renderer's lock).

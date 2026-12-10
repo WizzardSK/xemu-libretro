@@ -2507,12 +2507,17 @@ static bool create_pipeline_skippable(PGRAPHState *pg)
     pgraph_vk_bind_textures(d);
     pg->tex_units_rt = 0;
     pg->tex_units_zeta = 0;
+    pg->tex_units_y16 = 0;
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
         if (!pgraph_is_texture_enabled(pg, i) || !r->texture_bindings[i]) {
             continue;
         }
         if (r->texture_bindings[i]->zeta_scaled) {
             pg->tex_units_zeta |= 1 << i;
+        }
+        if (r->texture_bindings[i]->zeta_y16 &&
+            r->texture_bindings[i]->zeta_scaled) {
+            pg->tex_units_y16 |= 1 << i;
         }
         if (r->texture_bindings[i]->from_surface) {
             pg->tex_units_rt |= 1 << i;

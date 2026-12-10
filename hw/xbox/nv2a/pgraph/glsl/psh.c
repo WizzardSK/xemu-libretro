@@ -1538,7 +1538,18 @@ static void psh_append_signed_bump(const struct PixelShader *ps, MString *vars,
 {
     int source = ps->input_tex[stage];
     unsigned signs = ps->state->g8b8_signed[source];
+    /* The other formats: du (B) and dv (G) as decoded before filtering
+     * (signedT), not the filtered value's sign (NNshi: Gunvalkyrie,
+     * Crimson Skies) */
     if (ps->state->signed_rgba & (1 << source)) {
+        if (signs & 1) {
+            mstring_append_fmt(vars, "%s%d.x = signedT%d.z;\n", target, stage,
+                               source);
+        }
+        if (signs & 2) {
+            mstring_append_fmt(vars, "%s%d.y = signedT%d.y;\n", target, stage,
+                               source);
+        }
         return;
     }
     for (int axis = 0; axis < 2; axis++) {

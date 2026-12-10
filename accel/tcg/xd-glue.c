@@ -809,7 +809,7 @@ void xd_ret_cache_forget(const TranslationBlock *tb)
  * the table's second half, looked in once the guest's state is the CPU
  * state's (whose flags are then always in the one form). */
 void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
-                      const TranslationBlock *tb)
+                      TranslationBlock *tb)
 {
     retro_atomic_64_t *e;
     int id = xd_ret_id(flags, false);
@@ -818,12 +818,29 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
         return;
     }
     xd_ret_page_mark(pc);
+    /* Sticky through retained-TB recycling; only fresh TB init resets it. */
+    __atomic_store_n(&tb->xd_ret, (uint8_t)0xFE, __ATOMIC_RELAXED);
     e = &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) +
                        XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS)));
     retro_atomic_store_relaxed_64(&e[0], 0);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)(uintptr_t)tb->tc.ptr);
     retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +
                                                    ((uint64_t)id << 56))));
+    /* Paired with CF_INVALID -> fence -> marker in retirement. */
+    retro_atomic_thread_fence_seq_cst();
+    if (tb_cflags(tb) & CF_INVALID) {
+        retro_atomic_store_relaxed_64(&e[0], 0);
+    }
+}
+
+/* A raw TCG pointer may have several virtual aliases. Never-published
+ * owners need no generation retirement. Atomic byte access preserves xd_fp. */
+void xd_tcg_cache_forget(const TranslationBlock *tb)
+{
+    retro_atomic_thread_fence_seq_cst();
+    if (__atomic_load_n(&tb->xd_ret, __ATOMIC_RELAXED) == 0xFE) {
+        xd_ret_cache_purge();
+    }
 }
 
 static uint8_t *xd_chain_at(TranslationBlock *tb, int n, uint8_t **stub)

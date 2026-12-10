@@ -51,6 +51,23 @@ are, unless they have to be:
 - a change of the memory map, a reset or a loaded state drops every
   page, as before.
 
+The computed cache can also borrow a TCG block's code. Invalidating such a
+block retires the cache generation: a PC-relative block can have more than one
+virtual alias, and a raw cached target cannot check its invalid flag. Direct
+blocks still retire only their exact owned entry. This preserves stale-code
+refusal with CPU Boost's ordinary jump-cache retention. It conservatively
+updates all 64 generation words only for TCG owners that have ever published
+a computed target. A sticky atomic byte in the existing TB metadata records
+publication and survives retained-TB recycling; unpublished owners do not
+cool the cache. Publication rechecks the invalid flag after a fence paired
+with retirement, closing concurrent publication/invalidation. No field or
+cache capacity grows, and no speedup is claimed. The asset-free
+`test-xd-tcg-cache-invalidation.py` checks this ownership path and its negative
+controls; `test-direct-crosspage-rom.py` prepares an eleven-case full-machine
+ROM, including a write through a second-page physical alias. Running that ROM
+requires an explicit graphics-context lease, even though its assertions are CPU
+checks. These correctness tests do not establish a performance improvement.
+
 A return, a jump or call to another page and any other computed jump
 looks its target up in a table of the direct blocks entered that way
 (65,536 entries, keyed by the address and by the form of the CPU state's

@@ -77,6 +77,13 @@ typedef struct PshState {
     bool smooth_shading;
     bool depth_clipping;
     bool z_perspective;
+    /* Signed textures other than G8B8 (A8R8G8B8, R5G6B5, DXT...): bit n,
+     * unit n's g8b8_signed flags apply to its R/G/B/A channels as they are,
+     * each decoded before filtering. signed_clamp: bit n / 4 + n, in the
+     * mipmapped read unit n's U / V clamps to the edge (else wraps). In the
+     * padding after z_perspective, so the shader seeds keep their layout. */
+    uint8_t signed_rgba;
+    uint8_t signed_clamp;
 
     unsigned int surface_zeta_format;
     enum PshDepthFormat depth_format;
@@ -93,6 +100,13 @@ typedef struct PshState {
      * reads the target (blendDest) and blends itself. In the struct's
      * padding, so the shader seeds keep their layout. */
     uint8_t signed_blend;
+    /* Scaled depth: bit 4 + n, unit n is a depth buffer
+     * at the internal resolution; bit n, it is point-sampled too: read 1:1 with D3D's
+     * half-texel convention, its coordinate is moved half a native texel
+     * so that each fine pixel takes its own fine texel (NNshi: Battlefront
+     * II's outlines). In the struct's padding, so other shaders keep their
+     * seeds. */
+    uint8_t zeta_pick;
 } PshState;
 
 void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state);

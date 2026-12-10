@@ -287,6 +287,9 @@ typedef struct TextureBinding {
      * whatever its scale (bloom buffers are small enough to stay at 1x
      * under the Upscaling Threshold, NNshi) */
     bool from_surface;
+    /* ... from a depth buffer at the internal resolution, read with
+     * PshState.zeta_pick */
+    bool zeta_scaled;
     /* ... from a 32-bit depth buffer read as a Y16 image twice its width
      * (zeta_y16_view): Native 2D Sampling reads it as it reads a texture
      * from RAM, at the 1x pixel centre (NNshi: MM3's post-processing pass
@@ -742,12 +745,6 @@ typedef struct PGRAPHVkState {
     } dirty_log[512];
     uint64_t dirty_log_count;
     VkFormatProperties *texture_format_properties;
-    /* Formats already asked whether this device blits them (texture.c). */
-    struct {
-        VkFormat format;
-        bool ok;
-    } blit_formats[8];
-    int blit_formats_n;
 
     Lru shader_cache;
     ShaderBinding *shader_cache_entries;
@@ -807,15 +804,6 @@ typedef struct PGRAPHVkState {
 
     uint32_t clear_parameter;
 
-    /* Native depth: native-size scratch images for zeta surface-to-texture
-     * copies, one per format and size; freed at finalize only, since
-     * in-flight submissions may use them. */
-    struct {
-        VkImage image;
-        VmaAllocation allocation;
-        VkFormat format;
-        unsigned int width, height;
-    } znative_scratch[4];
 
     /* Seed learning: the learnt shader seed is written back at
      * shutdown, on the pfifo thread. */

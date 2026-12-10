@@ -649,88 +649,10 @@ static void upload_texture_image(PGRAPHState *pg, int texture_idx,
     }
 }
 
-/* The spec does not promise depth blits: RADV has no BLIT_DST for
- * D32_SFLOAT_S8_UINT and crashes when asked. Asked once per format. */
-static bool format_blit_supported(PGRAPHVkState *r, VkFormat format)
-{
-    for (int i = 0; i < r->blit_formats_n; i++) {
-        if (r->blit_formats[i].format == format) {
-            return r->blit_formats[i].ok;
-        }
-    }
-    VkFormatProperties props;
-    vkGetPhysicalDeviceFormatProperties(r->physical_device, format, &props);
-    bool ok = (props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) &&
-              (props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT);
-    if (r->blit_formats_n < ARRAY_SIZE(r->blit_formats)) {
-        r->blit_formats[r->blit_formats_n].format = format;
-        r->blit_formats[r->blit_formats_n].ok = ok;
-        r->blit_formats_n++;
-    }
-    if (!ok) {
-        fprintf(stderr, "vk: format %d cannot be blitted on this driver,"
-                " native depth path off\n", format);
-    }
-    return ok;
-}
-
-/* A zeta surface sampled as a texture is served at native 1x, as on the
- * hardware and GL: a NEAREST blit takes each native texel's sub-sample at
- * its pixel centre (source texel floor((x + 0.5) * scale)) into a native
- * scratch image, kept here per format and size, and only that goes through
- * the copy/pack/upload chain. */
-static VkImage znative_get_scratch(PGRAPHState *pg, VkFormat format,
-                                   unsigned int width, unsigned int height)
-{
-    PGRAPHVkState *r = pg->vk_renderer_state;
-    if (!format_blit_supported(r, format)) {
-        return VK_NULL_HANDLE; /* caller falls back to the scaled path */
-    }
-    int free_slot = -1;
-    for (int i = 0; i < ARRAY_SIZE(r->znative_scratch); i++) {
-        if (r->znative_scratch[i].image == VK_NULL_HANDLE) {
-            if (free_slot < 0) {
-                free_slot = i;
-            }
-            continue;
-        }
-        if (r->znative_scratch[i].format == format &&
-            r->znative_scratch[i].width == width &&
-            r->znative_scratch[i].height == height) {
-            return r->znative_scratch[i].image;
-        }
-    }
-    if (free_slot < 0) {
-        return VK_NULL_HANDLE; /* caller falls back to the scaled path */
-    }
-    VkImageCreateInfo ici = {
-        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-        .imageType = VK_IMAGE_TYPE_2D,
-        .extent = { width, height, 1 },
-        .mipLevels = 1,
-        .arrayLayers = 1,
-        .format = format,
-        .tiling = VK_IMAGE_TILING_OPTIMAL,
-        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        .usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-                 VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-        .samples = VK_SAMPLE_COUNT_1_BIT,
-        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-    };
-    VmaAllocationCreateInfo aci = {
-        .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-    };
-    VkImage image;
-    VmaAllocation allocation;
-    VK_CHECK(vmaCreateImage(r->allocator, &ici, &aci, &image, &allocation,
-                            NULL));
-    r->znative_scratch[free_slot].image = image;
-    r->znative_scratch[free_slot].allocation = allocation;
-    r->znative_scratch[free_slot].format = format;
-    r->znative_scratch[free_slot].width = width;
-    r->znative_scratch[free_slot].height = height;
-    return image;
-}
+/* A depth buffer sampled as a texture is given to it at the internal
+ * resolution (scaled key and image, as a colour target is): the 1x copy
+ * native depth made was a speed trade-off that some games' depth passes
+ * show (NNshi: Battlefront II's haze and outlines). */
 
 /* A 32-bit depth buffer sampled as a 16-bit image twice its width, with its
  * pitch (Midtown Madness 3 reads its 640x480 Z24S8 buffer as a 1280x480
@@ -785,15 +707,8 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
     VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
     pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
 
-    /* Native depth: the copy/pack/upload chain below runs at cw x ch
-     * (native when the scratch blit is in play, scaled otherwise). */
-    VkImage znative_scratch = VK_NULL_HANDLE;
-    if (surface->scale > 1 && !zeta_y16_view(surface, state)) {
-        znative_scratch = znative_get_scratch(pg, surface->host_fmt.vk_format,
-                                              surface->width, surface->height);
-    }
-    unsigned int cw = znative_scratch ? surface->width : scaled_width;
-    unsigned int ch = znative_scratch ? surface->height : scaled_height;
+    unsigned int cw = scaled_width;
+    unsigned int ch = scaled_height;
 
     size_t copied_image_size =
         cw * ch * surface->host_fmt.host_bytes_per_pixel;
@@ -847,45 +762,6 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 
     VkImage copy_src_image = surface->image;
-    if (znative_scratch) {
-        pgraph_vk_transition_image_layout(
-            pg, cmd, znative_scratch, surface->host_fmt.vk_format,
-            VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        VkImageBlit blits[2];
-        int nb = 0;
-        VkImageAspectFlags aspects[2] = { VK_IMAGE_ASPECT_DEPTH_BIT,
-                                          VK_IMAGE_ASPECT_STENCIL_BIT };
-        for (int a = 0; a < 2; a++) {
-            if (!(surface->host_fmt.aspect & aspects[a])) {
-                continue;
-            }
-            blits[nb++] = (VkImageBlit){
-                .srcSubresource.aspectMask = aspects[a],
-                .srcSubresource.mipLevel = 0,
-                .srcSubresource.baseArrayLayer = 0,
-                .srcSubresource.layerCount = 1,
-                .srcOffsets[0] = (VkOffset3D){ 0, 0, 0 },
-                .srcOffsets[1] = (VkOffset3D){ scaled_width, scaled_height, 1 },
-                .dstSubresource.aspectMask = aspects[a],
-                .dstSubresource.mipLevel = 0,
-                .dstSubresource.baseArrayLayer = 0,
-                .dstSubresource.layerCount = 1,
-                .dstOffsets[0] = (VkOffset3D){ 0, 0, 0 },
-                .dstOffsets[1] = (VkOffset3D){ cw, ch, 1 },
-            };
-        }
-        /* Depth/stencil blits must be NEAREST and same-format (spec):
-         * exactly the point-downsample wanted. */
-        vkCmdBlitImage(cmd, surface->image,
-                       VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                       znative_scratch, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                       nb, blits, VK_FILTER_NEAREST);
-        pgraph_vk_transition_image_layout(
-            pg, cmd, znative_scratch, surface->host_fmt.vk_format,
-            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-        copy_src_image = znative_scratch;
-    }
     vkCmdCopyImageToBuffer(
         cmd, copy_src_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
         dst_storage_buffer->buffer,
@@ -2155,23 +2031,18 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
             pg, texture_vram_offset, texture_length);
     }
 
-    /* Native depth: a sampled zeta surface is served at native 1x:
-     * unscaled key and image, texScale 1 for linear formats, as on GL. */
-    /* The native depth image exists only if the upload path will have a
-     * scratch image to shrink into (a blittable format and a free slot):
-     * taking the slot here is what makes the two decisions agree, since a
-     * slot, once taken, stays. */
-    bool znative_zeta = surface_to_texture && !surface->color &&
-                        surface->scale > 1 &&
-                        !zeta_y16_view(surface, &state) &&
-                        znative_get_scratch(pg, surface->host_fmt.vk_format,
-                                            surface->width, surface->height) !=
-                            VK_NULL_HANDLE;
     const bool zeta_y16 =
         surface_to_texture && zeta_y16_view(surface, &state);
     if ((surface_to_texture || surface_to_texture_cube) &&
-        surface->scale > 1 && !znative_zeta) {
+        surface->scale > 1) {
         key.scale = surface->scale;
+    }
+    const bool zeta_scaled = surface_to_texture && !surface->color &&
+                             key.scale > 1;
+    if (surface_to_texture && !surface->color) {
+        nv2a_zeta_tex_note(surface->vram_addr, surface->width,
+                           surface->height, surface->shape.zeta_format,
+                           state.color_format, surface->scale);
     }
 
     uint64_t key_hash = fast_hash((void*)&key, sizeof(key));
@@ -2240,6 +2111,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
     if (binding_found) {
         snode->from_surface = surface_to_texture_cube || surface_to_texture;
+        snode->zeta_scaled = zeta_scaled;
         snode->zeta_y16 = zeta_y16;
         if (surface_to_texture_cube) {
             unsigned int maxdt = 0;
@@ -2347,7 +2219,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         .flags = (state.cubemap ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0),
     };
 
-    if ((surface_to_texture || surface_to_texture_cube) && !znative_zeta) {
+    if (surface_to_texture || surface_to_texture_cube) {
         image_create_info.extent.width *= surface->scale;
         image_create_info.extent.height *= surface->scale;
     }
@@ -2380,6 +2252,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
     r->texture_bindings[texture_idx] = snode;
     snode->from_surface = surface_to_texture_cube || s2t_borrow || surface_to_texture;
+    snode->zeta_scaled = zeta_scaled;
     snode->zeta_y16 = zeta_y16;
 
     if (surface_to_texture_cube) {
@@ -2400,8 +2273,9 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     NV2A_VK_DGROUP_END();
 }
 
-static bool check_textures_dirty(PGRAPHState *pg)
+static bool check_textures_dirty(NV2AState *d)
 {
+    PGRAPHState *pg = &d->pgraph;
     PGRAPHVkState *r = pg->vk_renderer_state;
 
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
@@ -2425,6 +2299,20 @@ static bool check_textures_dirty(PGRAPHState *pg)
             r->texture_bindings[i]->validation_frame != pg->frame_time) {
             return true;
         }
+        /* The CPU can rewrite a texture without the game sending any
+         * texture method again (SSX 3's intro movies): only the pages tell,
+         * and nothing else tests them while the state stays the same. As
+         * the create path, a texture taken from a render target is left
+         * alone. Clean pages cost no hash. */
+        const TextureBinding *b = r->texture_bindings[i];
+        if (b != &r->dummy_texture && !b->from_surface &&
+            pgraph_is_texture_enabled(pg, i) &&
+            check_texture_possibly_dirty(d, b->key.texture_vram_offset,
+                                         b->key.texture_length,
+                                         b->key.palette_vram_offset,
+                                         b->key.palette_length)) {
+            return true;
+        }
     }
     return false;
 }
@@ -2445,12 +2333,11 @@ void pgraph_vk_bind_textures(NV2AState *d)
     PGRAPHState *pg = &d->pgraph;
     PGRAPHVkState *r = pg->vk_renderer_state;
 
-    // FIXME: Check for modifications on bind fastpath (CPU hook)
     // FIXME: Mark textures that are sourced from surfaces so we can track them
 
     r->texture_bindings_changed = false;
 
-    if (!check_textures_dirty(pg)) {
+    if (!check_textures_dirty(d)) {
         NV2A_VK_DPRINTF("Not dirty");
         NV2A_VK_DGROUP_END();
         update_timestamps(r);
@@ -2645,13 +2532,6 @@ void pgraph_vk_finalize_textures(PGRAPHState *pg)
     destroy_dummy_texture(r);
     texture_cache_finalize(r);
     sampler_cache_destroy(r);
-    for (int i = 0; i < ARRAY_SIZE(r->znative_scratch); i++) {
-        if (r->znative_scratch[i].image != VK_NULL_HANDLE) {
-            vmaDestroyImage(r->allocator, r->znative_scratch[i].image,
-                            r->znative_scratch[i].allocation);
-            r->znative_scratch[i].image = VK_NULL_HANDLE;
-        }
-    }
 
     assert(r->texture_cache.num_used == 0);
 

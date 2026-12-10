@@ -201,6 +201,10 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color);
 void nv2a_surf_rows_note(uint32_t addr, unsigned w, unsigned h, bool swizzle,
                          int first, int last, unsigned changed,
                          unsigned noise);
+/* With the missed render targets list on: a depth buffer sampled as a
+ * texture */
+void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
+                        unsigned tex_fmt, unsigned scale);
 /* With the surface list on: a render target built on the GPU from older
  * targets over its memory (Vulkan handoff): the new target, one source, the
  * source's place in it (guest pixels), the part copied, the source's order
@@ -217,6 +221,16 @@ void nv2a_blit_cpu_note(int why, unsigned op, uint32_t src, unsigned sw,
                         unsigned dh, bool dswz, unsigned w, unsigned h,
                         unsigned bpp);
 void nv2a_s2t_miss_dump(FILE *f);
+/* Debug > Profiler, Renderer Counters: textures read with signed channels
+ * (the TEXFILTER sign bits, R4 G2 B1 A8), their read and whether the shader
+ * decodes them (decoded: the g8b8_signed flags, 0 not decoded) */
+extern bool nv2a_prof_signed_on;
+void nv2a_signed_tex_note(unsigned unit, unsigned fmt, unsigned signs,
+                          unsigned mode, unsigned mag, unsigned min,
+                          unsigned levels, unsigned dim, bool cube,
+                          bool linear, unsigned addr_u, unsigned addr_v,
+                          bool border, unsigned colorkey, bool alphakill,
+                          bool mip_filter, unsigned decoded);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

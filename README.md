@@ -76,6 +76,10 @@ ninja -C build xemu_libretro.so
 
 The CI workflow `.github/workflows/libretro.yml` builds every platform, and shows each one's dependencies.
 
+## Updating from upstream
+
+This core is not kept in line with upstream on purpose: its renderer and frontend carry their own work, and upstream changes, even single ones, have caused regressions here. An upstream change comes in only when it fixes something for the core, tested on a test branch before it reaches the `libretro` branch. The paths in `.upstream-excluded` (the standalone's parts) stay deleted: after taking upstream code, run `git rm -r -q --ignore-unmatch --pathspec-from-file=.upstream-excluded`, and never restore one of those paths in a conflict.
+
 ## License
 
 GPL-2.0, as xemu and QEMU. See [LICENSE](LICENSE).

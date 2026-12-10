@@ -175,6 +175,15 @@ typedef struct S2TMiss {
 } S2TMiss;
 bool nv2a_prof_s2t_on, nv2a_prof_surf_on;
 static S2TMiss s2t_miss[48];
+typedef struct SignedTex {
+    unsigned unit, fmt, signs, mode, mag, min, levels, dim, addr_u, addr_v,
+             colorkey, decoded;
+    bool cube, linear, border, alphakill, mip_filter;
+    uint64_t count;
+} SignedTex;
+bool nv2a_prof_signed_on;
+static SignedTex signed_tex[64];
+static int signed_tex_n;
 static int s2t_miss_n;
 static QemuMutex s2t_miss_lock;
 static bool s2t_miss_lock_init;
@@ -464,15 +473,6 @@ void nv2a_s2t_miss_reset(void)
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
-typedef struct SignedTex {
-    unsigned unit, fmt, signs, mode, mag, min, levels, dim, addr_u, addr_v,
-             colorkey, decoded;
-    bool cube, linear, border, alphakill, mip_filter;
-    uint64_t count;
-} SignedTex;
-bool nv2a_prof_signed_on;
-static SignedTex signed_tex[64];
-static int signed_tex_n;
 
 void nv2a_signed_tex_note(unsigned unit, unsigned fmt, unsigned signs,
                           unsigned mode, unsigned mag, unsigned min,

@@ -3319,13 +3319,23 @@ static void patch_manager_load(const char *image, bool chihiro)
                 LRLOG_INFO("[xemu] Widescreen patch on (%s): Aspect Ratio Auto is 16:9\n", file);
             }
             const bool mem = g_str_has_suffix(lower, ".mem");
-            /* a .mem, and a .jmp's memory lines */
-            if ((mem || g_str_has_suffix(lower, ".jmp")) &&
-                !g_hash_table_contains(patch_bundled, file)) {
-                g_autofree char *path = g_strdup_printf("%s/%s", dir, file);
-                g_autofree char *text = NULL;
-                if (g_file_get_contents(path, &text, NULL, NULL)) {
-                    mem_patch_parse(text, file);
+            /* a .mem, and a .jmp's memory lines, from the patches folder or
+             * from the core's own (Midnight Club 3's tick, NNshi) */
+            if (mem || g_str_has_suffix(lower, ".jmp")) {
+                const unsigned char *bdata;
+                unsigned int bsize;
+                if (g_hash_table_contains(patch_bundled, file)) {
+                    if (bundled_data(file, &bdata, &bsize)) {
+                        g_autofree char *text = g_strndup((const char *)bdata,
+                                                          bsize);
+                        mem_patch_parse(text, file);
+                    }
+                } else {
+                    g_autofree char *path = g_strdup_printf("%s/%s", dir, file);
+                    g_autofree char *text = NULL;
+                    if (g_file_get_contents(path, &text, NULL, NULL)) {
+                        mem_patch_parse(text, file);
+                    }
                 }
             }
             if (mem) {

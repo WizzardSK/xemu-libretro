@@ -2131,6 +2131,10 @@ typedef struct HandoffSrc {
     /* its bytes map onto the target's in another layout (pitch, swizzle):
      * carried texel by texel (handoff_remap), dx and dy unused */
     bool remap;
+    /* a live source only read from: it stays bound and live, owing what it
+     * owed (a mipmapped texture's level built from the bound frame,
+     * pgraph_vk_surface_build_from) */
+    bool keep;
 } HandoffSrc;
 
 static bool handoff_place(const SurfaceBinding *s, const SurfaceBinding *t,
@@ -2223,6 +2227,7 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
             return 0;
         }
         hs[n].s = old;
+        hs[n].keep = false;
         hs[n++].live = true;
     }
     QTAILQ_FOREACH(s, &r->surfaces, entry) {
@@ -2240,6 +2245,7 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
             continue;
         }
         hs[n].s = s;
+        hs[n].keep = bound_ok;
         hs[n++].live = true;
     }
     QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
@@ -2255,6 +2261,7 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
             continue;
         }
         hs[n].s = s;
+        hs[n].keep = false;
         hs[n++].live = false;
     }
     if (!n) {
@@ -2498,6 +2505,9 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
             continue;
         }
         s->handoff_src = false;
+        if (hs[i].keep) {
+            continue;
+        }
         bool inside = handoff_inside(&hs[i], t);
         if (hs[i].live) {
             /* Its content went into t where t covers it; the rest is

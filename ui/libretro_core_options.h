@@ -299,7 +299,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
      * bars are not part of what they mean to show (NNshi) */
     {
         "xemu_overscan_crop",
-        "Crop Vertical Overscan",
+        "Crop Overscan",
         NULL,
         "Some games draw a 448-line picture inside the Xbox's 480 lines, with black bars above and below, a few also a narrower one with bars at the sides. Auto crops the bars of the games on the core's list of such games and stretches the rest to the full frame, keeping the aspect ratio.",
         NULL,

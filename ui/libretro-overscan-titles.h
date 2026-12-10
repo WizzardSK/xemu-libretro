@@ -1,7 +1,7 @@
 /*
  * Titles that draw a smaller picture inside the frame they present, with black
  * bars around it, by the Title ID in their certificate (one per release),
- * their IDs taken from xemu's xdb by name. Crop Vertical Overscan's Auto
+ * their IDs taken from xemu's xdb by name. Crop Overscan's Auto
  * crops these. Most draw 448 lines in 480 (OVERSCAN_448); a few also leave
  * bars at the sides, each with its own rule. The games are the ones testers
  * found to have them (NNshi). Sorted, for bsearch.
@@ -22,8 +22,10 @@ typedef struct LibretroOverscanTitle {
 #define OVERSCAN_448(id) { id, 0, 640, 16, 480 }
 
 static const LibretroOverscanTitle libretro_overscan_titles[] = {
-    OVERSCAN_448(0x43430001), /* Genma Onimusha */
-    OVERSCAN_448(0x43430006), /* Genma Onimusha */
+    /* Genma Onimusha, about 597x448 in 640x480 (22 columns left, 21 right;
+     * NNshi) */
+    { 0x43430001, 21, 640, 16, 480 },
+    { 0x43430006, 21, 640, 16, 480 },
     /* The Lord of the Rings: The Return of the King, 576x448 in 640x480 */
     { 0x4541003E, 32, 640, 16, 480 },
     OVERSCAN_448(0x4541005B), /* Burnout 3: Takedown */

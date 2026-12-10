@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Patch Manager: Midnight Club 3: DUB Edition Remix gets a 60 FPS patch (NNshi). Crop Overscan (was Crop Vertical Overscan, as it crops the sides too) takes Genma Onimusha's side bars off as well, 21 columns each side besides 16 lines at the top and the bottom (NNshi).
 - QEMU's own error, warning and info messages also go to RetroArch's log, as `[xemu] ...`: a save state that fails to load now shows why, not only "ret: -22" (NNshi). On Windows they used to go only to stderr, which RetroArch does not show.
 - Core options (NNshi): CPU Boost and Hardware FPU Emulation are back in System, first and second; Vulkan Fast Paths is back in Video, after Graphics API. Vulkan: Renderer Queue is now Vulkan: Internal Queue, Off (the default) for a queue of its own, On for RetroArch's. Skip Inactive Texture Stages, Copy Only Drawn Vertices and DSP JIT are no longer options: they are always on. APU DSP Emulation is on by default.
 - A render target made again over its own parked image takes that image back on the GPU, at the scaled size, instead of reading it back to RAM and uploading it from there at 1x; recycling prefers images that owe RAM nothing (NNshi: Midtown Madness 3, about eight readbacks and uploads a frame, lamp posts at 1x).

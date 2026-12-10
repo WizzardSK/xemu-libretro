@@ -1,0 +1,9 @@
+system=Xbox
+game-title=Midnight Club 3_ DUB edition
+region=NTSC
+version=54540079 (version 00000005)
+notes=Vblank 1, written by Patch Debug
+#Vblank 1
+0x0041A2E4:83E50183E0F003FD894424148B86C001000033D28BDF2BD883E100
+#Tick 2
+0x004B2D58: 8988083D -> 8988883C

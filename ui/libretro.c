@@ -709,7 +709,7 @@ static void blit_nv2a_texture(GLuint tex, unsigned width, unsigned height, uintp
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glUniform1i(blit_tex_loc, 0);
-    /* Crop Vertical Overscan: the same lines off the top and the bottom,
+    /* Crop Overscan: the same lines off the top and the bottom,
      * columns off the left and the right */
     const int ox = qatomic_read(&xemu_libretro_overscan_crop_x);
     const int oy = qatomic_read(&xemu_libretro_overscan_crop_y);
@@ -1684,7 +1684,7 @@ static void get_option_string(const char *key, char *buf, size_t buf_sz)
  * (wants_widescreen) */
 static int opt_aspect = 0; /* 0 auto, 1 4:3, 2 16:9 */
 static bool opt_overscan_crop = true; /* Auto */
-/* What Crop Vertical Overscan takes off each side of the frame handed to the
+/* What Crop Overscan takes off each side of the frame handed to the
  * frontend, (n << 16) | of (pgraph/vk/libretro_shared.h) */
 int xemu_libretro_overscan_crop_x;
 int xemu_libretro_overscan_crop_y;
@@ -1855,7 +1855,7 @@ static void update_fog_carry(void)
     }
 }
 
-/* Crop Vertical Overscan: a smaller picture in the frame (448 lines in 480,
+/* Crop Overscan: a smaller picture in the frame (448 lines in 480,
  * some also narrower) loses its bars; Auto for the titles on the list, each
  * with its own rule (NNshi) */
 static void update_overscan_crop(void)
@@ -1869,7 +1869,7 @@ static void update_overscan_crop(void)
         qatomic_read(&xemu_libretro_overscan_crop_y) != y) {
         qatomic_set(&xemu_libretro_overscan_crop_x, x);
         qatomic_set(&xemu_libretro_overscan_crop_y, y);
-        LRLOG_INFO("[xemu] Crop Vertical Overscan: %d of %d columns at the "
+        LRLOG_INFO("[xemu] Crop Overscan: %d of %d columns at the "
                    "left and the right, %d of %d lines at the top and the "
                    "bottom\n", t ? t->x : 0, t ? t->width : 0,
                    t ? t->y : 0, t ? t->height : 0);

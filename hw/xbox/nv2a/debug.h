@@ -213,6 +213,16 @@ void nv2a_blit_cpu_note(int why, unsigned op, uint32_t src, unsigned sw,
                         unsigned dh, bool dswz, unsigned w, unsigned h,
                         unsigned bpp);
 void nv2a_s2t_miss_dump(FILE *f);
+/* Debug > Profiler, Renderer Counters: textures read with signed channels
+ * (the TEXFILTER sign bits, R4 G2 B1 A8), their read and whether the shader
+ * decodes them (decoded: the g8b8_signed flags, 0 not decoded) */
+extern bool nv2a_prof_signed_on;
+void nv2a_signed_tex_note(unsigned unit, unsigned fmt, unsigned signs,
+                          unsigned mode, unsigned mag, unsigned min,
+                          unsigned levels, unsigned dim, bool cube,
+                          bool linear, unsigned addr_u, unsigned addr_v,
+                          bool border, unsigned colorkey, bool alphakill,
+                          bool mip_filter, unsigned decoded);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

@@ -461,6 +461,28 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
                         (mip_lod0 ? 32 : 0) : 0);
             }
         }
+        /* Debug > Profiler, Renderer Counters: every texture read with
+         * signed channels, and whether its shader decodes them */
+        if (filter & (NV_PGRAPH_TEXFILTER0_ASIGNED |
+                      NV_PGRAPH_TEXFILTER0_RSIGNED |
+                      NV_PGRAPH_TEXFILTER0_GSIGNED |
+                      NV_PGRAPH_TEXFILTER0_BSIGNED) &&
+            qatomic_read(&nv2a_prof_signed_on)) {
+            uint32_t address = pgraph_reg_r(pg, NV_PGRAPH_TEXADDRESS0 + i * 4);
+            nv2a_signed_tex_note(
+                i, color_format,
+                ((filter & NV_PGRAPH_TEXFILTER0_RSIGNED) ? 4 : 0) |
+                ((filter & NV_PGRAPH_TEXFILTER0_GSIGNED) ? 2 : 0) |
+                ((filter & NV_PGRAPH_TEXFILTER0_BSIGNED) ? 1 : 0) |
+                ((filter & NV_PGRAPH_TEXFILTER0_ASIGNED) ? 8 : 0),
+                mode, mag_filter, min_filter,
+                GET_MASK(tex_fmt, NV_PGRAPH_TEXFMT0_MIPMAP_LEVELS),
+                state->dim_tex[i], cubemap, f.linear,
+                GET_MASK(address, NV_PGRAPH_TEXADDRESS0_ADDRU),
+                GET_MASK(address, NV_PGRAPH_TEXADDRESS0_ADDRV),
+                state->border_adjust[i], state->colorkey_mode[i],
+                state->alphakill[i], mip_filter, state->g8b8_signed[i]);
+        }
     }
 
     state->surface_zeta_format = pg->surface_shape.zeta_format;

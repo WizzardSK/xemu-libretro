@@ -175,6 +175,15 @@ typedef struct S2TMiss {
 } S2TMiss;
 bool nv2a_prof_s2t_on, nv2a_prof_surf_on;
 static S2TMiss s2t_miss[48];
+typedef struct SignedTex {
+    unsigned unit, fmt, signs, mode, mag, min, levels, dim, addr_u, addr_v,
+             colorkey, decoded;
+    bool cube, linear, border, alphakill, mip_filter;
+    uint64_t count;
+} SignedTex;
+bool nv2a_prof_signed_on;
+static SignedTex signed_tex[64];
+static int signed_tex_n;
 static int s2t_miss_n;
 static QemuMutex s2t_miss_lock;
 static bool s2t_miss_lock_init;
@@ -454,12 +463,45 @@ void nv2a_s2t_miss_reset(void)
     s2t_miss_lock_once();
     qemu_mutex_lock(&s2t_miss_lock);
     s2t_miss_n = 0;
+    signed_tex_n = 0;
     surf_site_n = 0;
     surf_evict_n = 0;
     surf_cpu_n = 0;
     surf_1x_n = 0;
     surf_handoff_n = 0;
     blit_note_n = 0;
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
+
+void nv2a_signed_tex_note(unsigned unit, unsigned fmt, unsigned signs,
+                          unsigned mode, unsigned mag, unsigned min,
+                          unsigned levels, unsigned dim, bool cube,
+                          bool linear, unsigned addr_u, unsigned addr_v,
+                          bool border, unsigned colorkey, bool alphakill,
+                          bool mip_filter, unsigned decoded)
+{
+    SignedTex n = { unit, fmt, signs, mode, mag, min, levels, dim, addr_u,
+                    addr_v, colorkey, decoded, cube, linear, border,
+                    alphakill, mip_filter, 1 };
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < signed_tex_n; i++) {
+        SignedTex *e = &signed_tex[i];
+        if (e->unit == unit && e->fmt == fmt && e->signs == signs &&
+            e->mode == mode && e->mag == mag && e->min == min &&
+            e->levels == levels && e->dim == dim && e->cube == cube &&
+            e->addr_u == addr_u && e->addr_v == addr_v &&
+            e->border == border && e->colorkey == colorkey &&
+            e->alphakill == alphakill && e->decoded == decoded) {
+            e->count++;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (signed_tex_n < (int)ARRAY_SIZE(signed_tex)) {
+        signed_tex[signed_tex_n++] = n;
+    }
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
@@ -472,6 +514,28 @@ void nv2a_s2t_miss_dump(FILE *f)
     };
     s2t_miss_lock_once();
     qemu_mutex_lock(&s2t_miss_lock);
+    if (qatomic_read(&nv2a_prof_signed_on)) {
+        fprintf(f, "# textures read with signed channels (count of draws over "
+                   "the run; unit, colour format, signed channels, shader "
+                   "stage mode, mag/min filter, mip levels, dimensions, "
+                   "address mode u/v, and whether the shader decodes them)%s\n",
+                signed_tex_n ? "" : ": none");
+    }
+    for (int i = 0; i < signed_tex_n; i++) {
+        SignedTex *e = &signed_tex[i];
+        fprintf(f, "signed %" PRIu64 ": unit %u fmt %02x %s%s%s%s mode %u "
+                   "mag %u min %u levels %u dim %u%s%s addr %u/%u%s%s%s%s "
+                   "-> %s (%02x)\n",
+                e->count, e->unit, e->fmt, e->signs & 4 ? "R" : "",
+                e->signs & 2 ? "G" : "", e->signs & 1 ? "B" : "",
+                e->signs & 8 ? "A" : "", e->mode, e->mag, e->min, e->levels,
+                e->dim, e->cube ? " cube" : "", e->linear ? " linear" : "",
+                e->addr_u, e->addr_v, e->border ? " border" : "",
+                e->colorkey ? " colorkey" : "",
+                e->alphakill ? " alphakill" : "",
+                e->mip_filter ? " mips" : "",
+                e->decoded ? "decoded" : "NOT decoded", e->decoded);
+    }
     /* An enabled list with no entries says so, so that "none" and "off"
      * read differently in the file */
     if (qatomic_read(&nv2a_prof_s2t_on) && !s2t_miss_n) {

@@ -4849,6 +4849,7 @@ static void prof_end(void)
     prof_running = false;
     xemu_lr_prof_stop(prof_log, path, header);
     nv2a_totals_dump(path);
+    qatomic_set(&nv2a_prof_signed_on, false);
     pace_dump(path);
     hdd_stats_dump(path);
     __atomic_store_n(&pace_on, false, __ATOMIC_RELAXED);
@@ -5142,6 +5143,7 @@ RETRO_API void retro_run(void)
             qatomic_set(&xemu_lr_prof_vcpu_on, opt_prof_vcpu);
             xemu_lr_prof_start();
             nv2a_totals_reset();
+            qatomic_set(&nv2a_prof_signed_on, opt_prof_counters);
             hdd_stats_start();
             __atomic_store_n(&pace_on, opt_prof_pacing, __ATOMIC_RELAXED);
             if (opt_prof_pacing) {

@@ -1193,6 +1193,185 @@ static bool check_surface_to_texture_compatiblity(const SurfaceBinding *surface,
     return check_surface_to_texture_at(surface, shape, surface->vram_addr);
 }
 
+/* Mipmapped textures whose levels lie in render targets' memory: at most
+ * this many levels are taken from the targets */
+#define MIP_SRC_MAX 12
+
+/* Level l of a swizzled texture: its address, size and bytes */
+static void mip_level_shape(const TextureShape *state, hwaddr base,
+                            unsigned int bpp, int level, hwaddr *addr,
+                            TextureShape *lv, size_t *len)
+{
+    unsigned int w = state->width, h = state->height;
+    hwaddr a = base;
+    for (int l = 0; l < level; l++) {
+        a += (hwaddr)w * h * bpp;
+        w = MAX(w / 2, 1);
+        h = MAX(h / 2, 1);
+    }
+    *lv = *state;
+    lv->levels = 1;
+    lv->width = w;
+    lv->height = h;
+    *addr = a;
+    *len = (size_t)w * h * bpp;
+}
+
+/* The render target a level would be built from as a template (its format,
+ * scale and DMA): a live one over the level's address, else the newest one
+ * still owed to RAM over it; and the probe in the level's own layout */
+static bool mip_level_probe(NV2AState *d, const TextureShape *lv, hwaddr addr,
+                            size_t len, SurfaceBinding *probe)
+{
+    SurfaceBinding *po = pgraph_vk_surface_get_within(d, addr);
+    if (!po) {
+        PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+        SurfaceBinding *it;
+        QTAILQ_FOREACH (it, &r->invalid_surfaces, entry) {
+            if (it->writeback_owed && it->image &&
+                addr < it->vram_addr + it->size &&
+                it->vram_addr < addr + len) {
+                po = it;
+                break;
+            }
+        }
+    }
+    if (!po || !po->color) {
+        return false;
+    }
+    *probe = *po;
+    probe->vram_addr = addr;
+    probe->width = lv->width;
+    probe->height = lv->height;
+    probe->swizzle = true;
+    probe->pitch = lv->width * po->fmt.bytes_per_pixel;
+    probe->size = (size_t)probe->pitch * lv->height;
+    return check_surface_to_texture_compatiblity(probe, lv);
+}
+
+/* The newest draw into a range: live targets and those still owed */
+static int mip_range_time(PGRAPHVkState *r, hwaddr base, size_t length)
+{
+    int t = 0;
+    SurfaceBinding *it;
+    QTAILQ_FOREACH (it, &r->surfaces, entry) {
+        if (base < it->vram_addr + it->size && it->vram_addr < base + length) {
+            t = MAX(t, it->draw_time);
+        }
+    }
+    QTAILQ_FOREACH (it, &r->invalid_surfaces, entry) {
+        if (it->writeback_owed && base < it->vram_addr + it->size &&
+            it->vram_addr < base + length) {
+            t = MAX(t, it->draw_time);
+        }
+    }
+    return t;
+}
+
+/* Whether every level of a swizzled mipmapped texture has render-target
+ * memory under it that a level can be built from, at one scale; and the
+ * newest draw into the texture's range (live targets and those owed) */
+static bool mip_chain_check(NV2AState *d, const TextureShape *state,
+                            hwaddr base, size_t length, unsigned int bpp,
+                            unsigned int *scale, int *draw_time)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+    *scale = 0;
+    for (int l = 0; l < state->levels; l++) {
+        hwaddr addr;
+        TextureShape lv;
+        size_t len;
+        SurfaceBinding probe;
+        mip_level_shape(state, base, bpp, l, &addr, &lv, &len);
+        if (!mip_level_probe(d, &lv, addr, len, &probe) ||
+            (*scale && probe.scale != *scale)) {
+            return false;
+        }
+        *scale = probe.scale;
+    }
+    *draw_time = mip_range_time(r, base, length);
+    return true;
+}
+
+/* Each level built on the GPU in its own layout from the targets over it */
+static bool mip_chain_build(NV2AState *d, const TextureShape *state,
+                            hwaddr base, unsigned int bpp,
+                            SurfaceBinding *srcs[MIP_SRC_MAX])
+{
+    for (int l = 0; l < state->levels; l++) {
+        hwaddr addr;
+        TextureShape lv;
+        size_t len;
+        SurfaceBinding probe;
+        mip_level_shape(state, base, bpp, l, &addr, &lv, &len);
+        if (!mip_level_probe(d, &lv, addr, len, &probe)) {
+            return false;
+        }
+        srcs[l] = pgraph_vk_surface_build_from(d, &probe, true);
+        if (!srcs[l]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void copy_mips_to_texture(PGRAPHState *pg,
+                                 SurfaceBinding *srcs[MIP_SRC_MAX],
+                                 TextureBinding *texture, int draw_time)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    TextureShape *state = &texture->key.state;
+    VkColorFormatInfo vkf = kelvin_color_format_vk_map[state->color_format];
+    unsigned int sf = texture->key.scale;
+
+    nv2a_profile_inc_counter(NV2A_PROF_SURF_TO_TEX);
+
+    VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
+    pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
+
+    pgraph_vk_transition_image_layout(pg, cmd, texture->image, vkf.vk_format,
+                                      texture->current_layout,
+                                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    texture->current_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+
+    unsigned int w = state->width, h = state->height;
+    for (int l = 0; l < state->levels; l++) {
+        SurfaceBinding *s = srcs[l];
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format,
+            pgraph_vk_surface_base_layout(s),
+            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+        pgraph_vk_surface_left_shader_read(pg, s);
+        VkImageCopy region = {
+            .srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .srcSubresource.layerCount = 1,
+            .dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .dstSubresource.mipLevel = l,
+            .dstSubresource.layerCount = 1,
+            .extent = { w * sf, h * sf, 1 },
+        };
+        vkCmdCopyImage(cmd, s->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       1, &region);
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        w = MAX(w / 2, 1);
+        h = MAX(h / 2, 1);
+    }
+
+    pgraph_vk_transition_image_layout(
+        pg, cmd, texture->image, vkf.vk_format, texture->current_layout,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    texture->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+    pgraph_vk_end_debug_marker(r, cmd);
+    pgraph_vk_end_nondraw_commands(pg, cmd);
+
+    texture->draw_time = draw_time;
+}
+
 /* Texture images retired by the CoW rule below or by cache eviction are
  * kept for reuse instead of freed. A feedback pass retires the same few
  * images many times per frame, and at high scales each one is a large
@@ -1986,7 +2165,51 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         }
     }
 
-    if (!surface_to_texture && !surface_to_texture_cube) {
+    /* A mipmapped texture whose levels lie in render targets' memory
+     * (Midtown Madness 3 draws a 128 to 16 px chain into four swizzled
+     * targets and samples it as one texture lying inside its 640x480
+     * frame's memory): each level is built on the GPU in its own layout from
+     * the targets over it, the bound one included, and copied into its mip
+     * level at their scale, instead of writing them all back to RAM and
+     * uploading the texture at 1x. Built again only after a draw into the
+     * range. */
+    bool surface_to_texture_mips = false;
+    bool mips_fresh = false;
+    int mips_time = 0;
+    SurfaceBinding *mip_srcs[MIP_SRC_MAX] = { 0 };
+    if (!surface_to_texture && !surface_to_texture_cube && !state.cubemap &&
+        state.levels > 1 && state.levels <= MIP_SRC_MAX &&
+        state.dimensionality == 2 && !f_basic.linear &&
+        f_basic.bytes_per_pixel) {
+        unsigned int mscale = 0;
+        if (mip_chain_check(d, &state, texture_vram_offset, texture_length,
+                            f_basic.bytes_per_pixel, &mscale, &mips_time)) {
+            key.scale = mscale;
+            uint64_t h = fast_hash((void *)&key, sizeof(key));
+            if (lru_contains_hash(&r->texture_cache, h)) {
+                TextureBinding *n = container_of(
+                    lru_lookup(&r->texture_cache, h, &key), TextureBinding,
+                    node);
+                mips_fresh = n->image != VK_NULL_HANDLE &&
+                             !n->s2t_borrowed && n->draw_time == mips_time;
+            }
+            surface_to_texture_mips =
+                mips_fresh || mip_chain_build(d, &state, texture_vram_offset,
+                                              f_basic.bytes_per_pixel,
+                                              mip_srcs);
+            if (!surface_to_texture_mips) {
+                key.scale = 1;
+            } else if (!mips_fresh) {
+                /* the levels just built are the newest over the range:
+                 * the texture is current until something draws there */
+                mips_time = mip_range_time(r, texture_vram_offset,
+                                           texture_length);
+            }
+        }
+    }
+
+    if (!surface_to_texture && !surface_to_texture_cube &&
+        !surface_to_texture_mips) {
         /* For the profile: a texture on render-target memory that is not
          * taken from the render target, and why (nv2a_s2t_miss_note) */
         SurfaceBinding *ms = qatomic_read(&nv2a_prof_s2t_on) ? surface : NULL;
@@ -2056,7 +2279,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     }
 
     if (!surface_to_texture && !surface_to_texture_cube &&
-        !possibly_dirty_checked) {
+        !surface_to_texture_mips && !possibly_dirty_checked) {
         possibly_dirty |= check_texture_possibly_dirty(
             d, texture_vram_offset, texture_length, texture_palette_vram_offset,
             texture_palette_data_size);
@@ -2077,7 +2300,8 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * validation_frame after this call (-1 on a fresh node, which always
      * hashes). The sampler is still resolved on every bind below. */
     uint64_t content_hash = 0;
-    if (!surface_to_texture && !surface_to_texture_cube && possibly_dirty &&
+    if (!surface_to_texture && !surface_to_texture_cube &&
+        !surface_to_texture_mips && possibly_dirty &&
         snode->validation_frame != pg->frame_time) {
         content_hash = fast_hash(texture_data, texture_length);
         if (is_indexed) {
@@ -2097,7 +2321,8 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     }
 
     if (binding_found) {
-        snode->from_surface = surface_to_texture_cube || surface_to_texture;
+        snode->from_surface = surface_to_texture_cube || surface_to_texture ||
+                              surface_to_texture_mips;
         snode->zeta_scaled = zeta_scaled;
         snode->zeta_y16 = zeta_y16;
         if (surface_to_texture_cube) {
@@ -2118,6 +2343,11 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
                 surface->draw_time != snode->draw_time) {
                 s2t_borrow_sync(pg, surface);
                 snode->draw_time = surface->draw_time;
+            }
+        } else if (surface_to_texture_mips) {
+            if (!mips_fresh) {
+                texture_cow_if_referenced(pg, snode, false);
+                copy_mips_to_texture(pg, mip_srcs, snode, mips_time);
             }
         } else if (surface_to_texture) {
             // FIXME: Add draw time tracking
@@ -2209,6 +2439,9 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     if (surface_to_texture || surface_to_texture_cube) {
         image_create_info.extent.width *= surface->scale;
         image_create_info.extent.height *= surface->scale;
+    } else if (surface_to_texture_mips) {
+        image_create_info.extent.width *= key.scale;
+        image_create_info.extent.height *= key.scale;
     }
 
     if (s2t_borrow) {
@@ -2238,12 +2471,26 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     set_texture_label(pg, snode);
 
     r->texture_bindings[texture_idx] = snode;
-    snode->from_surface = surface_to_texture_cube || s2t_borrow || surface_to_texture;
+    snode->from_surface = surface_to_texture_cube || s2t_borrow ||
+                          surface_to_texture || surface_to_texture_mips;
     snode->zeta_scaled = zeta_scaled;
     snode->zeta_y16 = zeta_y16;
 
     if (surface_to_texture_cube) {
         copy_cube_faces_to_texture(pg, cube_faces, snode);
+    } else if (surface_to_texture_mips) {
+        if (mips_fresh) {
+            if (mip_chain_build(d, &state, texture_vram_offset,
+                                f_basic.bytes_per_pixel, mip_srcs)) {
+                mips_time = mip_range_time(r, texture_vram_offset,
+                                           texture_length);
+            } else {
+                mip_srcs[0] = NULL;
+            }
+        }
+        if (mip_srcs[0]) {
+            copy_mips_to_texture(pg, mip_srcs, snode, mips_time);
+        }
     } else if (s2t_borrow) {
         s2t_borrow_sync(pg, surface);
         snode->draw_time = surface->draw_time;

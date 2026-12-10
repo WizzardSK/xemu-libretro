@@ -2210,7 +2210,7 @@ static bool handoff_inside(const HandoffSrc *h, const SurfaceBinding *t)
  * count, 0 for the RAM path. */
 static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
                         SurfaceBinding *old, HandoffSrc *hs, bool *dirty,
-                        int *draw_time)
+                        int *draw_time, bool bound_ok)
 {
     int n = 0;
     int block_time = INT_MIN; /* newest overlapping one that cannot be used */
@@ -2233,7 +2233,8 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
             return 0;
         }
         if (s->upload_pending || !s->image ||
-            s == r->color_binding || s == r->zeta_binding ||
+            (!bound_ok &&
+             (s == r->color_binding || s == r->zeta_binding)) ||
             !handoff_place_any(s, t, &hs[n])) {
             block_time = MAX(block_time, s->draw_time);
             continue;
@@ -2586,15 +2587,20 @@ SurfaceBinding *pgraph_vk_surface_newest_owed(NV2AState *d, hwaddr addr,
  * owed content of its range: the sources it holds whole owe nothing more.
  * NULL when no live target may lie over it or the owed images do not give
  * all of it. */
-SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
-                                               const SurfaceBinding *like)
+/* live_ok: live targets over it are sources too, the bound ones included
+ * (their render pass ends for the copy), as when a mipmapped texture's levels
+ * lie in the bound frame's memory (Midtown Madness 3) */
+SurfaceBinding *pgraph_vk_surface_build_from(NV2AState *d,
+                                             const SurfaceBinding *like,
+                                             bool live_ok)
 {
     PGRAPHState *pg = &d->pgraph;
     PGRAPHVkState *r = pg->vk_renderer_state;
     SurfaceBinding *s;
 
     QTAILQ_FOREACH(s, &r->surfaces, entry) {
-        if (check_surface_overlaps_range(s, like->vram_addr, like->size)) {
+        if (!live_ok &&
+            check_surface_overlaps_range(s, like->vram_addr, like->size)) {
             return NULL;
         }
     }
@@ -2619,7 +2625,7 @@ SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
     HandoffSrc hs[HANDOFF_MAX];
     bool dirty = false;
     int h_time = 0;
-    int hn = handoff_plan(r, &target, NULL, hs, &dirty, &h_time);
+    int hn = handoff_plan(r, &target, NULL, hs, &dirty, &h_time, live_ok);
     if (!hn) {
         return NULL;
     }
@@ -2645,6 +2651,12 @@ SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
     }
     QTAILQ_INSERT_HEAD(&r->invalid_surfaces, surface, entry);
     return surface;
+}
+
+SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
+                                               const SurfaceBinding *like)
+{
+    return pgraph_vk_surface_build_from(d, like, false);
 }
 
 SurfaceBinding *pgraph_vk_surface_get(NV2AState *d, hwaddr addr)
@@ -3782,7 +3794,8 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
         bool h_dirty = false;
         int h_time = 0;
         if (should_create && !mem_dirty && !kind_src) {
-            hn = handoff_plan(r, &target, handoff_old, hs, &h_dirty, &h_time);
+            hn = handoff_plan(r, &target, handoff_old, hs, &h_dirty, &h_time,
+                              false);
         }
         if (!hn && handoff_old) {
             /* for the profile: only an eviction through RAM is listed */

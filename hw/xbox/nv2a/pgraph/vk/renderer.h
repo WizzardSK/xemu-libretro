@@ -961,6 +961,9 @@ SurfaceBinding *pgraph_vk_surface_newest_owed(NV2AState *d, hwaddr addr,
                                               hwaddr len);
 SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
                                                const SurfaceBinding *like);
+SurfaceBinding *pgraph_vk_surface_build_from(NV2AState *d,
+                                             const SurfaceBinding *like,
+                                             bool live_ok);
 void pgraph_vk_set_surface_dirty(PGRAPHState *pg, bool color, bool zeta);
 void pgraph_vk_surface_watch_on(SurfaceBinding *surface);
 void pgraph_vk_set_surface_scale_factor(NV2AState *d, unsigned int scale);

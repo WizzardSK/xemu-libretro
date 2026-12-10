@@ -84,6 +84,10 @@ typedef struct PshState {
      * padding after z_perspective, so the shader seeds keep their layout. */
     uint8_t signed_rgba;
     uint8_t signed_clamp;
+    /* bit n: unit n is a 32-bit depth buffer at the internal resolution read
+     * as a 16-bit image twice its width (Midtown Madness 3): read through
+     * y16Tex. In the struct's padding, so other shaders keep their seeds. */
+    uint8_t zeta_y16;
 
     unsigned int surface_zeta_format;
     enum PshDepthFormat depth_format;

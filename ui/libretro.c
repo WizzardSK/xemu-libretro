@@ -548,7 +548,7 @@ static bool opt_chihiro_freeplay = true;
 static bool opt_vk_gpl = false, opt_vk_dynamic = true;
 /* Debug > Vulkan: Device Lost Report, taken when the device is made */
 static bool opt_vk_lost_report;
-/* Debug > Vulkan: Renderer Queue: RetroArch's instead of one of its own */
+/* Debug > Vulkan: Internal Queue: RetroArch's queue instead of one of its own */
 static bool opt_vk_frontend_queue;
 /* Vulkan Fast Paths Auto: decided by the GPU's vendor when the device is
  * made (above) */
@@ -562,7 +562,7 @@ extern bool libretro_chihiro_steering_log;
 extern float libretro_chihiro_steering_inner;
 extern int libretro_chihiro_steering_power;
 static bool update_option_display(void);
-static bool opt_use_dsp = false;
+static bool opt_use_dsp = true;
 static int  opt_surface_scale = 1;
 /* AV pack: always HDTV, no longer an option - some games hang at the
  * Xbox logo with others (VGA, NNshi; xemu#2465) */
@@ -570,12 +570,12 @@ static int  opt_avpack = CONFIG_SYS_AVPACK_HDTV;
 /* OpenGL's shader cache, always on, as Vulkan's is (NNshi): turning it off
  * only made the next start compile everything again */
 static const bool opt_cache_shaders = true;
-/* audio.use_dsp off as standalone for now (savestates with it on can come
- * back with corrupted sound, NNshi), audio.use_dsp_jit on; both switch while
- * a game runs (gp_ep.c follows g_config each frame). audio.hrtf and
+/* audio.use_dsp on (NNshi), audio.use_dsp_jit always on (no longer an
+ * option, NNshi); use_dsp switches while a game runs (gp_ep.c follows
+ * g_config each frame). audio.hrtf and
  * audio.vp.num_workers as standalone's defaults, HRTF taken as the audio
  * runs, the threads when the voice processor starts */
-static bool opt_dsp_jit = true;
+static const bool opt_dsp_jit = true;
 static bool opt_hrtf = true;
 static int  opt_vp_workers = 0;
 static int  opt_network_backend = 0; /* 0=disabled, 1=nat */
@@ -1230,7 +1230,7 @@ static bool xemu_vk_create_device(struct retro_vulkan_context *context,
     /* A queue of its own for the renderer where the family has a second
      * one: it submits many times a frame, and the frontend holds its queue's
      * lock while it presents */
-    /* Debug > Vulkan: Renderer Queue can put it on the frontend's queue
+    /* Debug > Vulkan: Internal Queue can put it on the frontend's queue
      * (RenderDoc lost the device right after frames handed over from a
      * queue of the renderer's own, NNshi) */
     const bool own_queue = family_queues >= 2 && !opt_vk_frontend_queue;
@@ -1694,9 +1694,10 @@ unsigned int xemu_libretro_scale_threshold;
 /* Half-Pixel Offset (pgraph/glsl/geom.c, vsh.c) */
 int xemu_libretro_half_pixel;
 int xemu_libretro_async_pipelines;
-/* Skip Inactive Texture Stages (pgraph/pgraph.h, xemu#3193) */
-int xemu_libretro_skip_inactive_stages;
-/* Copy Only Drawn Vertices (pgraph/vk/draw.c) */
+/* Textures of stages the pixel shader switched off are not bound
+ * (pgraph/pgraph.h, xemu#3193; Carve), and only the drawn vertices are
+ * repacked (pgraph/vk/draw.c; Driv3r): always on, no longer options (NNshi) */
+int xemu_libretro_skip_inactive_stages = 1;
 int xemu_libretro_remap_range = 1;
 /* Fog Carryover (pgraph/vertex.c): on, or Auto (the default) for the titles
  * on libretro-fog-carry-titles.h only (update_fog_carry) */
@@ -2117,8 +2118,8 @@ static void update_variables(void)
         if (opt_surface_scale > 10) opt_surface_scale = 10;
     }
 
-    /* APU DSP Emulation and DSP JIT: the APU's frame loop (gp_ep.c) picks
-     * a change up on its next frame, so they apply while a game runs */
+    /* APU DSP Emulation: the APU's frame loop (gp_ep.c) picks a change up
+     * on its next frame, so it applies while a game runs */
     var.key = "xemu_use_dsp";
     var.value = NULL;
     if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
@@ -2134,16 +2135,6 @@ static void update_variables(void)
         qatomic_set(&xemu_min_anisotropy, aniso == 2 || aniso == 4 || aniso == 8 || aniso == 16 ? aniso : 1);
     }
 
-    /* Debug > Skip Inactive Texture Stages: read as textures are bound;
-     * switching it marks every stage for rebinding at the game's next
-     * shader stage program (pgraph.c), so it applies while a game runs */
-    /* Debug > Copy Only Drawn Vertices: read at each draw */
-    var.key = "xemu_vk_remap_range";
-    var.value = NULL;
-    qatomic_set(&xemu_libretro_remap_range,
-                !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                  var.value && !strcmp(var.value, "disabled")));
-
     /* Debug > Fog Carryover: On, or Auto for the listed titles; applied by
      * update_fog_carry, read at each draw */
     var.key = "xemu_fog_carry";
@@ -2151,12 +2142,6 @@ static void update_variables(void)
     opt_fog_carry_on =
         environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
         var.value && !strcmp(var.value, "enabled");
-
-    var.key = "xemu_skip_inactive_stages";
-    var.value = NULL;
-    qatomic_set(&xemu_libretro_skip_inactive_stages,
-                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                var.value && !strcmp(var.value, "enabled"));
 
     var.key = "xemu_cpu_boost";
     var.value = NULL;
@@ -2210,11 +2195,11 @@ static void update_variables(void)
                          environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
                          var.value && !strcmp(var.value, "enabled");
 
-    var.key = "xemu_vk_renderer_queue";
+    var.key = "xemu_vk_internal_queue";
     var.value = NULL;
     opt_vk_frontend_queue = environ_cb &&
                             environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                            var.value && !strcmp(var.value, "frontend");
+                            var.value && !strcmp(var.value, "enabled");
 
     var.key = "xemu_chihiro_gun_aim";
     var.value = NULL;
@@ -2264,11 +2249,6 @@ static void update_variables(void)
     g_config.chihiro.settings.force_feedback = opt_chihiro_ffb > 0;
     g_config.chihiro.settings.ffb_strength = opt_chihiro_ffb;
 
-    var.key = "xemu_dsp_jit";
-    var.value = NULL;
-    if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
-        opt_dsp_jit = !strcmp(var.value, "enabled");
-    }
     g_config.audio.use_dsp_jit = opt_dsp_jit;
 
     var.key = "xemu_hrtf";

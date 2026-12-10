@@ -3326,8 +3326,8 @@ DEF_METHOD(NV097, SET_SHADOW_DEPTH_FUNC)
 DEF_METHOD(NV097, SET_SHADER_STAGE_PROGRAM)
 {
     /* xemu#3193: a stage turned on or off is rebound on the next draw
-     * (only with Skip Inactive Texture Stages, where that changes what is
-     * bound); when the option itself changes, every stage is */
+     * (only while inactive stages are skipped, where that changes what is
+     * bound); the first time, every stage is */
     static int last_skip;
     const int skip = qatomic_read(&xemu_libretro_skip_inactive_stages);
     bool was_active[NV2A_MAX_TEXTURES];

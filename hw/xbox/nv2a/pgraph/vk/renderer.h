@@ -727,12 +727,6 @@ typedef struct PGRAPHVkState {
     } dirty_log[512];
     uint64_t dirty_log_count;
     VkFormatProperties *texture_format_properties;
-    /* Formats already asked whether this device blits them (texture.c). */
-    struct {
-        VkFormat format;
-        bool ok;
-    } blit_formats[8];
-    int blit_formats_n;
 
     Lru shader_cache;
     ShaderBinding *shader_cache_entries;
@@ -792,15 +786,6 @@ typedef struct PGRAPHVkState {
 
     uint32_t clear_parameter;
 
-    /* Native depth: native-size scratch images for zeta surface-to-texture
-     * copies, one per format and size; freed at finalize only, since
-     * in-flight submissions may use them. */
-    struct {
-        VkImage image;
-        VmaAllocation allocation;
-        VkFormat format;
-        unsigned int width, height;
-    } znative_scratch[4];
 
     /* Seed learning: the learnt shader seed is written back at
      * shutdown, on the pfifo thread. */

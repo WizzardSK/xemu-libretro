@@ -24,6 +24,31 @@ the guest's own instructions, re-encoded for 64-bit mode
   same way, so the Xbox's time and everything timed by it are the same
   under both cores.
 
+A supported first instruction may straddle two executable RAM pages. This
+case translates exactly one instruction: the decoder asks for more bytes only
+when its first-page span is incomplete, and borrows at most 15 bytes in a
+translation-local buffer. The second page must pass a nonfaulting RAM probe
+and the ordinary executable-page admission. Unknown, device and unsupported
+mappings keep the original TCG path. Two virtual pages aliasing the same
+physical page also keep TCG: the existing precise SMC slot-zero extent does
+not cover their wrapped second-page prefix. Both distinct physical code pages
+use the normal
+TB locks, remap checks and self-modifying-code invalidation, including the
+standard restart when their lock order changes. The buffer is consumed before
+translation returns; generated code retains no pointer to it. A fixed target
+uses the existing computed-jump cache only when its complete first-page suffix
+is already in the current block's byte loan and the decoder proves that prefix
+needs more bytes. This inspection is limited to the last 14 bytes of the same
+page, at or after the block entry. It does not look backwards or fetch another
+page. Legal one-page instructions, known unsupported instructions and targets
+outside the loan retain the original fixed-exit policy. This avoids an
+unpatchable static exit that would spill
+before every two-page target. Cache misses keep the existing spill/lookup;
+second-page INVLPG clears the preceding page's cache generation, and physical
+code invalidation removes its entry. Other fixed exits retain their original
+policy, and ordinary one-page blocks keep their existing translation bounds. No speedup is implied
+by admitting this additional instruction case.
+
 The soft TLB stays the authority on guest memory. A page of the mirror is
 mapped when an access faults on it and the soft TLB says the page is plain
 RAM for that access, right now (a store to a clean page of data makes it

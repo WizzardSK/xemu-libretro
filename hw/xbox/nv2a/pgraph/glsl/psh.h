@@ -77,6 +77,13 @@ typedef struct PshState {
     bool smooth_shading;
     bool depth_clipping;
     bool z_perspective;
+    /* Signed textures other than G8B8 (A8R8G8B8, R5G6B5, DXT...): bit n,
+     * unit n's g8b8_signed flags apply to its R/G/B/A channels as they are,
+     * each decoded before filtering. signed_clamp: bit n / 4 + n, in the
+     * mipmapped read unit n's U / V clamps to the edge (else wraps). In the
+     * padding after z_perspective, so the shader seeds keep their layout. */
+    uint8_t signed_rgba;
+    uint8_t signed_clamp;
 
     unsigned int surface_zeta_format;
     enum PshDepthFormat depth_format;

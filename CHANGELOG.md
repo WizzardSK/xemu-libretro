@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Signed textures other than G8B8 (A8R8G8B8, A8B8G8R8, R5G6B5, DXT and the other colour formats) are read with each signed channel decoded before filtering, within a mip and between mips, as G8B8 already was; they were read as unsigned (NNshi: Fable, Midnight Club 3, Gunvalkyrie, Crimson Skies). A format without alpha keeps it at 1.0. Shaders of the other textures are unchanged. Bump mapping (BUMPENVMAP and its luminance variant) takes du and dv from those decoded values too, not from the sign of the filtered value (NNshi: Gunvalkyrie, Crimson Skies).
 - Debug > Fog Carryover is Auto or On; Auto, the default, turns it on for the games known to need it (Sensible Soccer 2006, FIFA 2004 and 2005, Euro 2004, 2002 FIFA World Cup, American Chopper 2, Blade II, Madden NFL 2002 to 09) and leaves it off for the rest, where it only costs speed (NNshi).
 - SSX 3's intro movies play again on Vulkan: a texture the CPU rewrites without the game sending its state again is checked for written pages before each draw, so the new frame is uploaded (NNshi; as parallel-xbox did).
 - A render target is written back for a draw's vertices only when the vertex range itself overlaps it, not when they only share a 4 KB page (NNshi: Midnight Club 3 downloaded its depth buffer 730 times a second).

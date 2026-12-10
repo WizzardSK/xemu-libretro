@@ -955,6 +955,12 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
 #if XD_AVAILABLE
     if (tb->xd_entry) {
         xd_ret_cache_forget(tb);
+    } else if (xd_active) {
+        /* The computed cache's TCG half borrows raw code pointers, without
+         * a per-hit CF_INVALID check. A PC-relative TB may have several
+         * virtual aliases, so retire its generation rather than guessing
+         * one virtual key. Keep Direct owners' exact-entry retirement above. */
+        xd_tcg_cache_forget(tb);
     }
 #endif
 

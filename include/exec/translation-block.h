@@ -98,7 +98,9 @@ struct TranslationBlock {
     /* ... and it has x87, MMX or SSE instructions */
     uint8_t xd_fp;
     /* ... and which of the direct core's forms of the CPU state's flags
-     * it was made for (its place in the table of computed jumps) */
+     * it was made for (its place in the table of computed jumps). For TCG
+     * owners, 0xFE atomically marks an ever-published computed-cache pointer;
+     * it stays sticky through retained-TB recycling. Fresh owners use 0xFF. */
     uint8_t xd_ret;
     uint64_t ihash;
 

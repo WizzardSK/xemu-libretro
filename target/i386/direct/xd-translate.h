@@ -215,6 +215,14 @@ unsigned int xd_emit_thunks(XDConfig *cfg, unsigned char *out, XDAddr at);
  * takes the block). */
 int xd_translate(const XDConfig *cfg, XDBlock *b);
 
+/* Probe only the first instruction with the same decoder used to emit it.
+ * MORE means the supplied span ended before the decode could finish;
+ * it never requests a 16th byte. Failed probes leave *length unchanged. */
+enum XDDecodeProbe { XD_DECODE_UNSUPPORTED, XD_DECODE_SUPPORTED, XD_DECODE_MORE };
+int xd_first_insn_probe(const XDConfig *cfg, const unsigned char *code,
+                        unsigned int avail, unsigned int pc, int caps,
+                        unsigned int *length);
+
 /* A fault at host_pc, in a block's code, with the host's registers gpr[16]
  * (by their numbers in the instruction encoding): when the instruction
  * there is one of the translator's that runs with host values in the

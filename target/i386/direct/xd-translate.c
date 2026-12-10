@@ -154,12 +154,16 @@ typedef struct XDDec {
     const unsigned char *p;
     unsigned int avail, pos;
     int bad;
+    int *more;
 } XDDec;
 
 static unsigned int xd_get8(XDDec *d)
 {
     if (d->pos >= d->avail || d->pos >= 15) {
         d->bad = 1;
+        if (d->more && d->pos < 15) {
+            *d->more = 1;
+        }
         return 0;
     }
     return d->p[d->pos++];
@@ -1014,9 +1018,9 @@ static int xd_classify2(XDDec *d, XDInsn *in)
 
 /* Decodes the instruction at code. Returns 0 if the translator does not
  * take it; of x87, MMX and SSE it takes what caps (XD_FP_*) allows. */
-static int xd_decode(const unsigned char *code, unsigned int avail,
+static int xd_decode_internal(const unsigned char *code, unsigned int avail,
                      unsigned int pc, int caps, const XDConfig *cfg,
-                     XDInsn *in)
+                     XDInsn *in, int *more)
 {
     XDDec d;
     unsigned int op;
@@ -1027,6 +1031,7 @@ static int xd_decode(const unsigned char *code, unsigned int avail,
     d.avail = avail;
     d.pos = 0;
     d.bad = 0;
+    d.more = more;
     for (i = 0; i < sizeof(*in); i++) {
         ((unsigned char *)in)[i] = 0;
     }
@@ -1183,6 +1188,34 @@ static int xd_decode(const unsigned char *code, unsigned int avail,
     }
     return 1;
 }
+
+static int xd_decode(const unsigned char *code, unsigned int avail,
+                     unsigned int pc, int caps, const XDConfig *cfg, XDInsn *in)
+{
+    return xd_decode_internal(code, avail, pc, caps, cfg, in, NULL);
+}
+
+int xd_first_insn_probe(const XDConfig *cfg, const unsigned char *code,
+                        unsigned int avail, unsigned int pc, int caps,
+                        unsigned int *length)
+{
+    XDInsn in;
+    int more = 0;
+    if (!cfg || !code || !length || !avail || avail > 15)
+        return XD_DECODE_UNSUPPORTED;
+    if (xd_decode_internal(code, avail, pc, caps, cfg, &in, &more)) {
+        *length = in.len;
+        return XD_DECODE_SUPPORTED;
+    }
+    /* Missing bytes may have been noticed before a known rejection. Do not
+     * speculate on a disabled FP domain or an already invalid MOV extension. */
+    if ((in.fp & ~caps) || (in.fp && in.lock) ||
+        (!in.map && (in.op == 0xC6 || in.op == 0xC7) && in.reg != 0)) {
+        return XD_DECODE_UNSUPPORTED;
+    }
+    return more && avail < 15 ? XD_DECODE_MORE : XD_DECODE_UNSUPPORTED;
+}
+
 
 int xd_insn_len(const unsigned char *code, unsigned int avail)
 {
@@ -1900,6 +1933,26 @@ static void e_patch32(XDEmit *e, unsigned int rel_at)
     e->p[rel_at + 3] = (unsigned char)(d >> 24);
 }
 
+/* Inspect only an already borrowed, complete first-page suffix. No target
+ * lookback or optional page fetch: incomplete loans keep the original exit. */
+static int e_boundary_lookup(const XDEmit *e, unsigned int pc)
+{
+    const XDBlock *b = e->b;
+    unsigned int offset, avail, length;
+
+    if (!b->ret_cache || pc < b->pc || ((pc ^ b->pc) & ~0xFFFu)) {
+        return 0;
+    }
+    avail = 0x1000u - (pc & 0xFFFu);
+    offset = pc - b->pc;
+    if (avail >= 15 || offset >= b->code_len ||
+        avail > b->code_len - offset) {
+        return 0;
+    }
+    return xd_first_insn_probe(e->cfg, b->code + offset, avail, pc,
+               xd_has_fp(e->cfg) ? b->fp : 0, &length) == XD_DECODE_MORE;
+}
+
 /* Leaves for the block at pc by a jump (jcc: its condition, or -1) */
 static void e_leave(XDEmit *e, XDLeave *lv, int *nlv, int *slot,
                     unsigned int pc, int jcc)
@@ -1915,7 +1968,10 @@ static void e_leave(XDEmit *e, XDLeave *lv, int *nlv, int *slot,
     l->rel_at = e->n;
     e32(e, 0);
     l->pc = pc;
-    if (*slot < 2 &&
+    /* Only a proved incomplete prefix uses the existing computed cache.
+     * Legal one-page and unknown targets retain ordinary static exits. */
+    int boundary_lookup = e_boundary_lookup(e, pc);
+    if (!boundary_lookup && *slot < 2 &&
         (!e->b->same_page_only || ((pc ^ e->b->pc) & ~0xFFFu) == 0)) {
         l->slot = (*slot)++;
     } else {

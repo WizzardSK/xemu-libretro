@@ -76,6 +76,11 @@ extern XemuLibretroVk xemu_libretro_vk;
 extern int xemu_libretro_overscan_crop_x;
 extern int xemu_libretro_overscan_crop_y;
 
+/* Display Between Commands (ui/libretro.c): the display RetroArch asks for is
+ * drawn between two of the game's commands (pfifo.c), not after the rest of
+ * the pushbuffer */
+extern bool xemu_libretro_display_sync;
+
 /* The frontend's queue lock, around every use of a shared queue; no-ops
  * while the renderer has a queue of its own */
 void xemu_libretro_vk_lock_queue(void);

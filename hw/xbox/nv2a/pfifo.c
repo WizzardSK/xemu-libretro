@@ -21,6 +21,11 @@
 
 #include "nv2a_int.h"
 
+#ifdef LIBRETRO
+/* Display Between Commands option (ui/libretro.c) */
+extern bool xemu_libretro_display_sync;
+#endif
+
 typedef struct RAMHTEntry {
     uint32_t handle;
     hwaddr instance;
@@ -550,6 +555,22 @@ static void pfifo_run_pusher(NV2AState *d)
         if (GET_MASK(*dma_state, NV_PFIFO_CACHE1_DMA_STATE_ERROR)) {
             break;
         }
+#ifdef LIBRETRO
+        /* The frontend asks for the display (retro_run): drawn between two
+         * commands, not after the rest of the pushbuffer. The frame is
+         * finished at its flip, but with the game a frame ahead this run
+         * went on through most of the next one first, and the display
+         * waited 8 to 12 ms for it while the guest flipped evenly (NNshi:
+         * OutRun 2 with its shadow depth at 4x). Display Between Commands
+         * option. */
+        if (qatomic_read(&xemu_libretro_display_sync) &&
+            qatomic_read(&d->pgraph.sync_pending)) {
+            if (d->pfifo.pg_held) {
+                pfifo_pg_release(d, false);
+            }
+            pgraph_process_pending(d);
+        }
+#endif
     }
 
     if (d->pfifo.pg_held) {

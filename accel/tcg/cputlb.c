@@ -1665,7 +1665,7 @@ bool xd_tlb_dirty(CPUState *cpu, vaddr addr, int mmu_idx)
     if (physical_memory_is_clean(ram_addr)) {
         return false;
     }
-    tlb_set_dirty(cpu, addr, full->xlat_section);
+    tlb_set_dirty(cpu, addr);
     return true;
 }
 #endif

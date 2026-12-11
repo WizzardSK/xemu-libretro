@@ -1129,7 +1129,16 @@ size_t xd_prologue(void *buf, const void *tb_ret)
         xd_cfg.fp_fill = xd_addr(xd_fp_fill);
         xd_cfg.fp_spill = xd_addr(xd_fp_spill);
         xd_cfg.fp_call = xd_addr(xd_fp_call);
-        for (k = 0; k < 8; k++) {
+        /* XEMU_XD_FP_NO_CALLS: F2XM1, FYL2X, FPTAN, FPATAN, FYL2XP1,
+         * FSINCOS, FSIN and FCOS left to the recompiler (no helper: the
+         * translator stops a block before them), to tell whether a
+         * difference comes from the helpers called from inside blocks */
+        const bool calls = !getenv("XEMU_XD_FP_NO_CALLS");
+        if (!calls) {
+            info_report("CPU Core: Direct x86: x87 instructions with a helper "
+                        "left to the recompiler");
+        }
+        for (k = 0; k < 8 && calls; k++) {
             xd_cfg.fp_helper[k] = xd_addr(helpers[!!g_config.perf.hard_fpu][k]);
         }
     }

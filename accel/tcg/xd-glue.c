@@ -62,6 +62,13 @@ typedef int retro_atomic_int_t;
 /* The fork's CPU Boost has one translation for every class of CC_OP
  * (XEMU_TB_CF_ANY, with lookups falling back to it); this core keys blocks
  * by their class, so a direct block is made per class like TCG's */
+/* The fork learns which instructions reach a device and ends blocks
+ * before them (tb_io_insn_known); this core does not */
+static inline bool tb_io_insn_known(vaddr pc)
+{
+    return false;
+}
+
 #ifndef XEMU_TB_CF_ANY
 #define XEMU_TB_CF_ANY 0u
 #endif
@@ -510,7 +517,7 @@ static bool xd_recover_fp_link(CPUX86State *env, TranslationBlock *from,
     if (target->xd_entry || (tb_cflags(target) & CF_INVALID)) {
         return false;
     }
-    s = x86_tb_cpu_state(cpu);
+    s = cpu->cc->tcg_ops->get_tb_cpu_state(cpu);
     s.cflags = curr_cflags(cpu);
     /* Match the lookup's exact/default context and its optional Boost ANY
      * fallback before borrowing a linked destination as recovery evidence. */

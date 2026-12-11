@@ -355,7 +355,7 @@ static int xd_gen_code_cross_page(CPUState *cpu, TranslationBlock *tb,
     if (n != 1 || cross.guest_len != length) {
         goto decline;
     }
-    *hash = xxh3_64(bytes, length, 0);
+    *hash = fast_hash(bytes, length);
     /* Restore the original first-page loan; never copy a stack pointer out. */
     cross.code = b->code;
     cross.code_len = b->code_len;
@@ -405,7 +405,7 @@ static int xd_gen_code(CPUState *cpu, TranslationBlock *tb, TCGTBCPUState s,
     tb->size = b.guest_len;
     tb->icount = n;
     tb->ihash = crossed ? cross_hash :
-        tb_code_hash_func_host(cpu_env(cpu), s.pc, tb->size, host_pc);
+        tb_code_hash_func(cpu_env(cpu), s.pc, tb->size);
     for (i = 0; i < 2; i++) {
         if (b.jmp_insn[i] >= 0) {
             tb->jmp_insn_offset[i] = b.jmp_insn[i];

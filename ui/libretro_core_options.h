@@ -589,6 +589,22 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
+    {
+        "xemu_display_sync",
+        "Display Between Commands",
+        NULL,
+        "On: the frame for RetroArch is drawn as soon as RetroArch asks for it, between two of the game's commands. Off: it waits until the renderer has gone through the rest of the commands the game has already queued, often most of the next frame, so a finished frame can be shown late.",
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     /* Off by default: the frontend holds its queue's lock while it presents,
      * and the renderer submits many times a frame */
     {

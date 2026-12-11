@@ -25,6 +25,9 @@
 void xd_request(int on);
 /* With XEMU_XD_STATS set: what the direct core did, to the log. */
 void xd_stats_report(void);
+/* The same counts, a line at a time through out (the vCPU profile);
+ * nothing unless the direct core runs. */
+void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque);
 
 #if XD_AVAILABLE
 

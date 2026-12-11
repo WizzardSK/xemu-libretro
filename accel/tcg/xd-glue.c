@@ -47,8 +47,24 @@
 #include "ui/xemu-settings.h"
 #include "accel/tcg/cpu-mmu-index.h"
 #include "tcg/tcg-internal.h"
-#include "libretro/dsp-ownership.h"
+/* The fork this comes from has libretro-common's retro_atomic; here
+ * QEMU's own atomics do the same */
+typedef int64_t retro_atomic_64_t;
+typedef int retro_atomic_int_t;
+#define retro_atomic_load_acquire_64(p) qatomic_load_acquire(p)
+#define retro_atomic_store_relaxed_64(p, v) qatomic_set((p), (v))
+#define retro_atomic_store_release_64(p, v) qatomic_store_release((p), (v))
+#define retro_atomic_fetch_add_64(p, v) qatomic_fetch_add((p), (v))
+#define retro_atomic_thread_fence_seq_cst() smp_mb()
+#define retro_atomic_store_relaxed_u16(p, v) qatomic_set((p), (v))
+#define retro_atomic_store_relaxed_int(p, v) qatomic_set((p), (v))
 #include "qemu/cpu-boost.h"
+/* The fork's CPU Boost has one translation for every class of CC_OP
+ * (XEMU_TB_CF_ANY, with lookups falling back to it); this core keys blocks
+ * by their class, so a direct block is made per class like TCG's */
+#ifndef XEMU_TB_CF_ANY
+#define XEMU_TB_CF_ANY 0u
+#endif
 #include "host/cpuinfo.h"
 #include "target/i386/direct/xd.h"
 
@@ -799,8 +815,7 @@ static void xd_fault_enter(CPUX86State *env)
         xd_stats.dirtied++;
         flags = 0;
     }
-    if (flags == 0 && host &&
-        !lr_dsp_tlb_watched(qemu_ram_addr_from_host_nofail(host))) {
+    if (flags == 0 && host) {
         if (!xd_pt_note(env, (uint32_t)guest, host)) {
             xd_pt.on = false;
         }
@@ -1065,8 +1080,8 @@ size_t xd_prologue(void *buf, const void *tb_ret)
                              (int)sizeof(CPUState);
     xd_cfg.off_budget_all = (int)offsetof(CPUState, neg.icount_decr.u32) -
                             (int)sizeof(CPUState);
-    xd_cfg.off_quiet = (int)offsetof(CPUState, neg.lr_quiet) -
-                       (int)sizeof(CPUState);
+    /* (no idle detection in this core: its blocks never count it) */
+    xd_cfg.off_quiet = 0;
     xd_cfg.off_fp_live = (int)offsetof(CPUState, neg.xd_fp_live) -
                          (int)sizeof(CPUState);
     xd_cfg.off_fp_left = (int)offsetof(CPUState, neg.xd_fp_left) -
@@ -1101,7 +1116,7 @@ size_t xd_prologue(void *buf, const void *tb_ret)
     }
     xd_cfg.bail = xd_addr(xd_bail);
     xd_cfg.cc_eflags = CC_OP_EFLAGS;
-    xd_cfg.quiet_reset = LR_QUIET_INSNS;
+    xd_cfg.quiet_reset = 0;
 #ifdef _WIN32
     xd_cfg.win64 = 1;
 #endif
@@ -1211,29 +1226,6 @@ void xd_tlb_write_trapped(const void *host, size_t len)
     xd_mirror_protect(host, len);
 }
 
-/* The first instruction of a store-free run that may be a wait
- * (translator.c lr_quiet_candidate_prefix: the same bytes). */
-static bool xd_quiet_candidate(const uint8_t *code, uint32_t pc)
-{
-    switch (code[0]) {
-    case 0xFB:
-    case 0x90:
-        return true;
-    case 0x3B:
-        if ((pc & ~TARGET_PAGE_MASK) > TARGET_PAGE_SIZE - 3) {
-            return true;
-        }
-        return code[1] == 0x6D && code[2] == 0;
-    case 0x8B:
-        if ((pc & ~TARGET_PAGE_MASK) == TARGET_PAGE_SIZE - 1) {
-            return true;
-        }
-        return code[1] == 0x0A;
-    default:
-        return false;
-    }
-}
-
 bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
                       uint32_t flags, uint64_t cs_base, uint32_t cflags,
                       tb_page_addr_t phys_pc, void *host_pc, int max_insns,
@@ -1268,9 +1260,7 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
     b->max_insns = MIN(max_insns, XD_MAX_INSNS);
     b->use_budget = (cflags & CF_USE_ICOUNT) != 0;
     b->irq_check = 1;
-    if (cflags & CF_USE_ICOUNT) {
-        b->quiet = xd_quiet_candidate(host_pc, b->pc) ? 2 : 1;
-    }
+    b->quiet = 0;
     b->same_page_only = 1;
     /* a block of a page, not of an address, knows its address from EIP */
     b->pc_guard = (cflags & CF_PCREL) != 0;
@@ -1322,10 +1312,28 @@ int xd_cc_op_dynamic(void)
     return CC_OP_DYNAMIC;
 }
 
-void xd_stats_report(void)
+/* One line of the counts, through the caller's out (the log, the vCPU
+ * profile's file) */
+static void G_GNUC_PRINTF(3, 4) xd_line(void (*out)(void *, const char *),
+                                        void *opaque, const char *fmt, ...)
 {
-    if (xd_active && getenv("XEMU_XD_STATS")) {
-        info_report("CPU Core: Direct x86: %" PRIu64 " blocks of %" PRIu64
+    va_list ap;
+    char *line;
+
+    va_start(ap, fmt);
+    line = g_strdup_vprintf(fmt, ap);
+    va_end(ap);
+    out(opaque, line);
+    g_free(line);
+}
+
+void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
+{
+    if (!xd_active) {
+        return;
+    }
+    {
+        xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " blocks of %" PRIu64
                     " instructions, %" PRIu64 " left to the recompiler; %"
                     PRIu64 " pages mapped, %" PRIu64 " instructions run by "
                     "the recompiler at %" PRIu64 " sites; %" PRIu64
@@ -1339,11 +1347,11 @@ void xd_stats_report(void)
             unsigned long fails, full, err;
 
             xd_mirror_counts(&fails, &full, &err);
-            info_report("CPU Core: Direct x86: the host refused %lu page "
+            xd_line(out, opaque, "CPU Core: Direct x86: the host refused %lu page "
                         "mappings (last error %lu) and ran out of them %lu "
                         "times", fails, err, full);
         }
-        info_report("CPU Core: Direct x86: %" PRIu64 " blocks with x87, MMX "
+        xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " blocks with x87, MMX "
                     "or SSE; the floating-point state loaded %" PRIu64
                     " times and refused %" PRIu64 " times, %" PRIu64
                     " helpers called in blocks; %" PRIu64
@@ -1352,12 +1360,24 @@ void xd_stats_report(void)
                     xd_stats.fp_blocks, xd_stats.fp_fills,
                     xd_stats.fp_refused, xd_stats.fp_calls, xd_stats.bails,
                     xd_stats.others);
-        info_report("CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
+        xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
                     "up (%" PRIu64 " to the recompiler's blocks, %" PRIu64
                     " not kept), %" PRIu64 " times all forgotten, %" PRIu64
                     " times one",
                     xd_stats.lookups, xd_stats.lookups_tcg, xd_stats.nocache,
                     xd_stats.purges, xd_stats.forgets);
+    }
+}
+
+static void xd_stats_info(void *opaque, const char *line)
+{
+    info_report("%s", line);
+}
+
+void xd_stats_report(void)
+{
+    if (getenv("XEMU_XD_STATS")) {
+        xd_stats_lines(xd_stats_info, NULL);
     }
 }
 
@@ -1369,6 +1389,10 @@ void xd_request(int on)
 }
 
 void xd_stats_report(void)
+{
+}
+
+void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
 {
 }
 

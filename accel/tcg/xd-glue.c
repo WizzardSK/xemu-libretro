@@ -92,6 +92,10 @@ static bool xd_fp_on;
 /* The classes the blocks may hold (XD_FP_*): XEMU_XD_FP=x87 or sse keeps
  * the other on the recompiler, to tell which one a difference comes from */
 static int xd_fp_classes = XD_FP_X87 | XD_FP_SSE;
+/* XEMU_XD_X87_RANGE=lo-hi (hex guest addresses): x87 and MMX only in the
+ * blocks that start in [lo, hi), the rest left to the recompiler, to find
+ * by halving the code whose x87 differs */
+static uint32_t xd_x87_lo, xd_x87_hi = UINT32_MAX;
 static uint32_t xd_mxcsr_mask;
 
 /* The direct blocks entered by a computed jump (XDConfig.ret_cache), for
@@ -1063,6 +1067,19 @@ size_t xd_prologue(void *buf, const void *tb_ret)
             xd_mxcsr_mask = 0xFFBF;
         }
         xd_fp_on = !getenv("XEMU_XD_NO_FP");
+        if (getenv("XEMU_XD_X87_RANGE")) {
+            unsigned long lo = 0, hi = 0;
+            if (sscanf(getenv("XEMU_XD_X87_RANGE"), "%lx-%lx", &lo, &hi) == 2 &&
+                lo < hi) {
+                xd_x87_lo = (uint32_t)lo;
+                xd_x87_hi = (uint32_t)hi;
+                info_report("CPU Core: Direct x86: x87 and MMX only in blocks "
+                            "from 0x%08x to 0x%08x", xd_x87_lo, xd_x87_hi);
+            } else {
+                info_report("CPU Core: Direct x86: XEMU_XD_X87_RANGE not "
+                            "understood (want e.g. 10000-200000)");
+            }
+        }
         if (getenv("XEMU_XD_FP")) {
             const char *c = getenv("XEMU_XD_FP");
             xd_fp_classes = !g_ascii_strcasecmp(c, "x87") ? XD_FP_X87 :
@@ -1306,6 +1323,9 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
         xd_fp_allowed(cpu_env(cpu))) {
         b->fp = (XD_FP_X87 | (flags & HF_OSFXSR_MASK ? XD_FP_SSE : 0)) &
                 xd_fp_classes;
+        if (b->pc < xd_x87_lo || b->pc >= xd_x87_hi) {
+            b->fp &= ~XD_FP_X87;
+        }
     }
     return true;
 }

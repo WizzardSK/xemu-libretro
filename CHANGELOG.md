@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- The frame for RetroArch is drawn as soon as RetroArch asks for it, between two of the game's commands. Before, it waited until the renderer had gone through the rest of the commands the game had already queued, often most of the next frame. A finished frame was then shown 8 to 12 ms late while the game's own flips stayed even (NNshi: OutRun 2 with its shadow depth at 4x).
 - Profiler: Frame Pacing: "guest frames by host frames on screen" replaces "host frames by new guest frames shown": how many host frames each frame of the game stayed on screen, so a 20 fps game evenly paced is all 3s, and a doubled or cut frame shows as a 4 or a 2 (NNshi, Half-Life 2). The old line counted the display images, redrawn on every host frame, so every host frame counted as 1.
 - Patch Manager: the memory lines of the core's own patches are put in memory too, not only those of patches in the patches folder: Midnight Club 3's 60 FPS patch changes the game's tick as well (NNshi).
 - Patch Manager: Midnight Club 3: DUB Edition Remix gets a 60 FPS patch (NNshi). Crop Overscan (was Crop Vertical Overscan, as it crops the sides too) takes Genma Onimusha's side bars off as well, 21 columns each side besides 16 lines at the top and the bottom (NNshi).

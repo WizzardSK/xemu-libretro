@@ -165,6 +165,10 @@ typedef struct PGRAPHRenderer {
         void (*pre_shutdown_trigger)(NV2AState *d);
         void (*pre_shutdown_wait)(NV2AState *d);
         void (*process_pending)(NV2AState *d);
+        /* Optional, with pgraph.lock: whether the display can be drawn now
+         * without ending the command buffer the game is still filling
+         * (the pusher draws it between two commands only then) */
+        bool (*display_ready)(NV2AState *d);
         void (*process_pending_reports)(NV2AState *d);
         /* Optional: build a vertex program's shaders at upload time. */
         void (*prewarm_vertex_program)(NV2AState *d);

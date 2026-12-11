@@ -140,6 +140,25 @@ static void pgraph_vk_sync(NV2AState *d)
     qemu_event_set(&d->pgraph.sync_complete);
 }
 
+/* The display drawn now would not end the open command buffer
+ * (render_display finishes it when the shown surface was drawn in it) */
+static bool pgraph_vk_display_ready(NV2AState *d)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+    VGADisplayParams vga_display_params;
+    SurfaceBinding *surface;
+
+    if (!r->in_command_buffer) {
+        return true;
+    }
+    d->vga.get_params(&d->vga, &vga_display_params);
+    surface = pgraph_vk_surface_get_within(
+        d, d->pcrtc.start + vga_display_params.line_offset);
+    return !surface || !surface->color ||
+           (surface->draw_time < r->command_buffer_start_time &&
+            !pgraph_vk_surface_borrow_pending(r, surface));
+}
+
 static void pgraph_vk_process_pending(NV2AState *d)
 {
     PGRAPHVkState *r = d->pgraph.vk_renderer_state;
@@ -366,6 +385,7 @@ static PGRAPHRenderer pgraph_vk_renderer = {
         .pre_shutdown_trigger = pgraph_vk_pre_shutdown_trigger,
         .pre_shutdown_wait = pgraph_vk_pre_shutdown_wait,
         .process_pending = pgraph_vk_process_pending,
+        .display_ready = pgraph_vk_display_ready,
         .process_pending_reports = pgraph_vk_process_pending_reports,
         .prewarm_vertex_program = pgraph_vk_prewarm_shaders,
         .surface_update = pgraph_vk_surface_update,

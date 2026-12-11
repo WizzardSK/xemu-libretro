@@ -89,6 +89,9 @@ static XDConfig xd_cfg;
 static XDFault xd_fault;
 static XDFpArea xd_fp QEMU_ALIGNED(64);
 static bool xd_fp_on;
+/* The classes the blocks may hold (XD_FP_*): XEMU_XD_FP=x87 or sse keeps
+ * the other on the recompiler, to tell which one a difference comes from */
+static int xd_fp_classes = XD_FP_X87 | XD_FP_SSE;
 static uint32_t xd_mxcsr_mask;
 
 /* The direct blocks entered by a computed jump (XDConfig.ret_cache), for
@@ -1060,6 +1063,15 @@ size_t xd_prologue(void *buf, const void *tb_ret)
             xd_mxcsr_mask = 0xFFBF;
         }
         xd_fp_on = !getenv("XEMU_XD_NO_FP");
+        if (getenv("XEMU_XD_FP")) {
+            const char *c = getenv("XEMU_XD_FP");
+            xd_fp_classes = !g_ascii_strcasecmp(c, "x87") ? XD_FP_X87 :
+                            !g_ascii_strcasecmp(c, "sse") ? XD_FP_SSE :
+                            XD_FP_X87 | XD_FP_SSE;
+            info_report("CPU Core: Direct x86: floating point in blocks: %s",
+                        xd_fp_classes == XD_FP_X87 ? "x87 and MMX only" :
+                        xd_fp_classes == XD_FP_SSE ? "SSE only" : "all");
+        }
     }
     n = xd_fault_stub_emit(buf, &xd_fault, xd_fault_enter,
 #ifdef _WIN32
@@ -1283,7 +1295,8 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
     if (xd_fp_on && !(flags & (HF_EM_MASK | HF_TS_MASK)) &&
         (cpu_env(cpu)->features[FEAT_1_EDX] & xd_fp_cpuid) == xd_fp_cpuid &&
         xd_fp_allowed(cpu_env(cpu))) {
-        b->fp = XD_FP_X87 | (flags & HF_OSFXSR_MASK ? XD_FP_SSE : 0);
+        b->fp = (XD_FP_X87 | (flags & HF_OSFXSR_MASK ? XD_FP_SSE : 0)) &
+                xd_fp_classes;
     }
     return true;
 }

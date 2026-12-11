@@ -67,6 +67,7 @@ static void create_command_buffers(PGRAPHState *pg)
     r->slot = 0;
     r->command_buffer = r->slot_main[0];
     r->aux_command_buffer = r->command_buffers[2 * PGRAPH_VK_SLOTS];
+    r->display_command_buffer = r->command_buffers[2 * PGRAPH_VK_SLOTS + 1];
 }
 
 static void destroy_command_buffers(PGRAPHState *pg)
@@ -78,6 +79,7 @@ static void destroy_command_buffers(PGRAPHState *pg)
 
     r->command_buffer = VK_NULL_HANDLE;
     r->aux_command_buffer = VK_NULL_HANDLE;
+    r->display_command_buffer = VK_NULL_HANDLE;
 }
 
 /*
@@ -173,6 +175,50 @@ void pgraph_vk_end_single_time_commands_async(PGRAPHState *pg,
     r->in_aux_command_buffer = false;
 }
 
+/* The display's own submission (renderer.h display_fence). Drawn on the
+ * renderer thread when the frontend asks for it; the frontend waits for it
+ * before taking the frame (renderer.c nv2a_vk_libretro_get_frame) and the
+ * renderer before drawing the next, the two in turn (the frontend asks for
+ * the next display only after it took this one). */
+void pgraph_vk_wait_for_display(PGRAPHVkState *r)
+{
+    if (qatomic_read(&r->display_in_flight)) {
+        VK_CHECK(vkWaitForFences(r->device, 1, &r->display_fence, VK_TRUE,
+                                 UINT64_MAX));
+        VK_CHECK(vkResetFences(r->device, 1, &r->display_fence));
+        qatomic_set(&r->display_in_flight, false);
+    }
+}
+
+VkCommandBuffer pgraph_vk_begin_display_commands(PGRAPHState *pg)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    VkCommandBufferBeginInfo begin_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+    };
+
+    pgraph_vk_wait_for_display(r);
+    VK_CHECK(vkBeginCommandBuffer(r->display_command_buffer, &begin_info));
+    return r->display_command_buffer;
+}
+
+void pgraph_vk_end_display_commands_async(PGRAPHState *pg,
+                                          VkCommandBuffer cmd)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    VkSubmitInfo submit_info = {
+        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        .commandBufferCount = 1,
+        .pCommandBuffers = &cmd,
+    };
+
+    VK_CHECK(vkEndCommandBuffer(cmd));
+    pgraph_vk_queue_submit(r, 1, &submit_info, r->display_fence);
+    nv2a_profile_inc_counter(NV2A_PROF_QUEUE_SUBMIT_AUX);
+    qatomic_set(&r->display_in_flight, true);
+}
+
 void pgraph_vk_end_single_time_commands(PGRAPHState *pg, VkCommandBuffer cmd)
 {
     pgraph_vk_end_single_time_commands_async(pg, cmd);
@@ -224,6 +270,8 @@ void pgraph_vk_init_command_buffers(PGRAPHState *pg)
     };
     VK_CHECK(vkCreateFence(r->device, &fence_info, NULL, &r->aux_fence));
     r->aux_in_flight = false;
+    VK_CHECK(vkCreateFence(r->device, &fence_info, NULL, &r->display_fence));
+    r->display_in_flight = false;
 
     VkSemaphoreCreateInfo sem_info = {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
@@ -243,11 +291,13 @@ void pgraph_vk_finalize_command_buffers(PGRAPHState *pg)
 
     pgraph_vk_wait_all_slots(r);
     pgraph_vk_wait_for_aux(pg);
+    pgraph_vk_wait_for_display(r);
     pgraph_vk_trash_drain(r);
     g_free(r->trash);
     r->trash = NULL;
     r->trash_cap = 0;
     vkDestroyFence(r->device, r->aux_fence, NULL);
+    vkDestroyFence(r->device, r->display_fence, NULL);
     for (int s = 0; s < PGRAPH_VK_SLOTS; s++) {
         vkDestroyFence(r->device, r->slot_fence[s], NULL);
         vkDestroySemaphore(r->device, r->slot_sem[s], NULL);

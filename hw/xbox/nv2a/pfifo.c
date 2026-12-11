@@ -240,27 +240,6 @@ static void pfifo_pg_release(NV2AState *d, bool handoff)
     }
 }
 
-#ifdef LIBRETRO
-/* Holding pfifo.lock: whether the renderer can draw the display now
- * (PGRAPHRenderer display_ready), asked with pgraph.lock */
-static bool pfifo_display_ready(NV2AState *d)
-{
-    bool (*ready)(NV2AState *) = d->pgraph.renderer->ops.display_ready;
-    bool r;
-
-    if (!ready) {
-        return true;
-    }
-    if (d->pfifo.pg_held) {
-        return ready(d);
-    }
-    qemu_mutex_lock(&d->pgraph.lock);
-    r = ready(d);
-    qemu_mutex_unlock(&d->pgraph.lock);
-    return r;
-}
-#endif
-
 /*
  * After a command (holding pgraph.lock): take pfifo.lock back. Keep
  * pgraph.lock for the next command while pfifo.lock is free and no other
@@ -577,14 +556,8 @@ static void pfifo_run_pusher(NV2AState *d)
          * finished at its flip, but with the game a frame ahead this run
          * went on through most of the next one first, and the display
          * waited 8 to 12 ms for it while the guest flipped evenly (NNshi:
-         * OutRun 2 with its shadow depth at 4x). Only when the frame
-         * to show is already submitted: else drawing it would end the
-         * command buffer the next frame is being put in, one submission
-         * and render pass more per host frame (NNshi: Midnight Club 3
-         * 57 -> 40 FPS, PGR 51 -> 41), and it waits for the end of the
-         * pushbuffer as before. */
-        if (qatomic_read(&d->pgraph.sync_pending) &&
-            pfifo_display_ready(d)) {
+         * OutRun 2 with its shadow depth at 4x). */
+        if (qatomic_read(&d->pgraph.sync_pending)) {
             if (d->pfifo.pg_held) {
                 pfifo_pg_release(d, false);
             }

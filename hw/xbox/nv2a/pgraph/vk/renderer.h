@@ -512,8 +512,9 @@ typedef struct PGRAPHVkState {
 
     VkQueue queue;
     VkCommandPool command_pool;
-    /* The mains and the syncs (one of each per slot), then the aux. */
-    VkCommandBuffer command_buffers[2 * PGRAPH_VK_SLOTS + 1];
+    /* The mains and the syncs (one of each per slot), then the aux, then
+     * the display's (libretro). */
+    VkCommandBuffer command_buffers[2 * PGRAPH_VK_SLOTS + 2];
 
     VkCommandBuffer command_buffer;
     bool budget_check_pending;
@@ -528,6 +529,14 @@ typedef struct PGRAPHVkState {
     bool in_aux_command_buffer;
     VkFence aux_fence;
     bool aux_in_flight;
+
+    /* The display drawn for the frontend (display.c render_display):
+     * submitted without waiting, so the renderer thread goes on recording;
+     * waited for before the frame is handed over and before the next is
+     * drawn (pgraph_vk_wait_for_display) */
+    VkCommandBuffer display_command_buffer;
+    VkFence display_fence;
+    bool display_in_flight;
 
     /* Rotation: an async finish submits this slot and records on into the
      * next without waiting. */
@@ -895,6 +904,10 @@ void pgraph_vk_queue_submit_and_wait(PGRAPHVkState *r, uint32_t count,
 void pgraph_vk_end_single_time_commands_async(PGRAPHState *pg,
                                               VkCommandBuffer cmd);
 void pgraph_vk_wait_for_aux(PGRAPHState *pg);
+VkCommandBuffer pgraph_vk_begin_display_commands(PGRAPHState *pg);
+void pgraph_vk_end_display_commands_async(PGRAPHState *pg,
+                                          VkCommandBuffer cmd);
+void pgraph_vk_wait_for_display(PGRAPHVkState *r);
 
 // image.c
 void pgraph_vk_transition_image_layout(PGRAPHState *pg, VkCommandBuffer cmd,

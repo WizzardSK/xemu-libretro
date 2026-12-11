@@ -1439,7 +1439,15 @@ static void render_display(PGRAPHState *pg, SurfaceBinding *surface)
     update_descriptor_set(pg, surface);
     update_gamma(pg);
 
-    VkCommandBuffer cmd = pgraph_vk_begin_single_time_commands(pg);
+    /* For the frontend: submitted without waiting, the frontend waits
+     * (pgraph_vk_wait_for_display). Waited for here, between two of the
+     * game's commands (pfifo.c), the queue's earlier work of the next frame
+     * was waited for too and the renderer thread stopped recording until
+     * the GPU had done it all (NNshi: Midnight Club 3 57 -> 40 FPS). */
+    const bool display_async = on_frontend_device();
+    VkCommandBuffer cmd = display_async ?
+        pgraph_vk_begin_display_commands(pg) :
+        pgraph_vk_begin_single_time_commands(pg);
     pgraph_vk_begin_debug_marker(r, cmd, RGBA_YELLOW,
         "Display Surface %08"HWADDR_PRIx, surface->vram_addr);
 
@@ -1536,7 +1544,11 @@ static void render_display(PGRAPHState *pg, SurfaceBinding *surface)
 #endif
 
     pgraph_vk_end_debug_marker(r, cmd);
-    pgraph_vk_end_single_time_commands(pg, cmd);
+    if (display_async) {
+        pgraph_vk_end_display_commands_async(pg, cmd);
+    } else {
+        pgraph_vk_end_single_time_commands(pg, cmd);
+    }
     nv2a_profile_inc_counter(NV2A_PROF_QUEUE_SUBMIT_5);
 
     disp->draw_time = surface->draw_time;
@@ -1588,6 +1600,8 @@ void pgraph_vk_finalize_display(PGRAPHState *pg)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
+    pgraph_vk_wait_for_display(r);
+
     destroy_pvideo_image(pg);
 
     if (r->display.image != VK_NULL_HANDLE) {
@@ -1610,6 +1624,10 @@ void pgraph_vk_render_display(PGRAPHState *pg)
 {
     NV2AState *d = container_of(pg, NV2AState, pgraph);
     PGRAPHVkState *r = pg->vk_renderer_state;
+
+    /* the last display's GPU work done: it used the display image, the
+     * uniforms and the gamma buffer rewritten below */
+    pgraph_vk_wait_for_display(r);
 
     VGADisplayParams vga_display_params;
     d->vga.get_params(&d->vga, &vga_display_params);

@@ -45,6 +45,7 @@ bool xemu_lr_prof_vcpu_on;
 #include "exec/cpu-common.h"
 #include "system/memory.h"
 #include "qemu/rcu.h"
+#include "target/i386/direct/xd.h"
 
 /* One sampled thread and what was counted for it. */
 typedef struct ProfTarget {
@@ -52,9 +53,11 @@ typedef struct ProfTarget {
     HANDLE h;                /* registered by the thread itself */
     NT_TIB *tib;             /* its TIB, for the stack it is on */
     GHashTable *guest;       /* guest block phys addr -> count (vCPU) */
+    GHashTable *direct;      /* ... of it in Direct x86 blocks */
     GHashTable *host;        /* (module index << 40 | offset) -> count */
     GHashTable *via;         /* "off>off>off" core callers -> count */
     uint64_t samples, jit, jit_unknown, failed;
+    uint64_t jit_direct;     /* translated code samples in Direct x86 blocks */
 } ProfTarget;
 
 static ProfTarget prof_vcpu = { .name = "vCPU" };
@@ -208,6 +211,11 @@ static void prof_sample(ProfTarget *t)
         if (tb) {
             gpointer k = GSIZE_TO_POINTER((gsize)tb_page_addr0(tb));
             prof_count(t->guest, (gsize)k);
+            if (tb->xd_entry) {
+                /* a block of the direct core (CPU Core: Direct x86) */
+                t->jit_direct++;
+                prof_count(t->direct, (gsize)k);
+            }
             g_hash_table_insert(prof_tbsize, k,
                                 GSIZE_TO_POINTER((gsize)tb->size));
         } else {
@@ -272,14 +280,16 @@ static DWORD WINAPI prof_fn(LPVOID arg)
 static void prof_target_init(ProfTarget *t)
 {
     t->guest = g_hash_table_new(NULL, NULL);
+    t->direct = g_hash_table_new(NULL, NULL);
     t->host = g_hash_table_new(NULL, NULL);
     t->via = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-    t->samples = t->jit = t->jit_unknown = t->failed = 0;
+    t->samples = t->jit = t->jit_unknown = t->failed = t->jit_direct = 0;
 }
 
 static void prof_target_free(ProfTarget *t)
 {
     g_hash_table_destroy(t->guest);
+    g_hash_table_destroy(t->direct);
     g_hash_table_destroy(t->host);
     g_hash_table_destroy(t->via);
 }
@@ -343,6 +353,11 @@ static double pct(const ProfTarget *t, uint64_t n)
 }
 
 /* One thread's shares to the log and, with f, its section of the file. */
+static void prof_xd_line(void *opaque, const char *line)
+{
+    fprintf((FILE *)opaque, "# xd %s\n", line);
+}
+
 static void prof_report(ProfTarget *t, XemuLrProfLog log, FILE *f)
 {
     GArray *guest = prof_sorted(t->guest), *host = prof_sorted(t->host);
@@ -362,6 +377,11 @@ static void prof_report(ProfTarget *t, XemuLrProfLog log, FILE *f)
         log("%s profile: translated guest code %.1f%% (%.1f%% in blocks "
             "already gone)\n", t->name, pct(t, t->jit),
             pct(t, t->jit_unknown));
+        if (xd_active) {
+            log("%s profile: of it Direct x86 %.1f%%, recompiler %.1f%%\n",
+                t->name, pct(t, t->jit_direct),
+                pct(t, t->jit - t->jit_direct - t->jit_unknown));
+        }
     }
     for (unsigned i = 0; i < prof_modules->len; i++) {
         if (per_module[i]) {
@@ -382,10 +402,30 @@ static void prof_report(ProfTarget *t, XemuLrProfLog log, FILE *f)
         fprintf(f, "# jit %" PRIu64 " jit_unknown %" PRIu64
                 " unreadable %" PRIu64 "\n",
                 t->jit, t->jit_unknown, t->failed);
+        if (xd_active) {
+            /* CPU Core: Direct x86. Samples: of the translated code's,
+             * those in its blocks ("direct" lines: per guest block). The
+             * xd lines count since the content started. */
+            fprintf(f, "# jit_direct %" PRIu64 " jit_recompiler %" PRIu64
+                    "\n", t->jit_direct,
+                    t->jit - t->jit_direct - t->jit_unknown);
+            if (t == &prof_vcpu) {
+                xd_stats_lines(prof_xd_line, f);
+            }
+        }
         for (unsigned i = 0; i < guest->len; i++) {
             ProfEntry *e = &g_array_index(guest, ProfEntry, i);
             fprintf(f, "guest 0x%08" PRIx64 " %" PRIu64 "\n", e->key,
                     e->count);
+        }
+        {
+            GArray *direct = prof_sorted(t->direct);
+            for (unsigned i = 0; i < direct->len; i++) {
+                ProfEntry *e = &g_array_index(direct, ProfEntry, i);
+                fprintf(f, "direct 0x%08" PRIx64 " %" PRIu64 "\n", e->key,
+                        e->count);
+            }
+            g_array_free(direct, TRUE);
         }
         for (unsigned i = 0; i < host->len; i++) {
             ProfEntry *e = &g_array_index(host, ProfEntry, i);

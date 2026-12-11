@@ -342,17 +342,32 @@ static void pace_dump(const char *path)
     const uint32_t nh = pace_host_n;
     pace_hist(f, "flip", pace_flip_us, nf);
     pace_hist(f, "host", pace_host_us, nh);
-    unsigned int by_new[4] = { 0 }, judder = 0;
+    /* how many host frames each guest frame stayed on screen: a 20 fps
+     * game evenly paced is all 3, a doubled or cut frame shows as a 4 or
+     * a 2 next to it; a guest frame replaced in the same host frame as it
+     * came was never shown (0). The first and the last shown frame are
+     * left out, the run cuts them (NNshi) */
+    unsigned int on_screen[7] = { 0 };
+    uint32_t shown = 0;
+    bool started = false;
     for (uint32_t i = 0; i < nh; i++) {
-        by_new[MIN(pace_host_new[i], 3)]++;
-        /* a host frame with nothing new next to one with two or more */
-        if (i && ((pace_host_new[i] == 0 && pace_host_new[i - 1] >= 2) ||
-                  (pace_host_new[i] >= 2 && pace_host_new[i - 1] == 0))) {
-            judder++;
+        const unsigned int nw = pace_host_new[i];
+        if (nw == 0) {
+            shown++;
+            continue;
         }
+        if (started) {
+            on_screen[MIN(shown, 6)]++;
+        }
+        if (nw > 1) {
+            on_screen[0] += nw - 1;
+        }
+        started = true;
+        shown = 1;
     }
-    fprintf(f, "# host frames by new guest frames shown: 0: %u, 1: %u, 2: %u, 3+: %u; "
-            "0 next to 2+: %u\n", by_new[0], by_new[1], by_new[2], by_new[3], judder);
+    fprintf(f, "# guest frames by host frames on screen: 0: %u, 1: %u, 2: %u, 3: %u, "
+            "4: %u, 5: %u, 6+: %u\n", on_screen[0], on_screen[1], on_screen[2],
+            on_screen[3], on_screen[4], on_screen[5], on_screen[6]);
     /* every frame, for plotting: us since the profiler came on */
     fprintf(f, "# every guest flip: flip <us>\n");
     for (uint32_t i = 0; i < nf; i++) {
@@ -5308,10 +5323,18 @@ RETRO_API void retro_run(void)
                     }
                 }
             }
+            /* new guest frames this host frame: the display image is
+             * redrawn on every run (count), so count only the runs whose
+             * shown surface changed; a 30 fps game shows half its host
+             * frames as 0 (NNshi, Half-Life 2) */
+            static uint64_t pace_last_guest;
+            const uint64_t guest_now = nv2a_vk_libretro_guest_frames();
             if (prof_running) {
                 pace_host(g_get_monotonic_time(),
-                          got && count > last_count ? count - last_count : 0);
+                          guest_now > pace_last_guest ?
+                          guest_now - pace_last_guest : 0);
             }
+            pace_last_guest = guest_now;
             if (got && count != last_count) {
                 last_count = count;
                 last_w = (unsigned)frame_w;

@@ -25,7 +25,7 @@ Put these files into RetroArch's system directory, under `system/xemu/`:
 
 The boot ROM and the BIOS are Microsoft's and have to be dumped from your own console; see xemu's [required files](https://xemu.app/docs/required-files/). Other names and locations can be set in the core options. The EEPROM (`xbox_eeprom.bin`) is created in the same folder when it is missing. The language and the display shape it gives games come from the core options System Language (RetroArch's by default) and System Aspect Ratio, set at each start; the file keeps what the dashboard set.
 
-For Sega Chihiro games, these files go under `system/xemu/Chihiro/` (MAME's names; the boot ROM above is needed too, and the hard disk is written as for an Xbox):
+For Sega Chihiro games, these files go under `system/xemu/chihiro/bios/` (MAME's names; the boot ROM above is needed too, and the hard disk is written as for an Xbox). What the Chihiro writes itself, its cards (`cards/`), saves (`saves/`), snapshot store (`chihiro_snapshots.qcow2`) and EEPROM (`chihiro_eeprom.bin`), goes into `system/xemu/chihiro/`:
 
 | File | What it is |
 |---|---|

@@ -2339,15 +2339,16 @@ static void populate_config(const char *dvd_path)
         xemu_settings_set_string(&g_config.sys.files.eeprom_path, opt_eeprom_path);
     }
 
-    /* Chihiro files live in system/xemu/Chihiro/. The media board flash and
+    /* Chihiro ROMs live in system/xemu/chihiro/bios/, the Chihiro's own data
+     * (cards, saves, snapshots, EEPROM) in system/xemu/chihiro/. The media board flash and
      * the EEPROMs are found next to the BIOS by their MAME names; only the
      * optional network firmware needs its own path. */
     if (system_dir[0]) {
         char path[4096];
-        snprintf(path, sizeof(path), "%s/xemu/Chihiro/chihiro_xbox_bios.bin",
+        snprintf(path, sizeof(path), "%s/xemu/chihiro/bios/chihiro_xbox_bios.bin",
                  system_dir);
         xemu_settings_set_string(&g_config.chihiro.roms.bios_path, path);
-        snprintf(path, sizeof(path), "%s/xemu/Chihiro/ver1305.bin", system_dir);
+        snprintf(path, sizeof(path), "%s/xemu/chihiro/bios/ver1305.bin", system_dir);
         if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
             xemu_settings_set_string(&g_config.chihiro.roms.net_firmware_path,
                                      path);

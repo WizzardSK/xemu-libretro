@@ -2891,7 +2891,13 @@ static bool chihiro_data_dir(const char *name, char *out, size_t out_len)
 {
     const char *base = xemu_settings_get_base_path();
     if (!base || !base[0]) return false;
+#ifdef LIBRETRO
+    /* the core keeps all of the Chihiro's own files in system/xemu/chihiro/
+     * (NNshi) */
+    snprintf(out, out_len, "%schihiro/%s", base, name);
+#else
     snprintf(out, out_len, "%s%s", base, name);
+#endif
     g_mkdir_with_parents(out, 0755);
     return true;
 }

@@ -974,8 +974,16 @@ static void do_tb_phys_invalidate_impl(TranslationBlock *tb,
     }
 
     if (reusable) {
+        /* With Direct x86 the same code can have two invalid blocks of the
+         * same key and hash (a direct one and the recompiler's after it was
+         * given back): the first stays the one reused, this one is not kept
+         * (Burnout 3, PGR2 aborted here, NNshi) */
         qht_insert(&tb_ctx.inv_htable, tb, h, &existing);
+#if XD_AVAILABLE
+        g_assert(existing == NULL || xd_active);
+#else
         g_assert(existing == NULL);
+#endif
     }
 
     /* remove the TB from the page list */

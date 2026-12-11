@@ -221,6 +221,10 @@ static bool chihiro_dimm_sys_dirty;
 static bool chihiro_read_image_bootid(uint8_t *bid);
 static bool chihiro_game_name(char *out, size_t out_len);
 static void chihiro_resolve_card_path(int player, char *out, size_t out_len);
+#ifdef LIBRETRO
+static bool chihiro_card_fixed_path(ChihiroCardSlot slot, char *out,
+                                    size_t out_len);
+#endif
 static const CardStock *chihiro_cabinet_card_stock(void);
 static bool chihiro_cabinet_is(const char *xbe);
 static void chihiro_backup_tick(void);
@@ -842,6 +846,14 @@ void chihiro_crp1231_card_key(void)
 {
     CRP1231State *r = chihiro_crp1231_global;
     const char *hand = *chihiro_card_slot_setting(CHIHIRO_CARD_SLOT_CRP1231);
+#ifdef LIBRETRO
+    char fixed[1200];
+
+    if ((!hand || !hand[0]) &&
+        chihiro_card_fixed_path(CHIHIRO_CARD_SLOT_CRP1231, fixed, sizeof(fixed)) &&
+        g_file_test(fixed, G_FILE_TEST_IS_REGULAR))
+        hand = fixed;
+#endif
 
     if (!chihiro_crp1231_enabled || !r)
         return;
@@ -2912,6 +2924,31 @@ static struct {
     char        path[1200];
 } chihiro_card_issued[CHIHIRO_CARD_SLOTS];
 
+#ifdef LIBRETRO
+/* The core has no xemu.toml to note which card is in a reader, so each game
+ * has one card per reader, under a fixed name in <data>/chihiro/cards/
+ * ("ghostsqu_p1.bin", "wangmid2.bin"): put back in at every start, and the
+ * file a new card is written to (NNshi: Ghost Squad made a blank card at
+ * every start). */
+static bool chihiro_card_fixed_path(ChihiroCardSlot slot, char *out,
+                                    size_t out_len)
+{
+    const ChihiroCabinet *c = chihiro_cabinet();
+    char dir[1024], name[128];
+    char *path;
+
+    if (!c || !c->cards || !chihiro_data_dir("cards", dir, sizeof(dir)))
+        return false;
+    snprintf(name, sizeof(name), "%s%s.bin", c->cards,
+             slot == CHIHIRO_CARD_SLOT_HW210_P1 ? "_p1" :
+             slot == CHIHIRO_CARD_SLOT_HW210_P2 ? "_p2" : "");
+    path = g_build_filename(dir, name, NULL);
+    snprintf(out, out_len, "%s", path);
+    g_free(path);
+    return true;
+}
+#endif
+
 bool chihiro_card_issue(ChihiroCardSlot slot, char *out, size_t out_len)
 {
     const ChihiroCabinet *c = chihiro_cabinet();
@@ -2924,6 +2961,23 @@ bool chihiro_card_issue(ChihiroCardSlot slot, char *out, size_t out_len)
     if (!c || !c->cards || !chihiro_data_dir("cards", dir, sizeof(dir)))
         return false;
     cfg = chihiro_card_slot_setting(slot);
+#ifdef LIBRETRO
+    {
+        int fd;
+
+        if (!chihiro_card_fixed_path(slot, out, out_len))
+            return false;
+        /* a new card for this reader replaces the game's one card */
+        fd = qemu_open_old(out, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0644);
+        if (fd < 0) {
+            fprintf(stderr, "Chihiro: cannot make a card at %s: %s\n", out,
+                    strerror(errno));
+            return false;
+        }
+        close(fd);
+        goto issued;
+    }
+#endif
     if (slot == CHIHIRO_CARD_SLOT_HW210_P1)
         snprintf(who, sizeof(who), "_p1");
     else if (slot == CHIHIRO_CARD_SLOT_HW210_P2)
@@ -2958,6 +3012,9 @@ bool chihiro_card_issue(ChihiroCardSlot slot, char *out, size_t out_len)
     if (!ok)
         return false;
 
+#ifdef LIBRETRO
+issued:
+#endif
     fprintf(stderr, "Chihiro: new card issued: %s\n", out);
     chihiro_card_issued[slot].cfg = cfg;
     snprintf(chihiro_card_issued[slot].path,
@@ -3154,6 +3211,13 @@ static void chihiro_resolve_card_path(int player, char *out, size_t out_len)
         snprintf(out, out_len, "%s", cfg);
         return;
     }
+#ifdef LIBRETRO
+    /* the game's one card for this reader, kept from an earlier session */
+    if ((player == 0 || !chihiro_cabinet_is("gs")) &&
+        chihiro_card_fixed_path(chihiro_hw210_card_slot(player), out, out_len) &&
+        g_file_test(out, G_FILE_TEST_IS_REGULAR))
+        return;
+#endif
     out[0] = '\0'; /* unassigned: no card in this reader */
 }
 

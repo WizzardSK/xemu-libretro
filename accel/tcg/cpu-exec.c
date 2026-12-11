@@ -636,7 +636,7 @@ const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from)
 
     cpu->neg.can_do_io = true;
     s = xemu_get_tb_cpu_state(cpu);
-    s.cflags = xemu_lookup_cflags(cpu);
+    s.cflags = curr_cflags(cpu);
     if (check_for_breakpoints(cpu, s.pc, &s.cflags)) {
         cpu_loop_exit(cpu);
     }

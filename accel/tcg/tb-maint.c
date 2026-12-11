@@ -939,7 +939,8 @@ static void tb_jmp_cache_inval_tb(TranslationBlock *tb)
  * In !user-mode, if @rm_from_page_list is set, call with the TB's pages'
  * locks held.
  */
-static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
+static void do_tb_phys_invalidate_impl(TranslationBlock *tb,
+                                      bool rm_from_page_list, bool reusable)
 {
     uint32_t h;
     tb_page_addr_t phys_pc;
@@ -972,8 +973,10 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
         return;
     }
 
-    qht_insert(&tb_ctx.inv_htable, tb, h, &existing);
-    g_assert(existing == NULL);
+    if (reusable) {
+        qht_insert(&tb_ctx.inv_htable, tb, h, &existing);
+        g_assert(existing == NULL);
+    }
 
     /* remove the TB from the page list */
     if (rm_from_page_list) {
@@ -992,6 +995,11 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
 
     qatomic_set(&tb_ctx.tb_phys_invalidate_count,
                 tb_ctx.tb_phys_invalidate_count + 1);
+}
+
+static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
+{
+    do_tb_phys_invalidate_impl(tb, rm_from_page_list, true);
 }
 
 static void tb_phys_invalidate__locked(TranslationBlock *tb)
@@ -1013,6 +1021,20 @@ void tb_phys_invalidate(TranslationBlock *tb, tb_page_addr_t page_addr)
         tb_unlock_pages(tb);
     } else {
         do_tb_phys_invalidate(tb, false);
+    }
+}
+
+/* The direct core gives a block back to the recompiler (accel/tcg/xd-glue.c):
+ * the block must be translated again, not found again by its code's hash
+ * among the invalidated ones. */
+void tb_phys_invalidate_recompile(TranslationBlock *tb)
+{
+    if (tb_page_addr0(tb) != -1) {
+        tb_lock_pages(tb);
+        do_tb_phys_invalidate_impl(tb, true, false);
+        tb_unlock_pages(tb);
+    } else {
+        do_tb_phys_invalidate_impl(tb, false, false);
     }
 }
 

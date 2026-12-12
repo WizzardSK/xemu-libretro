@@ -5655,8 +5655,26 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
 /* Memory stubs                                                              */
 /* ========================================================================= */
 
-RETRO_API void  *retro_get_memory_data(unsigned id) { (void)id; return NULL; }
-RETRO_API size_t retro_get_memory_size(unsigned id) { (void)id; return 0; }
+/* With XEMU_TEST_RAM set, the guest's system RAM (64 MB) for test
+ * harnesses: a copy taken when the frontend asks for it. */
+#define XEMU_TEST_RAM_SIZE (64u << 20)
+static uint8_t *test_ram;
+RETRO_API void *retro_get_memory_data(unsigned id)
+{
+    if (id != RETRO_MEMORY_SYSTEM_RAM || !getenv("XEMU_TEST_RAM")) {
+        return NULL;
+    }
+    if (!test_ram) {
+        test_ram = g_malloc0(XEMU_TEST_RAM_SIZE);
+    }
+    cpu_physical_memory_read(0, test_ram, XEMU_TEST_RAM_SIZE);
+    return test_ram;
+}
+RETRO_API size_t retro_get_memory_size(unsigned id)
+{
+    return id == RETRO_MEMORY_SYSTEM_RAM && getenv("XEMU_TEST_RAM") ?
+        XEMU_TEST_RAM_SIZE : 0;
+}
 
 /* ========================================================================= */
 /* Misc                                                                      */

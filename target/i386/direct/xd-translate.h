@@ -161,6 +161,10 @@ typedef struct XDConfig {
     /* xd_emit_thunks()'s */
     XDAddr fill, spill;
     XDAddr fp_fill_thunk, fp_call_thunk;
+    /* x87 instructions left to the caller's other translator, to tell which
+     * of them a difference comes from: bit n for D8+n with a register
+     * operand, bit 8+n for D8+n with a memory one. Zero: none. */
+    unsigned int x87_deny;
 } XDConfig;
 
 /* Why a block may not hold an instruction */

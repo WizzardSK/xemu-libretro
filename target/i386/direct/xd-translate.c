@@ -281,6 +281,9 @@ static int xd_classify_x87(XDDec *d, XDInsn *in, const XDConfig *cfg)
     if (in->p66) {
         return 0;
     }
+    if (cfg && (cfg->x87_deny >> (g + (in->mod != 3 ? 8 : 0))) & 1) {
+        return 0;
+    }
     in->fip = 1;
     if (in->mod != 3) {
         int rd = 0, wr = 0;

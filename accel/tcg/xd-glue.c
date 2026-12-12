@@ -1080,6 +1080,15 @@ size_t xd_prologue(void *buf, const void *tb_ret)
                             "understood (want e.g. 10000-200000)");
             }
         }
+        if (getenv("XEMU_XD_X87_DENY")) {
+            /* XEMU_XD_X87_DENY=hex: bit n (0-7) D8+n with a register
+             * operand, bit 8+n D8+n with a memory one, left to the
+             * recompiler */
+            xd_cfg.x87_deny = (unsigned)strtoul(getenv("XEMU_XD_X87_DENY"),
+                                                NULL, 16) & 0xffff;
+            info_report("CPU Core: Direct x86: x87 groups left to the "
+                        "recompiler: %04x", xd_cfg.x87_deny);
+        }
         if (getenv("XEMU_XD_FP")) {
             const char *c = getenv("XEMU_XD_FP");
             xd_fp_classes = !g_ascii_strcasecmp(c, "x87") ? XD_FP_X87 :

@@ -96,6 +96,7 @@ static int xd_fp_classes = XD_FP_X87 | XD_FP_SSE;
  * blocks that start in [lo, hi), the rest left to the recompiler, to find
  * by halving the code whose x87 differs */
 static uint32_t xd_x87_lo, xd_x87_hi = UINT32_MAX;
+static bool xd_x87_dumped;
 static uint32_t xd_mxcsr_mask;
 
 /* The direct blocks entered by a computed jump (XDConfig.ret_cache), for
@@ -1334,6 +1335,23 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
                 xd_fp_classes;
         if (b->pc < xd_x87_lo || b->pc >= xd_x87_hi) {
             b->fp &= ~XD_FP_X87;
+        } else if (xd_x87_hi - xd_x87_lo <= 0x4000 && !xd_x87_dumped) {
+            /* the range's code into the log once, at its first block, to
+             * be read without the game (XEMU_XD_X87_RANGE up to 16 KB) */
+            uint8_t buf[64];
+            uint32_t a;
+            xd_x87_dumped = true;
+            for (a = xd_x87_lo; a < xd_x87_hi; a += sizeof(buf)) {
+                char line[2 * sizeof(buf) + 1];
+                unsigned n = MIN(sizeof(buf), xd_x87_hi - a), i;
+                if (cpu_memory_rw_debug(cpu, a, buf, n, false)) {
+                    break;
+                }
+                for (i = 0; i < n; i++) {
+                    snprintf(line + 2 * i, 3, "%02x", buf[i]);
+                }
+                info_report("CPU Core: Direct x86: code %08x %s", a, line);
+            }
         }
     }
     return true;

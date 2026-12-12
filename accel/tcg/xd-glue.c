@@ -97,6 +97,9 @@ static int xd_fp_classes = XD_FP_X87 | XD_FP_SSE;
  * by halving the code whose x87 differs */
 static uint32_t xd_x87_lo, xd_x87_hi = UINT32_MAX;
 static bool xd_x87_dumped;
+/* XEMU_XD_FP_DELAY=n: n idle loops each time a block loads the floating-point
+ * state, to tell a timing effect from a wrong result (x87 slowed, still direct) */
+static unsigned long xd_fp_delay;
 static uint32_t xd_mxcsr_mask;
 
 /* The direct blocks entered by a computed jump (XDConfig.ret_cache), for
@@ -678,6 +681,11 @@ static int xd_fp_fill(CPUX86State *env)
         xd_stats.fp_refused++;
         return 0;
     }
+    if (xd_fp_delay) {
+        volatile unsigned long n;
+        for (n = 0; n < xd_fp_delay; n++) {
+        }
+    }
     xd_x87_to_image(env);
     for (i = 0; i < 8; i++) {
         memcpy(img + XD_FX_XMM + 16 * i, &env->xmm_regs[i], 16);
@@ -1089,6 +1097,11 @@ size_t xd_prologue(void *buf, const void *tb_ret)
                                                 NULL, 16) & 0xffff;
             info_report("CPU Core: Direct x86: x87 groups left to the "
                         "recompiler: %04x", xd_cfg.x87_deny);
+        }
+        if (getenv("XEMU_XD_FP_DELAY")) {
+            xd_fp_delay = strtoul(getenv("XEMU_XD_FP_DELAY"), NULL, 0);
+            info_report("CPU Core: Direct x86: %lu idle loops at each load of "
+                        "the floating-point state", xd_fp_delay);
         }
         if (getenv("XEMU_XD_FP")) {
             const char *c = getenv("XEMU_XD_FP");

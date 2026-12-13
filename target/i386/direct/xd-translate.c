@@ -111,6 +111,7 @@ typedef struct XDInsn {
     unsigned char opreg;       /* K_OPREG and the like: the register */
     unsigned char opbyte;      /* ... it is a byte register */
     unsigned char pf3;         /* an F3 prefix that is part of the opcode */
+    unsigned char pf2;         /* F2: REPNE of CMPS and SCAS */
     unsigned char fp;          /* XD_FP_*: the state it runs on */
     unsigned char seg;         /* its memory operand's segment register */
     unsigned char fip, fdp;    /* x87: sets the last instruction's address,
@@ -774,7 +775,7 @@ static int xd_classify1(XDDec *d, XDInsn *in, const XDConfig *cfg)
         in->fl = F_W | F_A;
         in->use |= (1u << R_ESI) | (1u << R_EDI);
         in->mem_read = 1;
-        return !in->seg_fs && !in->pf3;
+        return !in->seg_fs;
     case 0xAA:
     case 0xAB:
         in->kind = K_STR;
@@ -786,14 +787,14 @@ static int xd_classify1(XDDec *d, XDInsn *in, const XDConfig *cfg)
         in->kind = K_STR;
         in->use |= (1u << R_EAX) | (1u << R_ESI);
         in->mem_read = 1;
-        return !in->seg_fs && !in->pf3;
+        return !in->seg_fs;
     case 0xAE:
     case 0xAF:
         in->kind = K_STR;
         in->fl = F_W | F_A;
         in->use |= (1u << R_EAX) | (1u << R_EDI);
         in->mem_read = 1;
-        return !in->pf3;
+        return 1;
     case 0xA8:
         in->fl = F_W | F_A;
         in->use |= 1u << R_EAX;
@@ -1024,7 +1025,7 @@ static int xd_decode_internal(const unsigned char *code, unsigned int avail,
 {
     XDDec d;
     unsigned int op;
-    int ok, need_rex, pf3 = 0;
+    int ok, need_rex, pf3 = 0, pf2 = 0;
     unsigned int i, adr = 0;
 
     d.p = code;
@@ -1060,13 +1061,22 @@ static int xd_decode_internal(const unsigned char *code, unsigned int avail,
                                       op == 0x36 ? SEG_SS : SEG_DS);
         } else if (op == 0xF3) {
             pf3 = 1;
+        } else if (op == 0xF2) {
+            pf2 = 1;
         } else {
             break;
         }
     }
+    if (pf2) {
+        /* REPNE CMPS and REPNE SCAS only */
+        if (pf3 || (op != 0xA6 && op != 0xA7 && op != 0xAE && op != 0xAF)) {
+            return 0;
+        }
+        in->pf2 = 1;
+    }
     if (pf3) {
-        /* PAUSE, the scalar SSE instructions, REP MOVS and REP STOS (the
-         * string instructions that compare are not taken with it) */
+        /* PAUSE, the scalar SSE instructions and REP of the string
+         * instructions */
         if (op != 0x90 && op != 0x0F && (op < 0xA4 || op > 0xAF)) {
             return 0;
         }
@@ -1125,7 +1135,7 @@ static int xd_decode_internal(const unsigned char *code, unsigned int avail,
     if (in->lock && (!in->has_modrm || in->mod == 3 || !in->mem_write)) {
         return 0;
     }
-    if (in->kind == K_STR && in->pf3) {
+    if (in->kind == K_STR && (in->pf3 || in->pf2)) {
         in->use |= 1u << R_ECX;
     } else if (in->pf3 && !in->map && in->op != 0x90) {
         return 0;
@@ -2333,10 +2343,15 @@ static void e_rep_string(XDEmit *e, const XDInsn *in, unsigned int *bail_at,
         0x89, 0xFF                    /* mov edi, edi */
     };
     static const unsigned char left[] = {
-        0x44, 0x89, 0xD1,             /* mov ecx, r10d */
+        0x44, 0x01, 0xD1,             /* add ecx, r10d: what this run left
+                                         (a compare that stopped) and the
+                                         ones for later */
         0x45, 0x85, 0xD2              /* test r10d, r10d */
     };
-    int movs = in->op == 0xA4 || in->op == 0xA5;
+    const unsigned int op = in->op & 0xFE;
+    const int src = op == 0xA4 || op == 0xA6 || op == 0xAC;
+    const int dst = op != 0xAC;
+    const int cmp = op == 0xA6 || op == 0xAE;
 
     e_flags_save(e);
     /* cmp dword [r14 + df], 1; jne bail */
@@ -2354,25 +2369,61 @@ static void e_rep_string(XDEmit *e, const XDInsn *in, unsigned int *bail_at,
     }
     e_bytes(e, rest, sizeof(rest));
     e_flags_restore(e);
-    if (movs) {
+    if (src) {
         e_bytes(e, to_host_si, sizeof(to_host_si));
     }
-    e_bytes(e, to_host_di, sizeof(to_host_di));
-    e8(e, 0xF3);
+    if (dst) {
+        e_bytes(e, to_host_di, sizeof(to_host_di));
+    }
+    e8(e, in->pf2 ? 0xF2 : 0xF3);
     if (in->p66) {
         e8(e, 0x66);
     }
     e8(e, in->op);
     e_flags_save(e);
-    if (movs) {
+    if (src) {
         e_bytes(e, back_si, sizeof(back_si));
     }
-    e_bytes(e, back_di, sizeof(back_di));
+    if (dst) {
+        e_bytes(e, back_di, sizeof(back_di));
+    }
     e_bytes(e, left, sizeof(left));
-    e8(e, 0x0F);
-    e8(e, 0x85);
-    *more_at = e->n;
-    e32(e, 0);
+    if (!cmp) {
+        /* jnz more */
+        e8(e, 0x0F);
+        e8(e, 0x85);
+        *more_at = e->n;
+        e32(e, 0);
+    } else {
+        /* A compare that stopped on its condition is done, whatever the
+         * count left. It goes on (the block left with RF set, as for the
+         * others) only when ones are left for later and this run did
+         * not stop: it ran some (r9d), and ZF (AH bit 6, from LAHF) says
+         * to go on, set for REPE, clear for REPNE.
+         * jz done; test r9d, r9d; jz more; test ah, 40h; jz/jnz done;
+         * more: jmp (patched); done: */
+        unsigned int done1, done2;
+
+        e8(e, 0x74);
+        done1 = e->n;
+        e8(e, 0);
+        e8(e, 0x45);
+        e8(e, 0x85);
+        e8(e, 0xC9);
+        e8(e, 0x74);
+        e8(e, 5);                     /* over test ah and its jump */
+        e8(e, 0xF6);
+        e8(e, 0xC4);
+        e8(e, 0x40);
+        e8(e, in->pf2 ? 0x75 : 0x74);
+        done2 = e->n;
+        e8(e, 0);
+        e8(e, 0xE9);
+        *more_at = e->n;
+        e32(e, 0);
+        e->p[done1] = (unsigned char)(e->n - done1 - 1);
+        e->p[done2] = (unsigned char)(e->n - done2 - 1);
+    }
     e_flags_restore(e);
 }
 
@@ -2381,26 +2432,36 @@ int xd_fault_fix(const unsigned char *host_pc, xd_reg64 *gpr, XDAddr mirror)
     xd_reg64 base = ((xd_reg64)mirror.hi << 32) | mirror.lo;
     const unsigned char *p = host_pc;
 
-    if (*p++ != 0xF3) {
+    if (*p != 0xF3 && *p != 0xF2) {
         return 0;
     }
+    p++;
     if (*p == 0x66) {
         p++;
     }
     switch (*p) {
     case 0xA4:
     case 0xA5:
+    case 0xA6:
+    case 0xA7:
         gpr[6] -= base;
         /* fall through */
     case 0xAA:
     case 0xAB:
+    case 0xAE:
+    case 0xAF:
         gpr[7] -= base;
-        gpr[15] += gpr[1];
-        gpr[1] += gpr[10];
-        return 1;
+        break;
+    case 0xAC:
+    case 0xAD:
+        gpr[6] -= base;
+        break;
     default:
         return 0;
     }
+    gpr[15] += gpr[1];
+    gpr[1] += gpr[10];
+    return 1;
 }
 
 /* Whether a store-free run's count is still checked: not when the block's
@@ -2720,7 +2781,7 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
                             in->op == 0xFC ? 1u : 0xFFFFFFFFu);
             break;
         case K_STR:
-            if (in->pf3) {
+            if (in->pf3 || in->pf2) {
                 e_rep_string(e, in, &bail_at[nbail], &more_at[nmore]);
                 bail_insn[nbail++] = (unsigned char)i;
                 more_insn[nmore++] = (unsigned char)i;

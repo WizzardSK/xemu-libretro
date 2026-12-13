@@ -114,6 +114,10 @@ static struct {
     uint64_t lookups, lookups_tcg, purges, nocache;
     uint64_t fp_blocks, fp_fills, fp_refused, fp_calls, bails, others;
     uint64_t forgets;
+    /* x87 stack: loads with the register a push takes in use (the
+     * recompiler does not check it, the host's x87 does), and stack faults
+     * the host's x87 noted in blocks (overflows of them) */
+    uint64_t fp_full, fp_sf, fp_overflow;
 } xd_stats;
 
 /* Instructions that left their block for TCG: by address, how often.
@@ -639,6 +643,9 @@ static void xd_x87_to_image(CPUX86State *env)
     }
     stw_le_p(img + XD_FX_FSW, (env->fpus & ~0x3800) | (top << 11));
     stw_le_p(img + XD_FX_FTW, tags);
+    if (tags & (1u << ((top - 1) & 7))) {
+        xd_stats.fp_full++;
+    }
 }
 
 static void xd_x87_from_image(CPUX86State *env)
@@ -651,6 +658,12 @@ static void xd_x87_from_image(CPUX86State *env)
     if (fcw != env->fpuc) {
         /* (FLDCW in a block: the rounding mode alone) */
         cpu_set_fpuc(env, fcw);
+    }
+    if ((fsw & 0x40) && !(env->fpus & 0x40)) {
+        xd_stats.fp_sf++;
+        if (fsw & 0x200) {
+            xd_stats.fp_overflow++;
+        }
     }
     env->fpstt = top;
     env->fpus = fsw & ~0x3800;
@@ -1367,6 +1380,10 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     xd_stats.fp_blocks, xd_stats.fp_fills,
                     xd_stats.fp_refused, xd_stats.fp_calls, xd_stats.bails,
                     xd_stats.others);
+        xd_line(out, opaque, "CPU Core: Direct x86: x87 stack: loaded %" PRIu64
+                    " times with the register a push takes in use; %" PRIu64
+                    " stack faults in blocks, %" PRIu64 " of them overflows",
+                    xd_stats.fp_full, xd_stats.fp_sf, xd_stats.fp_overflow);
         xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
                     "up (%" PRIu64 " to the recompiler's blocks, %" PRIu64
                     " not kept), %" PRIu64 " times all forgotten, %" PRIu64

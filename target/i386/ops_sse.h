@@ -22,6 +22,7 @@
 #include "crypto/aes.h"
 #include "crypto/aes-round.h"
 #include "crypto/clmul.h"
+#include "sse_recip.h"
 
 #if SHIFT == 0
 #define Reg MMXReg
@@ -1153,9 +1154,8 @@ void glue(helper_rsqrtps, SUFFIX)(CPUX86State *env, ZMMReg *d, ZMMReg *s)
     int old_flags = get_float_exception_flags(&env->sse_status);
     int i;
     for (i = 0; i < 2 << SHIFT; i++) {
-        d->ZMM_S(i) = float32_div(float32_one,
-                                  float32_sqrt(s->ZMM_S(i), &env->sse_status),
-                                  &env->sse_status);
+        /* the Pentium III's approximation, not the exact value (#2774) */
+        d->ZMM_S(i) = make_float32(sse_intel_rsqrt(float32_val(s->ZMM_S(i))));
     }
     set_float_exception_flags(old_flags, &env->sse_status);
 }
@@ -1165,9 +1165,7 @@ void helper_rsqrtss(CPUX86State *env, ZMMReg *d, ZMMReg *v, ZMMReg *s)
 {
     int old_flags = get_float_exception_flags(&env->sse_status);
     int i;
-    d->ZMM_S(0) = float32_div(float32_one,
-                              float32_sqrt(s->ZMM_S(0), &env->sse_status),
-                              &env->sse_status);
+    d->ZMM_S(0) = make_float32(sse_intel_rsqrt(float32_val(s->ZMM_S(0))));
     set_float_exception_flags(old_flags, &env->sse_status);
     for (i = 1; i < 2 << SHIFT; i++) {
         d->ZMM_L(i) = v->ZMM_L(i);
@@ -1180,7 +1178,7 @@ void glue(helper_rcpps, SUFFIX)(CPUX86State *env, ZMMReg *d, ZMMReg *s)
     int old_flags = get_float_exception_flags(&env->sse_status);
     int i;
     for (i = 0; i < 2 << SHIFT; i++) {
-        d->ZMM_S(i) = float32_div(float32_one, s->ZMM_S(i), &env->sse_status);
+        d->ZMM_S(i) = make_float32(sse_intel_rcp(float32_val(s->ZMM_S(i))));
     }
     set_float_exception_flags(old_flags, &env->sse_status);
 }
@@ -1190,7 +1188,7 @@ void helper_rcpss(CPUX86State *env, ZMMReg *d, ZMMReg *v, ZMMReg *s)
 {
     int old_flags = get_float_exception_flags(&env->sse_status);
     int i;
-    d->ZMM_S(0) = float32_div(float32_one, s->ZMM_S(0), &env->sse_status);
+    d->ZMM_S(0) = make_float32(sse_intel_rcp(float32_val(s->ZMM_S(0))));
     for (i = 1; i < 2 << SHIFT; i++) {
         d->ZMM_L(i) = v->ZMM_L(i);
     }

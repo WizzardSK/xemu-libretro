@@ -4892,6 +4892,51 @@ static void prof_end(void)
     __atomic_store_n(&pace_on, false, __ATOMIC_RELAXED);
 }
 
+/* A run that ends in an assert (abort) or a crash still leaves the
+ * profile: written from there, once (NNshi: Fable's assert comes after
+ * minutes of play, and nothing was written). */
+static volatile int prof_crash_written;
+
+static void prof_on_crash(void)
+{
+    if (prof_running && !prof_crash_written) {
+        prof_crash_written = 1;
+        prof_end();
+    }
+}
+
+static void prof_on_abort(int sig)
+{
+    prof_on_crash();
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+#ifdef _WIN32
+static LPTOP_LEVEL_EXCEPTION_FILTER prof_prev_filter;
+
+static LONG WINAPI prof_on_exception(EXCEPTION_POINTERS *ep)
+{
+    prof_on_crash();
+    return prof_prev_filter ? prof_prev_filter(ep)
+                            : EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
+static void prof_crash_hooks(void)
+{
+    static bool done;
+
+    if (done) {
+        return;
+    }
+    done = true;
+    signal(SIGABRT, prof_on_abort);
+#ifdef _WIN32
+    prof_prev_filter = SetUnhandledExceptionFilter(prof_on_exception);
+#endif
+}
+
 RETRO_API void retro_unload_game(void)
 {
     LRLOG_INFO("[xemu] retro_unload_game\n");
@@ -5178,6 +5223,8 @@ RETRO_API void retro_run(void)
         const bool on = __atomic_load_n(&opt_internal_fps, __ATOMIC_RELAXED);
         if (on && !prof_running) {
             prof_running = true;
+            prof_crash_written = 0;
+            prof_crash_hooks();
             qatomic_set(&xemu_lr_prof_vcpu_on, opt_prof_vcpu);
             xemu_lr_prof_start();
             nv2a_totals_reset();

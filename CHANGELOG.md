@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Profiler: a run that ends in an assert or a crash still writes `xemu_profile.txt` (NNshi: Fable's assert came after minutes of play, and nothing was written).
 - Direct x86 runs REP CMPS, REP SCAS and REP LODS, and REPNE CMPS and REPNE SCAS (string compares, strlen), as the host's own instructions, as it did REP MOVS and REP STOS; they went to the recompiler, a byte or word at a time (NNshi: Half-Life 2's REPZ CMPSB among its hottest recompiler blocks). A compare that stops on its condition ends there; one the budget splits goes on as REP MOVS does.
 - Direct x86: the floating-point state is loaded with every x87 register in use, so a read of a register the recompiler left marked empty no longer underflows into a NaN (NNshi: a stack fault without an overflow in Fable's profile). With pushes freeing their register first, the host's x87 stack now behaves as the recompiler's, which never checks the tags.
 - Direct x86: an x87 load (FLD, FILD, FLD ST(i), FLD1 and the other constants) frees the register it pushes onto first. The recompiler never checks the x87 tags and leaves some registers marked in use that a processor would have emptied; a load in a Direct x86 block then overflowed the host's stack and gave the indefinite NaN in place of the value (NNshi: Fable's assert, the flicker in Project Gotham Racing 1 and 2, all with x87 memory loads in Direct x86; the load check showed the memory read right and the profile one stack overflow in each).

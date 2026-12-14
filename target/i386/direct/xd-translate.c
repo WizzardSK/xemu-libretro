@@ -2135,6 +2135,23 @@ ask:
 }
 
 /* The instruction's code when it is the same instruction */
+/* Whether the x87 instruction pushes onto the stack: FLD and FILD from
+ * memory, FLD ST(i) and the constants (FLD1, FLDZ and the like) */
+static int xd_x87_pushes(const XDInsn *in)
+{
+    unsigned int g = in->op & 7;
+
+    /* (MMX is of the x87 class too) */
+    if (in->map || in->op < 0xD8 || in->op > 0xDF) {
+        return 0;
+    }
+    if (in->mod != 3) {
+        return (g == 1 && in->reg == 0) || (g == 3 && (in->reg == 0 || in->reg == 5)) ||
+               (g == 5 && in->reg == 0) || (g == 7 && (in->reg == 0 || in->reg == 5));
+    }
+    return g == 1 && (in->reg == 0 || (in->reg == 5 && in->rm != 7));
+}
+
 static void e_pass(XDEmit *e, const XDInsn *in)
 {
     unsigned char opc[2];
@@ -2653,6 +2670,17 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
         }
         switch (in->kind) {
         case K_PASS:
+            if (in->fp == XD_FP_X87 && xd_x87_pushes(in)) {
+                /* ffree st(7): the register the push takes, empty. The
+                 * recompiler never checks the tags, and leaves some in use
+                 * that a processor would have emptied; the host's x87 then
+                 * overflows on the push and loads the indefinite NaN in
+                 * place of the value (NNshi: Fable's assert, the flicker in
+                 * PGR and PGR2). For the guest's own code, which never
+                 * pushes onto a register in use, it changes nothing. */
+                e8(e, 0xDD);
+                e8(e, 0xC7);
+            }
             e_pass(e, in);
             break;
         case K_NONE:

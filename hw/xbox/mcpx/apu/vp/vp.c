@@ -1080,8 +1080,16 @@ static int voice_get_samples(MCPXAPUState *d, uint32_t v, float samples[][2],
         hwaddr addr = d->regs[NV_PAPU_VPSSLADDR] + page * 8;
         segment_offset = apu_ram_ldl(d, addr);
         segment_length = apu_ram_ldl(d, addr + 4);
-        assert(segment_offset != 0);
-        assert(segment_length != 0);
+        /* An entry the game has not filled in yet (xemu-project/xemu#380:
+         * Top Spin, Dead Man's Hand, Advent Rising): nothing to play from it
+         * this frame, the caller pads the voice with silence and the voice
+         * stays on, so it plays once the entry is written. */
+        if (segment_offset == 0 || segment_length == 0) {
+            DPRINTF("Voice %d: SSL entry at page %x not ready (offset 0x%"
+                    HWADDR_PRIx ", length 0x%x)\n",
+                    v, page, segment_offset, segment_length);
+            return -1;
+        }
         seg_len = (segment_length >> 0) & 0xffff;
         seg_cs = (segment_length >> 16) & 3;
         seg_spb = (segment_length >> 18) & 0x1f;

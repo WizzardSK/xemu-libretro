@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- APU: a streaming voice whose segment entry is not filled in yet (offset or length 0) plays silence for that frame and stays on, in place of stopping the core on an assert (xemu-project/xemu#380: Top Spin, Dead Man's Hand, Advent Rising; NNshi). It is the same two comparisons the asserts made.
 - A texture or palette that runs past the top of RAM reads on from address 0, as on hardware, in place of stopping the core on an assert, on Vulkan and GL (xemu-project/xemu#34: Halo 2's multiplayer map pack and Crimson Skies' game demos with 64 MB). Only that one texture gets a copy, at upload and when its content hash runs; the checks made every draw stay as they were (NNshi: no speed difference over 10 runs of Project Gotham Racing).
 - System > CPU Core (Restart): Direct x86 is the default on x86-64 Windows and Linux, the hosts it runs on; Recompiler stays as the choice there and is the only core elsewhere (NNshi).
 - Direct x86 runs REP CMPS, REP SCAS and REP LODS, and REPNE CMPS and REPNE SCAS (string compares, strlen), as the host's own instructions, as it did REP MOVS and REP STOS; they went to the recompiler, a byte or word at a time (NNshi: Half-Life 2's REPZ CMPSB among its hottest recompiler blocks). A compare that stops on its condition ends there; one the budget splits goes on as REP MOVS does.

@@ -443,6 +443,9 @@ static bool select_physical_device(PGRAPHState *pg, Error **errp)
     vkGetPhysicalDeviceProperties(r->physical_device, &r->device_props);
     xemu_settings_set_string(&g_config.display.vulkan.preferred_physical_device,
                              r->device_props.deviceName);
+    r->max_1d_compute_group_size =
+        MIN(r->device_props.limits.maxComputeWorkGroupSize[0],
+            r->device_props.limits.maxComputeWorkGroupInvocations);
     r->vk_api_version = MIN(r->vk_api_version, r->device_props.apiVersion);
 
     fprintf(stderr,
@@ -778,6 +781,9 @@ static bool adopt_frontend_device(PGRAPHState *pg, Error **errp)
 
     r->physical_device = s->gpu;
     vkGetPhysicalDeviceProperties(r->physical_device, &r->device_props);
+    r->max_1d_compute_group_size =
+        MIN(r->device_props.limits.maxComputeWorkGroupSize[0],
+            r->device_props.limits.maxComputeWorkGroupInvocations);
     r->vk_api_version = MIN(s->api_version, r->device_props.apiVersion);
     if (r->vk_api_version < VK_API_VERSION_1_1) {
         error_setg(errp, "Vulkan 1.1 or higher is required");

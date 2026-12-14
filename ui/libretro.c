@@ -2732,7 +2732,11 @@ static bool write_bundled_hdd(const char *path)
  * qcow2 overlay over it (system/xemu/patched_disc.qcow2) holding the
  * patched clusters of default.xbe, the rest read from the image. A patch
  * that writes past the XBE's end is skipped, as the file cannot grow, and
- * one for another file ("Apply to intro_17.lvl") is not listed. A .jmp
+ * one for another file ("Apply to intro_17.lvl") is not listed. A .jmp whose
+ * notes name other XBEs of the game as well (Top Spin's 16:9 one: default.xbe,
+ * TopSpin(Game).xbe and seven more) gets its bytes to find and replace done
+ * in each of those that is in the image's root, in the same overlay
+ * (jmp_other_xbes); its offset lines stay default.xbe's. A .jmp
  * applies every line in it (xbe_apply_jmp): its groups that exclude each
  * other (one language or another) are deleted from the file to choose.
  * Bundled with them: the 16:9 database of XboxGraphicalPatches' OgXHD tool
@@ -2832,10 +2836,12 @@ static char *patch_name_norm(const char *name)
     return g_string_free(out, false);
 }
 
-/* default.xbe in an XISO's root directory, whose entries form a binary
- * tree of 4-byte offsets: its sector and size */
-static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t *size)
+/* A file in an XISO's root directory, whose entries form a binary tree of
+ * 4-byte offsets: its sector and size */
+static bool xiso_find_file(xiso_read_fn rd, void *ctx, const char *name,
+                           uint32_t *sector, uint32_t *size)
 {
+    const size_t name_len = strlen(name);
     uint8_t hdr[28];
     if (!rd(ctx, 32 * XISO_SECTOR, sizeof(hdr), hdr) ||
         memcmp(hdr, "MICROSOFT*XBOX*MEDIA", 20)) {
@@ -2863,8 +2869,8 @@ static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t
             continue;
         }
         const uint8_t len = e[13];
-        if (off + 14 + len <= root_size && len == 11 &&
-            !g_ascii_strncasecmp((const char *)e + 14, "default.xbe", 11)) {
+        if (off + 14 + len <= root_size && len == name_len &&
+            !g_ascii_strncasecmp((const char *)e + 14, name, name_len)) {
             *sector = ldl_le_p(e + 4);
             *size = ldl_le_p(e + 8);
             return true;
@@ -2877,6 +2883,11 @@ static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t
         }
     }
     return false;
+}
+
+static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t *size)
+{
+    return xiso_find_file(rd, ctx, "default.xbe", sector, size);
 }
 
 struct xiso_file {
@@ -3583,7 +3594,8 @@ static int xbe_apply_wdb(uint8_t *xbe, size_t size, const char *text, const char
     return changed;
 }
 
-static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char *name)
+static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char *name,
+                         bool offsets)
 {
     g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
     g_autoptr(GByteArray) find = NULL;
@@ -3603,6 +3615,9 @@ static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char
             if (*end || end == off_text || !jmp_hex(g_strstrip(colon + 1), bytes) ||
                 off + bytes->len > size) {
                 return -1;
+            }
+            if (!offsets) {
+                continue; /* an offset is default.xbe's, not another XBE's */
             }
             memcpy(xbe + off, bytes->data, bytes->len);
             records++;
@@ -3627,7 +3642,7 @@ static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char
             }
             if (!at) {
                 LRLOG_ERROR("[xemu] XBE patch %s: bytes to find on line %u are not in "
-                            "this default.xbe\n", name, (unsigned)(l - lines));
+                            "this XBE\n", name, (unsigned)(l - lines));
                 return -2;
             }
             memcpy((uint8_t *)at, bytes->data, bytes->len);
@@ -3744,6 +3759,62 @@ static int xbe_apply_hakux(uint8_t *xbe, size_t size, const char *text, const ch
     return records ? records : -1;
 }
 
+/* The XBEs other than default.xbe that a .jmp's notes name ("This patch needs
+ * to be applied to ALL of the following xbes ...<br>default.xbe<br>
+ * TopSpin(Game).xbe<br>..."): the pieces between HTML tags that end in .xbe.
+ * Top Spin launches eight of them, each with the 4:3 constant (NNshi). */
+static void jmp_other_xbes(const char *text, GPtrArray *out)
+{
+    g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
+    for (char **l = lines; *l; l++) {
+        char *s = g_strstrip(*l);
+        if (g_ascii_strncasecmp(s, "notes=", 6)) {
+            continue;
+        }
+        g_auto(GStrv) parts = g_strsplit_set(s + 6, "<>", -1);
+        for (char **p = parts; *p; p++) {
+            char *n = g_strstrip(*p);
+            const size_t len = strlen(n);
+            if (len > 4 && len < 64 && !g_ascii_strcasecmp(n + len - 4, ".xbe") &&
+                g_ascii_strcasecmp(n, "default.xbe") && !strpbrk(n, "/\\:")) {
+                bool have = false;
+                for (guint i = 0; i < out->len && !have; i++) {
+                    have = !g_ascii_strcasecmp(out->pdata[i], n);
+                }
+                if (!have) {
+                    g_ptr_array_add(out, g_strdup(n));
+                }
+            }
+        }
+    }
+}
+
+/* A patch's bytes, with a NUL after them (.jmp, .wdb and .hakux are read as
+ * text): a bundled one by its name, else the file */
+static bool patch_data(const char *f, char **data, gsize *n)
+{
+    if (g_str_has_prefix(f, "bundled:")) {
+        const unsigned char *bd;
+        unsigned int bn;
+        if (!bundled_data(f + strlen("bundled:"), &bd, &bn)) {
+            return false;
+        }
+        *data = g_malloc0(bn + 1);
+        memcpy(*data, bd, bn);
+        *n = bn;
+        return true;
+    }
+    return g_file_get_contents(f, data, n, NULL);
+}
+
+/* An XBE of the image in the clusters read around it */
+typedef struct PatchTarget {
+    char *name;
+    int64_t off, start, end;
+    uint32_t size;
+    GPtrArray *jmps; /* the .jmp patches whose notes name it */
+} PatchTarget;
+
 /* The overlay with image's default.xbe patched, for the drive to open
  * (system/vl.c, xemu_libretro_change_disc); its path, or NULL without
  * patches or when none applied. offset is the game partition's in a Redump
@@ -3774,66 +3845,118 @@ char *xemu_libretro_xbe_patched(const char *image, uint64_t offset)
         return NULL;
     }
     char *overlay = NULL;
-    uint8_t *buf = NULL;
     uint32_t sector, size;
+    g_autoptr(GArray) targets = g_array_new(false, true, sizeof(PatchTarget));
+    g_autoptr(GPtrArray) bufs = g_ptr_array_new_with_free_func(g_free);
     if (!xiso_find_xbe(xiso_blk_read, iso, &sector, &size) || !size) {
         LRLOG_ERROR("[xemu] XBE patches: no default.xbe found in %s\n", image);
         goto out;
     }
-    const int64_t xbe_off = (int64_t)sector * XISO_SECTOR;
-    const int64_t start = xbe_off & ~(int64_t)(XBE_PATCH_CLUSTER - 1);
     const int64_t total = blk_getlength(iso);
-    int64_t end = (xbe_off + size + XBE_PATCH_CLUSTER - 1) & ~(int64_t)(XBE_PATCH_CLUSTER - 1);
-    end = MIN(end, total);
-    buf = g_malloc(end - start);
-    if (blk_pread(iso, start, end - start, buf, 0) < 0) {
-        goto out;
+    /* default.xbe, then the other XBEs the .jmps switched on name, each
+     * with the patches that name it */
+    {
+        PatchTarget t = { g_strdup("default.xbe"), (int64_t)sector * XISO_SECTOR, 0, 0, size, NULL };
+        g_array_append_val(targets, t);
     }
-    uint8_t *xbe = buf + (xbe_off - start);
-    int applied = 0;
     for (guint i = 0; i < files->len; i++) {
         const char *f = files->pdata[i];
+        g_autofree char *lower = g_ascii_strdown(f, -1);
         g_autofree char *data = NULL;
         gsize n;
-        if (g_str_has_prefix(f, "bundled:")) {
-            const unsigned char *bd;
-            unsigned int bn;
-            if (!bundled_data(f + strlen("bundled:"), &bd, &bn)) {
+        if (!g_str_has_suffix(lower, ".jmp") || !patch_data(f, &data, &n)) {
+            continue;
+        }
+        g_autoptr(GPtrArray) names = g_ptr_array_new_with_free_func(g_free);
+        jmp_other_xbes(data, names);
+        for (guint j = 0; j < names->len; j++) {
+            const char *xn = names->pdata[j];
+            PatchTarget *t = NULL;
+            for (guint k = 1; k < targets->len && !t; k++) {
+                PatchTarget *c = &g_array_index(targets, PatchTarget, k);
+                t = g_ascii_strcasecmp(c->name, xn) ? NULL : c;
+            }
+            if (!t) {
+                uint32_t xs, xsz;
+                if (!xiso_find_file(xiso_blk_read, iso, xn, &xs, &xsz) || !xsz) {
+                    LRLOG_INFO("[xemu] XBE patch %s: %s is not in this image\n", f, xn);
+                    continue;
+                }
+                PatchTarget nt = { g_strdup(xn), (int64_t)xs * XISO_SECTOR, 0, 0, xsz,
+                                   g_ptr_array_new() };
+                g_array_append_val(targets, nt);
+                t = &g_array_index(targets, PatchTarget, targets->len - 1);
+            }
+            g_ptr_array_add(t->jmps, (gpointer)f);
+        }
+    }
+    /* the whole clusters each XBE is in */
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        t->start = t->off & ~(int64_t)(XBE_PATCH_CLUSTER - 1);
+        t->end = MIN((t->off + t->size + XBE_PATCH_CLUSTER - 1) & ~(int64_t)(XBE_PATCH_CLUSTER - 1),
+                     total);
+    }
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        uint8_t *b = g_malloc(t->end - t->start);
+        g_ptr_array_add(bufs, b);
+        if (blk_pread(iso, t->start, t->end - t->start, b, 0) < 0) {
+            goto out;
+        }
+    }
+    int applied = 0;
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        uint8_t *xbe = (uint8_t *)bufs->pdata[k] + (t->off - t->start);
+        GPtrArray *list = t->jmps ? t->jmps : files;
+        for (guint i = 0; i < list->len; i++) {
+            const char *f = list->pdata[i];
+            g_autofree char *data = NULL;
+            gsize n;
+            if (!patch_data(f, &data, &n)) {
                 continue;
             }
-            /* with a NUL after it: .jmp, .wdb and .hakux are read as text */
-            data = g_malloc0(bn + 1);
-            memcpy(data, bd, bn);
-            n = bn;
-        } else if (!g_file_get_contents(f, &data, &n, NULL)) {
-            continue;
+            /* each patch on a copy, so one that fails leaves no half of itself */
+            g_autofree uint8_t *copy = g_memdup2(xbe, t->size);
+            g_autofree char *lower = g_ascii_strdown(f, -1);
+            const bool find_bytes = g_str_has_suffix(lower, ".jmp") || g_str_has_suffix(lower, ".wdb") ||
+                                    g_str_has_suffix(lower, ".hakux");
+            const int r = g_str_has_suffix(lower, ".hakux") ? xbe_apply_hakux(copy, t->size, data, f)
+                        : g_str_has_suffix(lower, ".jmp") ? xbe_apply_jmp(copy, t->size, data, f, !t->jmps)
+                        : g_str_has_suffix(lower, ".wdb") ? xbe_apply_wdb(copy, t->size, data, f)
+                        : g_str_has_suffix(lower, ".bps") ? xbe_apply_bps(copy, t->size, (const uint8_t *)data, n)
+                        : xbe_apply_ips(copy, t->size, (const uint8_t *)data, n);
+            if (r == -2) {
+                LRLOG_ERROR("[xemu] XBE patch %s not applied to %s: it is for another "
+                            "release's (%s)\n", f, t->name, find_bytes ? "bytes not found" : "CRC");
+                continue;
+            }
+            if (r < 0) {
+                LRLOG_ERROR("[xemu] XBE patch %s not applied to %s: not a valid patch, or "
+                            "it writes past the XBE's end\n", f, t->name);
+                continue;
+            }
+            memcpy(xbe, copy, t->size);
+            applied++;
+            LRLOG_INFO("[xemu] XBE patch %s applied to %s (%d changes)\n", f, t->name, r);
         }
-        /* each patch on a copy, so one that fails leaves no half of itself */
-        g_autofree uint8_t *copy = g_memdup2(xbe, size);
-        g_autofree char *lower = g_ascii_strdown(f, -1);
-        const bool find_bytes = g_str_has_suffix(lower, ".jmp") || g_str_has_suffix(lower, ".wdb") ||
-                                g_str_has_suffix(lower, ".hakux");
-        const int r = g_str_has_suffix(lower, ".hakux") ? xbe_apply_hakux(copy, size, data, f)
-                    : g_str_has_suffix(lower, ".jmp") ? xbe_apply_jmp(copy, size, data, f)
-                    : g_str_has_suffix(lower, ".wdb") ? xbe_apply_wdb(copy, size, data, f)
-                    : g_str_has_suffix(lower, ".bps") ? xbe_apply_bps(copy, size, (const uint8_t *)data, n)
-                    : xbe_apply_ips(copy, size, (const uint8_t *)data, n);
-        if (r == -2) {
-            LRLOG_ERROR("[xemu] XBE patch %s not applied: it is for another release's "
-                        "default.xbe (%s)\n", f, find_bytes ? "bytes not found" : "CRC");
-            continue;
-        }
-        if (r < 0) {
-            LRLOG_ERROR("[xemu] XBE patch %s not applied: not a valid patch, or it "
-                        "writes past default.xbe's end\n", f);
-            continue;
-        }
-        memcpy(xbe, copy, size);
-        applied++;
-        LRLOG_INFO("[xemu] XBE patch %s applied (%d changes)\n", f, r);
     }
     if (!applied) {
         goto out;
+    }
+    /* XBEs sharing a cluster: each later buffer takes the bytes of the
+     * earlier ones' XBEs that lie in it, so writing them in turn loses none */
+    for (guint k = 1; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        for (guint e = 0; e < k; e++) {
+            PatchTarget *u = &g_array_index(targets, PatchTarget, e);
+            const int64_t a = MAX(t->start, u->off), z = MIN(t->end, u->off + (int64_t)u->size);
+            if (a < z) {
+                memcpy((uint8_t *)bufs->pdata[k] + (a - t->start),
+                       (uint8_t *)bufs->pdata[e] + (a - u->start), z - a);
+            }
+        }
     }
 
     overlay = g_strdup_printf("%s/xemu/patched_disc.qcow2", system_dir);
@@ -3850,8 +3973,12 @@ char *xemu_libretro_xbe_patched(const char *image, uint64_t offset)
     BlockBackend *out_blk = blk_new_open(overlay, NULL, oopts, BDRV_O_RDWR, &err);
     /* whole clusters with the image's own bytes around the XBE: a partial
      * one would read as zeros where it was not written */
-    if (!out_blk || blk_pwrite(out_blk, start, end - start, buf, 0) < 0 ||
-        blk_flush(out_blk) < 0) {
+    bool written = out_blk != NULL;
+    for (guint k = 0; written && k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        written = blk_pwrite(out_blk, t->start, t->end - t->start, bufs->pdata[k], 0) >= 0;
+    }
+    if (!written || blk_flush(out_blk) < 0) {
         LRLOG_ERROR("[xemu] XBE patches: cannot write %s\n", overlay);
         if (err) {
             error_free(err);
@@ -3862,7 +3989,13 @@ char *xemu_libretro_xbe_patched(const char *image, uint64_t offset)
         blk_unref(out_blk);
     }
 out:
-    g_free(buf);
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        g_free(t->name);
+        if (t->jmps) {
+            g_ptr_array_unref(t->jmps);
+        }
+    }
     blk_unref(iso);
     return overlay;
 }

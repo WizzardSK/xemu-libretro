@@ -128,7 +128,6 @@ static const uint32_t libretro_widescreen_titles[] = {
     0x4D530007, /* Azurik: Rise of Perathia */
     0x4D53000F, /* Rallisport Challenge */
     0x4D53002D, /* Dead or Alive 3 */
-    0x4D530035, /* Top Spin */
     0x4D530039, /* Rallisport Challenge 2 */
     0x4D530041, /* Amped 2 */
     0x4D53004B, /* Project Gotham Racing 2 */

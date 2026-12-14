@@ -141,6 +141,26 @@ hwaddr pgraph_get_texture_palette_phys_addr_length(PGRAPHState *pg, int texture_
     return palette_data - d->vram_ptr;
 }
 
+const uint8_t *pgraph_vram_bytes(const uint8_t *vram_ptr, hwaddr vram_size,
+                                 hwaddr addr, size_t len, uint8_t **copy)
+{
+    *copy = NULL;
+    if (addr + len <= vram_size) {
+        return vram_ptr + addr;
+    }
+    uint8_t *buf = g_malloc(len);
+    size_t done = 0;
+    hwaddr a = addr % vram_size;
+    while (done < len) {
+        size_t n = MIN(len - done, vram_size - a);
+        memcpy(buf + done, vram_ptr + a, n);
+        done += n;
+        a = 0;
+    }
+    *copy = buf;
+    return buf;
+}
+
 size_t pgraph_get_texture_length(PGRAPHState *pg, TextureShape *shape)
 {
     BasicColorFormatInfo f = kelvin_color_format_info_map[shape->color_format];

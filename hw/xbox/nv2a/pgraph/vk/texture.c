@@ -90,10 +90,10 @@ static enum S3TC_DECOMPRESS_FORMAT kelvin_format_to_s3tc_format(int color_format
 }
 
 // FIXME: Move to common
-static void memcpy_image(void *dst, void *src, int min_stride, int dst_stride, int src_stride, int height)
+static void memcpy_image(void *dst, const void *src, int min_stride, int dst_stride, int src_stride, int height)
 {
     uint8_t *dst_ptr = (uint8_t *)dst;
-    uint8_t *src_ptr = (uint8_t *)src;
+    const uint8_t *src_ptr = (const uint8_t *)src;
 
     for (int i = 0; i < height; i++) {
         memcpy(dst_ptr, src_ptr, min_stride);
@@ -175,13 +175,20 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
     assert(s.dimensionality > 1);
 
     const hwaddr texture_vram_offset = pgraph_get_texture_phys_addr(pg, texture_idx);
-    void *texture_data_ptr = (char *)d->vram_ptr + texture_vram_offset;
+    /* A copy when it runs past the top of RAM (pgraph_vram_bytes) */
+    uint8_t *texture_copy, *palette_copy;
+    const uint8_t *texture_base = pgraph_vram_bytes(
+        d->vram_ptr, memory_region_size(d->vram), texture_vram_offset,
+        pgraph_get_texture_length(pg, &s), &texture_copy);
+    const uint8_t *texture_data_ptr = texture_base;
 
     size_t texture_palette_data_size;
     const hwaddr texture_palette_vram_offset =
         pgraph_get_texture_palette_phys_addr_length(pg, texture_idx,
                                                     &texture_palette_data_size);
-    void *palette_data_ptr = (char *)d->vram_ptr + texture_palette_vram_offset;
+    const uint8_t *palette_data_ptr = pgraph_vram_bytes(
+        d->vram_ptr, memory_region_size(d->vram), texture_palette_vram_offset,
+        texture_palette_data_size, &palette_copy);
 
     unsigned int adjusted_width = s.width, adjusted_height = s.height,
                  adjusted_pitch = s.pitch, adjusted_depth = s.depth;
@@ -221,6 +228,8 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
             .decoded_data = converted,
         };
 
+        g_free(texture_copy);
+        g_free(palette_copy);
         NV2A_VK_DGROUP_END();
         return layout;
     }
@@ -238,11 +247,10 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
         const int num_layers = s.cubemap ? 6 : 1;
         for (int layer = 0; layer < num_layers; layer++) {
             unsigned int width = adjusted_width, height = adjusted_height;
-            texture_data_ptr = (char *)d->vram_ptr + texture_vram_offset +
-                               layer * layer_size;
+            texture_data_ptr = texture_base + layer * layer_size;
 
             for (int level = 0; level < s.levels; level++) {
-                NV2A_VK_DPRINTF("Layer %d Level %d @ %x", layer, level, (int)((char*)texture_data_ptr - (char*)d->vram_ptr));
+                NV2A_VK_DPRINTF("Layer %d Level %d @ %x", layer, level, (int)(texture_vram_offset + (texture_data_ptr - texture_base)));
 
                 width = MAX(width, 1);
                 height = MAX(height, 1);
@@ -401,6 +409,8 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
         }
     }
 
+    g_free(texture_copy);
+    g_free(palette_copy);
     NV2A_VK_DGROUP_END();
     return layout;
 }
@@ -443,7 +453,9 @@ void pgraph_vk_mark_textures_possibly_dirty(NV2AState *d,
     PGRAPHVkState *r = d->pgraph.vk_renderer_state;
     hwaddr end = TARGET_PAGE_ALIGN(addr + size) - 1;
     addr &= TARGET_PAGE_MASK;
-    assert(end <= memory_region_size(d->vram));
+    /* A texture past the top of RAM (xemu#34): only its part below the
+     * top is tracked, in place of the assert that stood here */
+    end = MIN(end, memory_region_size(d->vram) - 1);
 
     const uint64_t i = r->dirty_log_count % ARRAY_SIZE(r->dirty_log);
     r->dirty_log[i].addr = addr;
@@ -479,7 +491,11 @@ static bool check_texture_dirty(NV2AState *d, hwaddr addr, hwaddr size)
 {
     hwaddr end = TARGET_PAGE_ALIGN(addr + size);
     addr &= TARGET_PAGE_MASK;
-    assert(end < memory_region_size(d->vram));
+    /* A texture past the top of RAM (xemu#34): only its part below the
+     * top is tested, in place of the assert that stood here. Its part from
+     * address 0 is read at upload, its later writes not followed: the
+     * hardware shows junk there too. */
+    end = MIN(end, memory_region_size(d->vram));
     return memory_region_test_and_clear_dirty(d->vram, addr, end - addr,
                                               DIRTY_MEMORY_NV2A_TEX);
 }
@@ -2291,8 +2307,6 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     }
 
     // Calculate hash of texture data, if necessary
-    void *texture_data = (char*)d->vram_ptr + texture_vram_offset;
-    void *palette_data = (char*)d->vram_ptr + texture_palette_vram_offset;
 
     /* HEURISTIC: without a newly found dirty page, the content hash, the
      * costly part of revalidation, runs at most once per frame per binding
@@ -2303,10 +2317,22 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     if (!surface_to_texture && !surface_to_texture_cube &&
         !surface_to_texture_mips && possibly_dirty &&
         snode->validation_frame != pg->frame_time) {
+        /* A copy wrapped at address 0 when it runs past the top of RAM
+         * (pgraph_vram_bytes, xemu#34) */
+        uint8_t *texture_copy, *palette_copy;
+        const uint8_t *texture_data = pgraph_vram_bytes(
+            d->vram_ptr, memory_region_size(d->vram), texture_vram_offset,
+            texture_length, &texture_copy);
         content_hash = fast_hash(texture_data, texture_length);
         if (is_indexed) {
+            const uint8_t *palette_data = pgraph_vram_bytes(
+                d->vram_ptr, memory_region_size(d->vram),
+                texture_palette_vram_offset, texture_palette_data_size,
+                &palette_copy);
             content_hash ^= fast_hash(palette_data, texture_palette_data_size);
+            g_free(palette_copy);
         }
+        g_free(texture_copy);
     }
 
     /* A doge logo node holds only while the guest data is the logo's: new

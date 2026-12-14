@@ -642,10 +642,15 @@ static void xd_x87_to_image(CPUX86State *env)
         memcpy(img + XD_FX_ST + 16 * i, &env->fpregs[(top + i) & 7].d, 10);
     }
     stw_le_p(img + XD_FX_FSW, (env->fpus & ~0x3800) | (top << 11));
-    stw_le_p(img + XD_FX_FTW, tags);
     if (tags & (1u << ((top - 1) & 7))) {
         xd_stats.fp_full++;
     }
+    /* Every register in use for the host's x87: the recompiler never checks
+     * the tags, and a register it left marked empty that the game reads
+     * would underflow into a NaN there (NNshi: one stack fault in Fable).
+     * A push frees its register first (xd-translate.c), so no overflow
+     * either: the stack behaves as the recompiler's does. */
+    stw_le_p(img + XD_FX_FTW, 0xff);
 }
 
 static void xd_x87_from_image(CPUX86State *env)

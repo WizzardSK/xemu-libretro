@@ -603,7 +603,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             { "enabled",  NULL },
             { NULL, NULL },
         },
-        "enabled"
+        "disabled"
     },
     /* Off by default: the frontend holds its queue's lock while it presents,
      * and the renderer submits many times a frame */

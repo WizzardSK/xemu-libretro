@@ -1703,7 +1703,7 @@ static bool opt_overscan_crop = true; /* Auto */
 /* What Crop Overscan takes off each side of the frame handed to the
  * frontend, (n << 16) | of (pgraph/vk/libretro_shared.h) */
 int xemu_libretro_overscan_crop_x;
-bool xemu_libretro_display_sync = true;
+bool xemu_libretro_display_sync = false;
 int xemu_libretro_overscan_crop_y;
 /* Upscaling Threshold: render targets up to this size drawn at 1x (Vulkan,
  * pgraph_vk_reload_surface_scale_factor) */
@@ -2225,8 +2225,8 @@ static void update_variables(void)
     var.key = "xemu_display_sync";
     var.value = NULL;
     qatomic_set(&xemu_libretro_display_sync,
-                !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                  var.value && !strcmp(var.value, "disabled")));
+                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                var.value && !strcmp(var.value, "enabled"));
 
     var.key = "xemu_vk_internal_queue";
     var.value = NULL;

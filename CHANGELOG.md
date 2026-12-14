@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- System > CPU Core (Restart): Direct x86 is the default on x86-64 Windows and Linux, the hosts it runs on; Recompiler stays as the choice there and is the only core elsewhere (NNshi).
 - Profiler: a run that ends in an assert or a crash still writes `xemu_profile.txt` (NNshi: Fable's assert came after minutes of play, and nothing was written).
 - Direct x86 runs REP CMPS, REP SCAS and REP LODS, and REPNE CMPS and REPNE SCAS (string compares, strlen), as the host's own instructions, as it did REP MOVS and REP STOS; they went to the recompiler, a byte or word at a time (NNshi: Half-Life 2's REPZ CMPSB among its hottest recompiler blocks). A compare that stops on its condition ends there; one the budget splits goes on as REP MOVS does.
 - Direct x86: the floating-point state is loaded with every x87 register in use, so a read of a register the recompiler left marked empty no longer underflows into a NaN (NNshi: a stack fault without an overflow in Fable's profile). With pushes freeing their register first, the host's x87 stack now behaves as the recompiler's, which never checks the tags.

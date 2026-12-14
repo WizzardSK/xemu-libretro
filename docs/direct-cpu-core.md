@@ -1,8 +1,8 @@
 # The Direct x86 CPU core
 
 Core Options > System > CPU Core (Restart) > Direct x86 (Experimental), on
-x86-64 Linux and Windows. The recompiler (TCG) is the default and runs
-exactly as before when it is selected: the direct core's hooks are behind
+x86-64 Linux and Windows, where it is the default. The recompiler (TCG), the
+only core on other hosts, runs exactly as before when it is selected: the direct core's hooks are behind
 one flag that is then never set, and the machine's RAM is allocated as it
 always was.
 

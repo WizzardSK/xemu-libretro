@@ -114,7 +114,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
             { "direct",     "Direct x86 (Experimental)" },
             { NULL, NULL },
         },
-        "recompiler"
+        "direct"
     },
 #endif
     {

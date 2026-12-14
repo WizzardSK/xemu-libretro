@@ -2171,9 +2171,8 @@ static void update_variables(void)
      * allocated for the core chosen */
     var.key = "xemu_cpu_core";
     var.value = NULL;
-    if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
-        xd_request(!strcmp(var.value, "direct"));
-    }
+    xd_request(!(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                 var.value && !strcmp(var.value, "recompiler")));
 #endif
 
     var.key = "xemu_chihiro_freeplay";

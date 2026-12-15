@@ -129,7 +129,7 @@ export AR=$T/llvm-ar RANLIB=$T/llvm-ranlib NM=$T/llvm-nm STRIP=$T/llvm-strip
   --disable-slirp --disable-pa --disable-pipewire --disable-alsa --disable-jack --disable-oss \
   --disable-sndio --audio-drv-list= \
   --extra-cflags="-DXBOX=1 -Wno-error" \
-  --extra-ldflags="-L$PREFIX/lib" \
+  --extra-ldflags="-L$PREFIX/lib -static-libstdc++" \
   -Dlibretro=true -Db_staticpic=true
 
 ninja -C build -j "$NUMPROC" xemu_libretro.so
@@ -139,3 +139,6 @@ ls -la xemu_libretro_android.so
 # GLib and the other libraries are inside: only the system's are needed
 "$T/llvm-readelf" -d xemu_libretro_android.so | grep NEEDED
 if "$T/llvm-readelf" -d xemu_libretro_android.so | grep -E 'NEEDED.*lib(glib|gio|gobject|gmodule|pixman|epoxy|samplerate)'; then exit 1; fi
+# and so is the C++ runtime: RetroArch for Android has no libc++_shared.so for
+# a core to load (the NDK's clang++ links it by default)
+if "$T/llvm-readelf" -d xemu_libretro_android.so | grep 'NEEDED.*libc++_shared'; then exit 1; fi

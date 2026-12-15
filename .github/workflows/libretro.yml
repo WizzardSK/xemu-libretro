@@ -304,7 +304,7 @@ jobs:
             --disable-slirp --disable-pa --disable-pipewire --disable-alsa --disable-jack --disable-oss \
             --disable-sndio --audio-drv-list= \
             --extra-cflags="-DXBOX=1 -Wno-error" \
-            --extra-ldflags="-L$PREFIX/lib" \
+            --extra-ldflags="-L$PREFIX/lib -static-libstdc++" \
             -Dlibretro=true -Db_staticpic=true
 
       # Every error of the run, which a tail of the output cuts off
@@ -322,6 +322,8 @@ jobs:
           $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded dist/xemu_libretro_android.so
           ls -la dist
           $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -d dist/xemu_libretro_android.so | grep NEEDED
+          # RetroArch for Android has no libc++_shared.so for a core to load
+          if $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -d dist/xemu_libretro_android.so | grep 'NEEDED.*libc++_shared'; then exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:

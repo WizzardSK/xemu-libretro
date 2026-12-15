@@ -79,7 +79,7 @@ meson_dep glib https://gitlab.gnome.org/GNOME/glib.git 2.80.0 \
   -Dglib_debug=disabled
 
 meson_dep pixman https://gitlab.freedesktop.org/pixman/pixman.git pixman-0.42.2 \
-  -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled
+  -Dtests=disabled -Dgtk=disabled -Dlibpng=disabled -Dopenmp=disabled
 
 # EGL only: Android has neither GLX nor X11
 meson_dep libepoxy https://github.com/anholt/libepoxy.git 1.5.10 \

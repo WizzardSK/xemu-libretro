@@ -869,8 +869,8 @@ static void init_pipeline_key(PGRAPHState *pg, PipelineKey *key)
     /* Only the bits create_pipeline() consumes enter the key: any other bit
      * (e.g. animated ZOFFSET* floats) would make duplicate pipelines. */
     static const uint32_t reg_masks[] = {
-        /* BLEND: EQN | EN | SFACTOR | DFACTOR */
-        0x00000FFF,
+        /* BLEND: EQN | EN | SFACTOR | DFACTOR | LOGICOP | LOGICOP_ENABLE */
+        0x0001FFFF,
         /* BLENDCOLOR: constants, consumed whole */
         0xFFFFFFFF,
         /* CONTROL_0: ZENABLE | ZFUNC | Z/STENCIL/RGBA WRITE_ENABLE */
@@ -895,7 +895,8 @@ static void init_pipeline_key(PGRAPHState *pg, PipelineKey *key)
     /* State set dynamically does not identify a pipeline. */
     key->regs[1] = 0; /* BLENDCOLOR: VK_DYNAMIC_STATE_BLEND_CONSTANTS */
     if (r->dyn_blend) {
-        key->regs[0] = 0;
+        /* the logic op is not dynamic state: it stays in the key */
+        key->regs[0] &= NV_PGRAPH_BLEND_LOGICOP_ENABLE | NV_PGRAPH_BLEND_LOGICOP;
         key->regs[2] &= ~(NV_PGRAPH_CONTROL_0_ALPHA_WRITE_ENABLE |
                           NV_PGRAPH_CONTROL_0_RED_WRITE_ENABLE |
                           NV_PGRAPH_CONTROL_0_GREEN_WRITE_ENABLE |
@@ -1217,6 +1218,7 @@ static uint64_t gpl_frag_hash(PGRAPHVkState *r, VkShaderModule psh,
         VkPipelineColorBlendAttachmentState blend;
         RenderPassState rp;
         uint32_t has_zeta, attachments, blend_valid, push_size;
+        uint32_t logic_op_enable, logic_op;
     } k;
     memset(&k, 0, sizeof(k));
     k.psh = (uint64_t)(uintptr_t)psh;
@@ -1230,6 +1232,9 @@ static uint64_t gpl_frag_hash(PGRAPHVkState *r, VkShaderModule psh,
     }
     k.rp = *rp;
     k.attachments = cb->attachmentCount;
+    /* not dynamic state, so a library of its own */
+    k.logic_op_enable = cb->logicOpEnable;
+    k.logic_op = cb->logicOpEnable ? cb->logicOp : 0;
     if (k.attachments && cb->pAttachments && !r->dyn_blend) {
         k.blend = cb->pAttachments[0];
         k.blend_valid = 1;
@@ -3407,8 +3412,11 @@ static void emit_dynamic_state(PGRAPHState *pg, bool force)
         VkColorComponentFlags write_mask = color_write_mask(control_0);
         vkCmdSetColorWriteMaskEXT(cmd, 0, 1, &write_mask);
 
+        /* a logic op replaces blending (build_pipeline) */
         VkBool32 blend_enable =
             (blend & NV_PGRAPH_BLEND_EN) &&
+                    !(r->color_binding &&
+                      (blend & NV_PGRAPH_BLEND_LOGICOP_ENABLE)) &&
                     GET_MASK(blend, NV_PGRAPH_BLEND_EQN) < 5 ?
                 VK_TRUE :
                 VK_FALSE;

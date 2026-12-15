@@ -37,6 +37,9 @@ static const LibretroOverscanTitle libretro_overscan_titles[] = {
     OVERSCAN_448(0x49580001), /* The Bard's Tale */
     /* Triangle Again 2, 640x448 in 720x480 */
     { 0x4B4B0002, 40, 720, 16, 480 },
+    /* World Soccer Winning Eleven 8 International, 630x442 in 640x480
+     * (NNshi) */
+    { 0x4B4E0027, 5, 640, 19, 480 },
     OVERSCAN_448(0x4B4F0003), /* Dynasty Warriors 3 */
     OVERSCAN_448(0x4B4F0004), /* Dynasty Warriors 4 */
     OVERSCAN_448(0x4B4F0007), /* Dynasty Warriors 5 */

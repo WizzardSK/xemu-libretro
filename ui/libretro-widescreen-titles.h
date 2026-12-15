@@ -5,7 +5,7 @@
  * Xbox games with alternate display modes (16:9 column), their IDs taken
  * from MobCat's Xbox title ID database and the xemu cheat database by name,
  * and games testers found to have it (Burnout Revenge, R: Racing Evolution,
- * NFL Fever 2004, NNshi).
+ * NFL Fever 2004, Madden NFL 2002, NNshi).
  * Sorted, for bsearch.
  */
 
@@ -49,6 +49,7 @@ static const uint32_t libretro_widescreen_titles[] = {
     0x434D0010, /* Colin McRae Rally 04 */
     0x434D002B, /* Colin McRae Rally 2005 */
     0x43560007, /* Future Tactics: The Uprising */
+    0x45410001, /* Madden NFL 2002 */
     0x45410002, /* NASCAR Thunder 2002 */
     0x45410026, /* 007 Nightfire */
     0x45410029, /* Ty the Tasmanian Tiger */

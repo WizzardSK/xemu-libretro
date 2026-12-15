@@ -2741,9 +2741,10 @@ static bool write_bundled_hdd(const char *path)
  * other (one language or another) are deleted from the file to choose.
  * Bundled with them: the 16:9 database of XboxGraphicalPatches' OgXHD tool
  * (wdb.dat), one "<game> (16-9 Widescreen, OgXHD).wdb" per title ID, listed
- * for that title ID or the game's name in any region, unless a 16:9 patch is
- * listed already (widescreen_listed), and applied as OgXHD does
- * (xbe_apply_wdb). */
+ * for that title ID or the game's name in any region, beside any other 16:9
+ * patch of the game, and applied as OgXHD does (xbe_apply_wdb). And Jay's
+ * .jmp patches (ui/libretro-jay-patches), listed as those in
+ * system/xemu/patches are. */
 
 #define XISO_SECTOR 2048
 #define XBE_PATCH_CLUSTER 65536
@@ -2754,6 +2755,7 @@ typedef bool (*xiso_read_fn)(void *ctx, int64_t off, size_t len, void *buf);
 #include "libretro-bundled-patches.h"
 #include "libretro-hakux-mods.h"
 #include "libretro-title-patches.h"
+#include "libretro-jay-patches.h"
 
 /* the patches of the content loaded, and the ones switched on: a file in
  * system/xemu/patches by its path, a bundled one as "bundled:<name>" */
@@ -2794,6 +2796,13 @@ static bool bundled_data(const char *name, const unsigned char **data, unsigned 
         if (!strcmp(libretro_title_patches[i].name, name)) {
             *data = libretro_title_patches[i].data;
             *size = libretro_title_patches[i].size;
+            return true;
+        }
+    }
+    for (size_t i = 0; i < ARRAY_SIZE(libretro_jay_patches); i++) {
+        if (!strcmp(libretro_jay_patches[i].name, name)) {
+            *data = libretro_jay_patches[i].data;
+            *size = libretro_jay_patches[i].size;
             return true;
         }
     }
@@ -3083,22 +3092,6 @@ static bool xdb_knows(const char *file)
     return false;
 }
 
-/* A 16:9 patch among those listed: a bundled one from the 16-9 Widescreen
- * folder or OgXHD, or a file of the user's named as one */
-static bool widescreen_listed(GPtrArray *files)
-{
-    for (guint j = 0; j < files->len; j++) {
-        const char *f = files->pdata[j];
-        const LibretroBundledPatch *b = bundled_patch(f);
-        g_autofree char *lower = g_ascii_strdown(f, -1);
-        if ((b && b->widescreen) || strstr(lower, "widescreen") ||
-            strstr(lower, "16-9") || strstr(lower, "16x9") || strstr(lower, "16:9")) {
-            return true;
-        }
-    }
-    return false;
-}
-
 /* g_ptr_array_sort hands pointers to the elements */
 static gint patch_name_cmp(gconstpointer a, gconstpointer b)
 {
@@ -3180,7 +3173,7 @@ static void patch_options_register(void)
     if (patch_files->len) {
         cats[n_cats].key = "patches";
         cats[n_cats].desc = "Patch Manager (Restart)";
-        cats[n_cats].info = "This game's patches, applied to its default.xbe when it starts: the 16:9, 60 FPS and miscellaneous ones of XboxGraphicalPatches and the 16:9 ones of its OgXHD database, hakuX's 60 fps mods and the ones made with Patch Debug bundled with the core, and those in system/xemu/patches.";
+        cats[n_cats].info = "This game's patches, applied to its default.xbe when it starts: the 16:9, 60 FPS and miscellaneous ones of XboxGraphicalPatches and the 16:9 ones of its OgXHD database, hakuX's 60 fps mods, Jay's 16:9 and 60 FPS .jmp patches and the ones made with Patch Debug bundled with the core, and those in system/xemu/patches.";
     }
     opts.categories = cats;
     opts.definitions = defs;
@@ -3202,12 +3195,8 @@ static void patch_options_register(void)
  * has to be in it; one that writes at offsets is for the regions its
  * "region=" line names ("All Regions", "GLOBAL", "NTSC+PAL", "JPN"...), any
  * when it names none it knows */
-static bool jmp_listed(const char *path, uint32_t regions)
+static bool jmp_text_listed(const char *text, uint32_t regions)
 {
-    g_autofree char *text = NULL;
-    if (!g_file_get_contents(path, &text, NULL, NULL)) {
-        return false;
-    }
     g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
     g_autofree char *region = NULL;
     bool offsets = false;
@@ -3235,6 +3224,15 @@ static bool jmp_listed(const char *path, uint32_t regions)
         named |= XBE_REGION_JAPAN;
     }
     return !named || (named & regions);
+}
+
+static bool jmp_listed(const char *path, uint32_t regions)
+{
+    g_autofree char *text = NULL;
+    if (!g_file_get_contents(path, &text, NULL, NULL)) {
+        return false;
+    }
+    return jmp_text_listed(text, regions);
 }
 
 /* The content's patches and the ones switched on; at load, before the
@@ -3294,16 +3292,15 @@ static void patch_manager_load(const char *image, bool chihiro)
              * IDs (TimeSplitters 2 45530009, the North American XBE
              * 4553000A; Blood Omen 2 04553006; The Matrix: Path of Neo and
              * Medal of Honor: Frontline swapped). Its bytes to find check
-             * the release. Left out when a 16:9 patch is listed already,
-             * which does the same (JSRF, SpongeBob, Conker; NNshi) */
+             * the release. Listed beside any other 16:9 patch of the game,
+             * so that both can be tried (NNshi) */
             const bool wdb = g_str_has_suffix(lower, ".wdb");
             const unsigned int bversion = libretro_bundled_patches[i].version;
             const bool listed =
                 (!bversion || bversion == version) &&
                 (wdb ? (patch_is_for(bn, title_id, title_norm) ||
                         (libretro_bundled_patches[i].title_id == title_id &&
-                         !xdb_knows(bn))) &&
-                       !widescreen_listed(patch_files)
+                         !xdb_knows(bn)))
                      : ((g_str_has_suffix(lower, ".ips") && north_america) ||
                         g_str_has_suffix(lower, ".bps")) &&
                        !strstr(lower, "apply to") && patch_is_for(bn, title_id, title_norm));
@@ -3340,6 +3337,26 @@ static void patch_manager_load(const char *image, bool chihiro)
                 libretro_title_patches[i].version == version) {
                 g_ptr_array_add(patch_files, g_strdup(tn));
                 g_hash_table_add(patch_bundled, g_strdup(tn));
+            }
+        }
+        /* Jay's (ui/libretro-jay-patches), listed as a .jmp in
+         * system/xemu/patches is, or by the title ID of their "version="
+         * line */
+        for (size_t i = 0; i < ARRAY_SIZE(libretro_jay_patches) &&
+                           patch_files->len < PATCH_OPTIONS_MAX; i++) {
+            const LibretroJayPatch *jp = &libretro_jay_patches[i];
+            bool have = false;
+            for (guint j = 0; j < patch_files->len && !have; j++) {
+                have = !g_ascii_strcasecmp(patch_files->pdata[j], jp->name);
+            }
+            if (have || (!patch_is_for(jp->name, title_id, title_norm) &&
+                         (!jp->title_id || jp->title_id != title_id))) {
+                continue;
+            }
+            g_autofree char *text = g_strndup((const char *)jp->data, jp->size);
+            if (jmp_text_listed(text, regions)) {
+                g_ptr_array_add(patch_files, g_strdup(jp->name));
+                g_hash_table_add(patch_bundled, g_strdup(jp->name));
             }
         }
         g_ptr_array_sort(patch_files, patch_name_cmp);

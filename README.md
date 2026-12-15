@@ -62,6 +62,17 @@ A Chihiro driving game that stops at a drive board calibration error: the left s
 
 The core renders with OpenGL or Vulkan, whichever RetroArch's video driver is (`glcore` or `vulkan`). On Android it is Vulkan only. On macOS it is OpenGL: MoltenVK has no geometry shaders, which xemu's Vulkan renderer needs, so use RetroArch's `glcore` driver there.
 
+## Hard disk over FTP
+
+The dashboard's FTP server reaches the hard disk image (`xbox_hdd.qcow2`) from the computer RetroArch runs on (NNshi):
+
+1. System > Network Backend: NAT, then restart the core. With NAT the core forwards port 2121 on the computer to the Xbox's FTP port 21.
+2. Boot the dashboard (start the core without a game) and leave it running.
+3. Look up the computer's LAN address (`ipconfig` on Windows, `ip addr` on Linux), such as 192.168.1.10.
+4. Open `ftp://xbox:xbox@<LAN address>:2121/` in the FTP client or file manager, in active mode. In Windows Explorer: Internet Options > Advanced, untick "Use Passive FTP".
+
+127.0.0.1 logs in but lists nothing: in active mode the Xbox connects back to the address the client came from, and inside the NAT 127.0.0.1 is the Xbox itself. If port 2121 is taken by another program (or another RetroArch), xemu cannot forward it and turns the network off.
+
 ## Building
 
 Linux, with upstream's build dependencies installed:

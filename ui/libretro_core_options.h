@@ -163,7 +163,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "xemu_network_backend",
         "Network Backend",
         NULL,
-        "Enable network support for Xbox games with LAN/System Link features. NAT backend provides basic connectivity.",
+        "Enable network support for Xbox games with LAN/System Link features. NAT backend provides basic connectivity, and port 2121 on this computer reaches the FTP server of the Xbox dashboard (connect to this computer's LAN address in active mode, e.g. ftp://xbox:xbox@192.168.1.10:2121/).",
         NULL,
         "system",
         {

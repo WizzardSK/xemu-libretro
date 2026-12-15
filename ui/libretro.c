@@ -2455,6 +2455,22 @@ static void populate_config(const char *dvd_path)
     if (opt_network_backend == 1) {
         g_config.net.backend = CONFIG_NET_BACKEND_NAT;
     }
+    /* The NAT's host forwards (xemu-net.c), standalone's net.nat.forward_ports:
+     * only the FTP one, always with NAT, without an option (NNshi) */
+    {
+        static __typeof__(*g_config.net.nat.forward_ports) ftp_forward;
+        if (opt_network_backend == 1) {
+            ftp_forward.host = 2121;
+            ftp_forward.guest = 21;
+            ftp_forward.protocol = CONFIG_NET_NAT_FORWARD_PORTS_PROTOCOL_TCP;
+            g_config.net.nat.forward_ports = &ftp_forward;
+            g_config.net.nat.forward_ports_count = 1;
+            LRLOG_INFO("[xemu] NAT forward: host port 2121 to the Xbox's 21 (FTP)\n");
+        } else {
+            g_config.net.nat.forward_ports = NULL;
+            g_config.net.nat.forward_ports_count = 0;
+        }
+    }
 
     LRLOG_INFO("[xemu] Config populated: bootrom=%s, bios=%s, hdd=%s, dvd=%s\n",
                g_config.sys.files.bootrom_path ? g_config.sys.files.bootrom_path : "(null)",

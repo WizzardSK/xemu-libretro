@@ -33,6 +33,8 @@ data/light_gun_mask.png
 data/light_gun_mask.svg
 data/logo_sdf.png
 data/ports.svg
+data/segaboot_jingle.raw
+data/segaboot_logo.rgba
 data/xemu_64x64.png
 data/xmu.svg
 data/xmu_mask.png

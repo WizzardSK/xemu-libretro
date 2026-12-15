@@ -66,9 +66,6 @@ void xemu_chihiro_mode_ask(bool chihiro);
  * the next launch. */
 const char *xemu_chihiro_image(void);
 
-/* DOGE (not upstream) easter egg: [doge] doge_mode = 'wow', read once. */
-bool xemu_doge_mode(void);
-
 /* Debug mode (perf.debug_mode; XEMU_DEBUG_MODE=1 or 0 decides for one
  * session): the session log gets the Chihiro log categories and the
  * XEMU_TBRATE report. Read once, after the settings are loaded. */

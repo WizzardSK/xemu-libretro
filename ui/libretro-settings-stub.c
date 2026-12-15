@@ -202,12 +202,6 @@ bool xemu_chihiro_mode(void)
     return chihiro_mode;
 }
 
-/* The fork's easter egg is set in xemu.toml, which the core has none of */
-bool xemu_doge_mode(void)
-{
-    return false;
-}
-
 /* Debug mode: XEMU_DEBUG_MODE=1 or 0, else perf.debug_mode */
 bool xemu_debug_mode(void)
 {

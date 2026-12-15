@@ -295,7 +295,6 @@ typedef struct TextureBinding {
      * (NNshi: MM3's post-processing pass reads one half of each depth
      * pixel) */
     bool zeta_y16;
-    bool logo; /* doge mode: the SEGABOOT logo replaced */
     VkImageCreateInfo image_ci; /* creation parameters (image pool key) */
 } TextureBinding;
 

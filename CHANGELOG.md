@@ -4,6 +4,8 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- The fork's doge mode easter egg is gone, with the SEGABOOT logo and jingle it put in place of the Chihiro BIOS's own (data/segaboot_logo.rgba, data/segaboot_jingle.raw): the core never turned it on, as it reads no xemu.toml, and the two files came without a licence (kel-mo, #6).
+
 - Patch Manager: a .jmp whose notes name other XBEs of the game too is applied to each of them in the image's root, not to default.xbe alone, so Top Spin's 16:9 patch reaches the eight XBEs the game switches between (NNshi). Top Spin is off the list of games with native 16:9, as it has none.
 - APU: a streaming voice whose segment entry is not filled in yet (offset or length 0) plays silence for that frame and stays on, in place of stopping the core on an assert (xemu-project/xemu#380: Top Spin, Dead Man's Hand, Advent Rising; NNshi). It is the same two comparisons the asserts made.
 - A texture or palette that runs past the top of RAM reads on from address 0, as on hardware, in place of stopping the core on an assert, on Vulkan and GL (xemu-project/xemu#34: Halo 2's multiplayer map pack and Crimson Skies' game demos with 64 MB). Only that one texture gets a copy, at upload and when its content hash runs; the checks made every draw stay as they were (NNshi: no speed difference over 10 runs of Project Gotham Racing).

@@ -2618,9 +2618,7 @@ static void bind_descriptor_sets(PGRAPHState *pg)
 static void begin_query(PGRAPHVkState *r)
 {
     assert(r->in_command_buffer);
-    /* With the reset on the host the query lives inside the render pass
-     * (upstream 2ec8a5f); a reset in the command buffer needs it outside. */
-    assert(r->in_render_pass == r->host_query_reset);
+    assert(!r->in_render_pass);
     assert(!r->query_in_flight);
 
     // FIXME: We should handle this. Make the query buffer bigger, but at least
@@ -2648,7 +2646,7 @@ static void begin_query(PGRAPHVkState *r)
 static void end_query(PGRAPHVkState *r)
 {
     assert(r->in_command_buffer);
-    assert(r->in_render_pass == r->host_query_reset);
+    assert(!r->in_render_pass);
     assert(r->query_in_flight);
 
     vkCmdEndQuery(r->command_buffer, r->query_pool,
@@ -2810,10 +2808,6 @@ static void end_render_pass(PGRAPHVkState *r)
         if (r->cost_recording) {
             vk_cost_close_recorded_queries(r);
             xemu_cost_backend_interrupt();
-        }
-        /* A query must end in the render pass it began in */
-        if (r->host_query_reset && r->query_in_flight) {
-            end_query(r);
         }
         vkCmdEndRenderPass(r->command_buffer);
         r->in_render_pass = false;
@@ -3835,10 +3829,7 @@ static void begin_draw(PGRAPHState *pg)
     assert(r->in_command_buffer);
 
     // Visibility testing
-    const bool query_needed = !pg->clearing && pg->zpass_pixel_count_enable;
-    if (r->host_query_reset) {
-        /* inside the render pass, below: no pass break per query */
-    } else if (query_needed) {
+    if (!pg->clearing && pg->zpass_pixel_count_enable) {
         if (r->new_query_needed && r->query_in_flight) {
             end_render_pass(r);
             end_query(r);
@@ -3866,25 +3857,6 @@ static void begin_draw(PGRAPHState *pg)
     if (!r->in_render_pass) {
         begin_render_pass(pg);
         must_bind_pipeline = true;
-    }
-
-    /* Upstream 2ec8a5f: the queries begin and end inside the render pass,
-     * which took a Halo frame from 264 render passes to 28. The slot is
-     * reset on the host (begin_query), so the pool is not reset per
-     * command buffer as upstream does: reports here are read when they
-     * become available, possibly after later command buffers began. */
-    if (r->host_query_reset) {
-        if (r->query_in_flight && (!query_needed || r->new_query_needed)) {
-            end_query(r);
-        }
-        if (query_needed && !r->query_in_flight) {
-            /* the profiler's occlusion query may not overlap the game's */
-            if (r->cost_recording_samples) {
-                vk_cost_close_recorded_queries(r);
-                xemu_cost_backend_interrupt();
-            }
-            begin_query(r);
-        }
     }
 
     vk_cost_materialize(pg);

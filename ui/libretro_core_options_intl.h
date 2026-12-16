@@ -51,6 +51,14 @@ extern "C" {
 #define CATEGORY_CONTROLS_INFO_0_AR NULL
 #define CATEGORY_CHIHIRO_LABEL_AR NULL
 #define CATEGORY_CHIHIRO_INFO_0_AR NULL
+#define XEMU_CPU_CORE_LABEL_AR NULL
+#define XEMU_CPU_CORE_INFO_0_AR NULL
+#define OPTION_VAL_RECOMPILER_AR NULL
+#define OPTION_VAL_DIRECT_AR NULL
+#define XEMU_CPU_BOOST_LABEL_AR NULL
+#define XEMU_CPU_BOOST_INFO_0_AR NULL
+#define XEMU_HARD_FPU_LABEL_AR NULL
+#define XEMU_HARD_FPU_INFO_0_AR NULL
 #define XEMU_MEMORY_LABEL_AR NULL
 #define XEMU_MEMORY_INFO_0_AR NULL
 #define OPTION_VAL_64_AR NULL
@@ -58,6 +66,7 @@ extern "C" {
 #define XEMU_NETWORK_BACKEND_LABEL_AR NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_AR NULL
 #define OPTION_VAL_NAT_AR NULL
+#define OPTION_VAL_UDP_AR NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_AR NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_AR NULL
 #define XEMU_LANGUAGE_LABEL_AR NULL
@@ -78,6 +87,12 @@ extern "C" {
 #define XEMU_RENDERER_INFO_0_AR NULL
 #define OPTION_VAL_VULKAN_AR NULL
 #define OPTION_VAL_OPENGL_AR NULL
+#define XEMU_VK_FAST_PATHS_LABEL_AR NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_AR NULL
+#define OPTION_VAL_ALL_AR "الكل"
+#define OPTION_VAL_NO_GPL_AR NULL
+#define OPTION_VAL_NO_DYN_AR NULL
+#define OPTION_VAL_NONE_AR "لاشيء"
 #define XEMU_ASYNC_PIPELINES_LABEL_AR NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_AR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_AR NULL
@@ -117,8 +132,6 @@ extern "C" {
 #define XEMU_AUDIO_THREAD_INFO_0_AR NULL
 #define XEMU_USE_DSP_LABEL_AR NULL
 #define XEMU_USE_DSP_INFO_0_AR NULL
-#define XEMU_DSP_JIT_LABEL_AR NULL
-#define XEMU_DSP_JIT_INFO_0_AR NULL
 #define XEMU_HRTF_LABEL_AR NULL
 #define XEMU_HRTF_INFO_0_AR NULL
 #define XEMU_VP_WORKERS_LABEL_AR NULL
@@ -139,28 +152,14 @@ extern "C" {
 #define XEMU_PROF_PACING_INFO_0_AR NULL
 #define XEMU_PROF_HDD_LABEL_AR NULL
 #define XEMU_PROF_HDD_INFO_0_AR NULL
-#define XEMU_CPU_BOOST_LABEL_AR NULL
-#define XEMU_CPU_BOOST_INFO_0_AR NULL
-#define XEMU_HARD_FPU_LABEL_AR NULL
-#define XEMU_HARD_FPU_INFO_0_AR NULL
-#define XEMU_VK_FAST_PATHS_LABEL_AR NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_AR NULL
-#define OPTION_VAL_ALL_AR "الكل"
-#define OPTION_VAL_NO_GPL_AR NULL
-#define OPTION_VAL_NO_DYN_AR NULL
-#define OPTION_VAL_NONE_AR "لاشيء"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_AR NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_AR NULL
-#define OPTION_VAL_OWN_AR NULL
-#define OPTION_VAL_FRONTEND_AR NULL
+#define XEMU_DISPLAY_SYNC_LABEL_AR NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_AR NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_AR NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_AR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_AR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_AR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_AR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_AR NULL
 #define XEMU_FOG_CARRY_LABEL_AR NULL
 #define XEMU_FOG_CARRY_INFO_0_AR NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_AR NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_AR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_AR NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_AR NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_AR NULL
@@ -257,6 +256,50 @@ struct retro_core_option_v2_category option_cats_ar[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_ar[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_AR,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_AR,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_AR },
+            { "direct",     OPTION_VAL_DIRECT_AR },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_AR,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_AR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_AR,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_AR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_AR,
@@ -281,6 +324,7 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_AR },
+            { "udp",      OPTION_VAL_UDP_AR },
             { NULL, NULL },
         },
         "disabled"
@@ -357,6 +401,25 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_AR,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_AR,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_AR },
+            { "all",      OPTION_VAL_ALL_AR },
+            { "no_gpl",   OPTION_VAL_NO_GPL_AR },
+            { "no_dyn",   OPTION_VAL_NO_DYN_AR },
+            { "none",     OPTION_VAL_NONE_AR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -537,26 +600,6 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_AR,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_AR,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -702,75 +745,13 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_AR,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_AR,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_AR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_AR,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_AR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_AR,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_AR,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_AR },
-            { "all",      OPTION_VAL_ALL_AR },
-            { "no_gpl",   OPTION_VAL_NO_GPL_AR },
-            { "no_dyn",   OPTION_VAL_NO_DYN_AR },
-            { "none",     OPTION_VAL_NONE_AR },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_AR,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_AR,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_AR },
-            { "frontend", OPTION_VAL_FRONTEND_AR },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_AR,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_AR,
+        XEMU_DISPLAY_SYNC_INFO_0_AR,
         NULL,
         "debug",
         {
@@ -780,13 +761,28 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_AR,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_AR,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_AR,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_AR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_AR,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_AR,
         NULL,
         "debug",
         {
@@ -811,22 +807,6 @@ struct retro_core_option_v2_definition option_defs_ar[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_AR,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_AR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -1105,6 +1085,14 @@ struct retro_core_options_v2 options_ar = {
 #define CATEGORY_CONTROLS_INFO_0_AST NULL
 #define CATEGORY_CHIHIRO_LABEL_AST NULL
 #define CATEGORY_CHIHIRO_INFO_0_AST NULL
+#define XEMU_CPU_CORE_LABEL_AST NULL
+#define XEMU_CPU_CORE_INFO_0_AST NULL
+#define OPTION_VAL_RECOMPILER_AST NULL
+#define OPTION_VAL_DIRECT_AST NULL
+#define XEMU_CPU_BOOST_LABEL_AST NULL
+#define XEMU_CPU_BOOST_INFO_0_AST NULL
+#define XEMU_HARD_FPU_LABEL_AST NULL
+#define XEMU_HARD_FPU_INFO_0_AST NULL
 #define XEMU_MEMORY_LABEL_AST NULL
 #define XEMU_MEMORY_INFO_0_AST NULL
 #define OPTION_VAL_64_AST NULL
@@ -1112,6 +1100,7 @@ struct retro_core_options_v2 options_ar = {
 #define XEMU_NETWORK_BACKEND_LABEL_AST NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_AST NULL
 #define OPTION_VAL_NAT_AST NULL
+#define OPTION_VAL_UDP_AST NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_AST NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_AST NULL
 #define XEMU_LANGUAGE_LABEL_AST "Llingua del sistema"
@@ -1132,6 +1121,12 @@ struct retro_core_options_v2 options_ar = {
 #define XEMU_RENDERER_INFO_0_AST NULL
 #define OPTION_VAL_VULKAN_AST NULL
 #define OPTION_VAL_OPENGL_AST NULL
+#define XEMU_VK_FAST_PATHS_LABEL_AST NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_AST NULL
+#define OPTION_VAL_ALL_AST NULL
+#define OPTION_VAL_NO_GPL_AST NULL
+#define OPTION_VAL_NO_DYN_AST NULL
+#define OPTION_VAL_NONE_AST NULL
 #define XEMU_ASYNC_PIPELINES_LABEL_AST NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_AST NULL
 #define XEMU_VIDEO_ASPECT_LABEL_AST NULL
@@ -1171,8 +1166,6 @@ struct retro_core_options_v2 options_ar = {
 #define XEMU_AUDIO_THREAD_INFO_0_AST NULL
 #define XEMU_USE_DSP_LABEL_AST NULL
 #define XEMU_USE_DSP_INFO_0_AST NULL
-#define XEMU_DSP_JIT_LABEL_AST NULL
-#define XEMU_DSP_JIT_INFO_0_AST NULL
 #define XEMU_HRTF_LABEL_AST NULL
 #define XEMU_HRTF_INFO_0_AST NULL
 #define XEMU_VP_WORKERS_LABEL_AST NULL
@@ -1193,28 +1186,14 @@ struct retro_core_options_v2 options_ar = {
 #define XEMU_PROF_PACING_INFO_0_AST NULL
 #define XEMU_PROF_HDD_LABEL_AST NULL
 #define XEMU_PROF_HDD_INFO_0_AST NULL
-#define XEMU_CPU_BOOST_LABEL_AST NULL
-#define XEMU_CPU_BOOST_INFO_0_AST NULL
-#define XEMU_HARD_FPU_LABEL_AST NULL
-#define XEMU_HARD_FPU_INFO_0_AST NULL
-#define XEMU_VK_FAST_PATHS_LABEL_AST NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_AST NULL
-#define OPTION_VAL_ALL_AST NULL
-#define OPTION_VAL_NO_GPL_AST NULL
-#define OPTION_VAL_NO_DYN_AST NULL
-#define OPTION_VAL_NONE_AST NULL
-#define XEMU_VK_RENDERER_QUEUE_LABEL_AST NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_AST NULL
-#define OPTION_VAL_OWN_AST NULL
-#define OPTION_VAL_FRONTEND_AST NULL
+#define XEMU_DISPLAY_SYNC_LABEL_AST NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_AST NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_AST NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_AST NULL
 #define XEMU_VK_LOST_REPORT_LABEL_AST NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_AST NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_AST NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_AST NULL
 #define XEMU_FOG_CARRY_LABEL_AST NULL
 #define XEMU_FOG_CARRY_INFO_0_AST NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_AST NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_AST NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_AST NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_AST NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_AST NULL
@@ -1311,6 +1290,50 @@ struct retro_core_option_v2_category option_cats_ast[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_ast[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_AST,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_AST,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_AST },
+            { "direct",     OPTION_VAL_DIRECT_AST },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_AST,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_AST,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_AST,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_AST,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_AST,
@@ -1335,6 +1358,7 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_AST },
+            { "udp",      OPTION_VAL_UDP_AST },
             { NULL, NULL },
         },
         "disabled"
@@ -1411,6 +1435,25 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_AST,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_AST,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_AST },
+            { "all",      OPTION_VAL_ALL_AST },
+            { "no_gpl",   OPTION_VAL_NO_GPL_AST },
+            { "no_dyn",   OPTION_VAL_NO_DYN_AST },
+            { "none",     OPTION_VAL_NONE_AST },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -1591,26 +1634,6 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_AST,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_AST,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -1756,75 +1779,13 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_AST,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_AST,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_AST,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_AST,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_AST,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_AST,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_AST,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_AST },
-            { "all",      OPTION_VAL_ALL_AST },
-            { "no_gpl",   OPTION_VAL_NO_GPL_AST },
-            { "no_dyn",   OPTION_VAL_NO_DYN_AST },
-            { "none",     OPTION_VAL_NONE_AST },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_AST,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_AST,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_AST },
-            { "frontend", OPTION_VAL_FRONTEND_AST },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_AST,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_AST,
+        XEMU_DISPLAY_SYNC_INFO_0_AST,
         NULL,
         "debug",
         {
@@ -1834,13 +1795,28 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_AST,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_AST,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_AST,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_AST,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_AST,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_AST,
         NULL,
         "debug",
         {
@@ -1865,22 +1841,6 @@ struct retro_core_option_v2_definition option_defs_ast[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_AST,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_AST,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -2159,6 +2119,14 @@ struct retro_core_options_v2 options_ast = {
 #define CATEGORY_CONTROLS_INFO_0_BE NULL
 #define CATEGORY_CHIHIRO_LABEL_BE NULL
 #define CATEGORY_CHIHIRO_INFO_0_BE NULL
+#define XEMU_CPU_CORE_LABEL_BE NULL
+#define XEMU_CPU_CORE_INFO_0_BE NULL
+#define OPTION_VAL_RECOMPILER_BE NULL
+#define OPTION_VAL_DIRECT_BE NULL
+#define XEMU_CPU_BOOST_LABEL_BE NULL
+#define XEMU_CPU_BOOST_INFO_0_BE NULL
+#define XEMU_HARD_FPU_LABEL_BE NULL
+#define XEMU_HARD_FPU_INFO_0_BE NULL
 #define XEMU_MEMORY_LABEL_BE NULL
 #define XEMU_MEMORY_INFO_0_BE NULL
 #define OPTION_VAL_64_BE "64 МБ"
@@ -2166,6 +2134,7 @@ struct retro_core_options_v2 options_ast = {
 #define XEMU_NETWORK_BACKEND_LABEL_BE NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_BE NULL
 #define OPTION_VAL_NAT_BE NULL
+#define OPTION_VAL_UDP_BE NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_BE NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_BE NULL
 #define XEMU_LANGUAGE_LABEL_BE NULL
@@ -2186,6 +2155,12 @@ struct retro_core_options_v2 options_ast = {
 #define XEMU_RENDERER_INFO_0_BE NULL
 #define OPTION_VAL_VULKAN_BE NULL
 #define OPTION_VAL_OPENGL_BE NULL
+#define XEMU_VK_FAST_PATHS_LABEL_BE NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_BE NULL
+#define OPTION_VAL_ALL_BE "Усе"
+#define OPTION_VAL_NO_GPL_BE NULL
+#define OPTION_VAL_NO_DYN_BE NULL
+#define OPTION_VAL_NONE_BE "Няма"
 #define XEMU_ASYNC_PIPELINES_LABEL_BE NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_BE NULL
 #define XEMU_VIDEO_ASPECT_LABEL_BE NULL
@@ -2195,7 +2170,7 @@ struct retro_core_options_v2 options_ast = {
 #define OPTION_VAL_LETTERBOX_BE NULL
 #define XEMU_ASPECT_RATIO_LABEL_BE "Суадносіны бакоў ядра"
 #define XEMU_ASPECT_RATIO_INFO_0_BE NULL
-#define XEMU_OVERSCAN_CROP_LABEL_BE "Кадраванне па вертыкалі"
+#define XEMU_OVERSCAN_CROP_LABEL_BE "Кадраванне вылетаў разгорткі"
 #define XEMU_OVERSCAN_CROP_INFO_0_BE NULL
 #define XEMU_SURFACE_SCALE_LABEL_BE NULL
 #define XEMU_SURFACE_SCALE_INFO_0_BE NULL
@@ -2225,8 +2200,6 @@ struct retro_core_options_v2 options_ast = {
 #define XEMU_AUDIO_THREAD_INFO_0_BE NULL
 #define XEMU_USE_DSP_LABEL_BE NULL
 #define XEMU_USE_DSP_INFO_0_BE NULL
-#define XEMU_DSP_JIT_LABEL_BE NULL
-#define XEMU_DSP_JIT_INFO_0_BE NULL
 #define XEMU_HRTF_LABEL_BE NULL
 #define XEMU_HRTF_INFO_0_BE NULL
 #define XEMU_VP_WORKERS_LABEL_BE NULL
@@ -2247,28 +2220,14 @@ struct retro_core_options_v2 options_ast = {
 #define XEMU_PROF_PACING_INFO_0_BE NULL
 #define XEMU_PROF_HDD_LABEL_BE NULL
 #define XEMU_PROF_HDD_INFO_0_BE NULL
-#define XEMU_CPU_BOOST_LABEL_BE NULL
-#define XEMU_CPU_BOOST_INFO_0_BE NULL
-#define XEMU_HARD_FPU_LABEL_BE NULL
-#define XEMU_HARD_FPU_INFO_0_BE NULL
-#define XEMU_VK_FAST_PATHS_LABEL_BE NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_BE NULL
-#define OPTION_VAL_ALL_BE "Усе"
-#define OPTION_VAL_NO_GPL_BE NULL
-#define OPTION_VAL_NO_DYN_BE NULL
-#define OPTION_VAL_NONE_BE "Няма"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_BE NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_BE NULL
-#define OPTION_VAL_OWN_BE NULL
-#define OPTION_VAL_FRONTEND_BE NULL
+#define XEMU_DISPLAY_SYNC_LABEL_BE NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_BE NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_BE NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_BE NULL
 #define XEMU_VK_LOST_REPORT_LABEL_BE NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_BE NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_BE NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_BE NULL
 #define XEMU_FOG_CARRY_LABEL_BE NULL
 #define XEMU_FOG_CARRY_INFO_0_BE NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_BE NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_BE NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_BE NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_BE NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_BE NULL
@@ -2365,6 +2324,50 @@ struct retro_core_option_v2_category option_cats_be[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_be[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_BE,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_BE,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_BE },
+            { "direct",     OPTION_VAL_DIRECT_BE },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_BE,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_BE,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_BE,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_BE,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_BE,
@@ -2389,6 +2392,7 @@ struct retro_core_option_v2_definition option_defs_be[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_BE },
+            { "udp",      OPTION_VAL_UDP_BE },
             { NULL, NULL },
         },
         "disabled"
@@ -2465,6 +2469,25 @@ struct retro_core_option_v2_definition option_defs_be[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_BE,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_BE,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_BE },
+            { "all",      OPTION_VAL_ALL_BE },
+            { "no_gpl",   OPTION_VAL_NO_GPL_BE },
+            { "no_dyn",   OPTION_VAL_NO_DYN_BE },
+            { "none",     OPTION_VAL_NONE_BE },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -2645,26 +2668,6 @@ struct retro_core_option_v2_definition option_defs_be[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_BE,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_BE,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -2810,75 +2813,13 @@ struct retro_core_option_v2_definition option_defs_be[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_BE,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_BE,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_BE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_BE,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_BE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_BE,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_BE,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_BE },
-            { "all",      OPTION_VAL_ALL_BE },
-            { "no_gpl",   OPTION_VAL_NO_GPL_BE },
-            { "no_dyn",   OPTION_VAL_NO_DYN_BE },
-            { "none",     OPTION_VAL_NONE_BE },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_BE,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_BE,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_BE },
-            { "frontend", OPTION_VAL_FRONTEND_BE },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_BE,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_BE,
+        XEMU_DISPLAY_SYNC_INFO_0_BE,
         NULL,
         "debug",
         {
@@ -2888,13 +2829,28 @@ struct retro_core_option_v2_definition option_defs_be[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_BE,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_BE,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_BE,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_BE,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_BE,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_BE,
         NULL,
         "debug",
         {
@@ -2919,22 +2875,6 @@ struct retro_core_option_v2_definition option_defs_be[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_BE,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_BE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -3213,6 +3153,14 @@ struct retro_core_options_v2 options_be = {
 #define CATEGORY_CONTROLS_INFO_0_BG NULL
 #define CATEGORY_CHIHIRO_LABEL_BG NULL
 #define CATEGORY_CHIHIRO_INFO_0_BG NULL
+#define XEMU_CPU_CORE_LABEL_BG NULL
+#define XEMU_CPU_CORE_INFO_0_BG NULL
+#define OPTION_VAL_RECOMPILER_BG NULL
+#define OPTION_VAL_DIRECT_BG NULL
+#define XEMU_CPU_BOOST_LABEL_BG NULL
+#define XEMU_CPU_BOOST_INFO_0_BG NULL
+#define XEMU_HARD_FPU_LABEL_BG NULL
+#define XEMU_HARD_FPU_INFO_0_BG NULL
 #define XEMU_MEMORY_LABEL_BG NULL
 #define XEMU_MEMORY_INFO_0_BG NULL
 #define OPTION_VAL_64_BG NULL
@@ -3220,6 +3168,7 @@ struct retro_core_options_v2 options_be = {
 #define XEMU_NETWORK_BACKEND_LABEL_BG NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_BG NULL
 #define OPTION_VAL_NAT_BG NULL
+#define OPTION_VAL_UDP_BG NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_BG NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_BG NULL
 #define XEMU_LANGUAGE_LABEL_BG NULL
@@ -3240,6 +3189,12 @@ struct retro_core_options_v2 options_be = {
 #define XEMU_RENDERER_INFO_0_BG NULL
 #define OPTION_VAL_VULKAN_BG NULL
 #define OPTION_VAL_OPENGL_BG NULL
+#define XEMU_VK_FAST_PATHS_LABEL_BG NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_BG NULL
+#define OPTION_VAL_ALL_BG NULL
+#define OPTION_VAL_NO_GPL_BG NULL
+#define OPTION_VAL_NO_DYN_BG NULL
+#define OPTION_VAL_NONE_BG NULL
 #define XEMU_ASYNC_PIPELINES_LABEL_BG NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_BG NULL
 #define XEMU_VIDEO_ASPECT_LABEL_BG NULL
@@ -3279,8 +3234,6 @@ struct retro_core_options_v2 options_be = {
 #define XEMU_AUDIO_THREAD_INFO_0_BG NULL
 #define XEMU_USE_DSP_LABEL_BG NULL
 #define XEMU_USE_DSP_INFO_0_BG NULL
-#define XEMU_DSP_JIT_LABEL_BG NULL
-#define XEMU_DSP_JIT_INFO_0_BG NULL
 #define XEMU_HRTF_LABEL_BG NULL
 #define XEMU_HRTF_INFO_0_BG NULL
 #define XEMU_VP_WORKERS_LABEL_BG NULL
@@ -3301,28 +3254,14 @@ struct retro_core_options_v2 options_be = {
 #define XEMU_PROF_PACING_INFO_0_BG NULL
 #define XEMU_PROF_HDD_LABEL_BG NULL
 #define XEMU_PROF_HDD_INFO_0_BG NULL
-#define XEMU_CPU_BOOST_LABEL_BG NULL
-#define XEMU_CPU_BOOST_INFO_0_BG NULL
-#define XEMU_HARD_FPU_LABEL_BG NULL
-#define XEMU_HARD_FPU_INFO_0_BG NULL
-#define XEMU_VK_FAST_PATHS_LABEL_BG NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_BG NULL
-#define OPTION_VAL_ALL_BG NULL
-#define OPTION_VAL_NO_GPL_BG NULL
-#define OPTION_VAL_NO_DYN_BG NULL
-#define OPTION_VAL_NONE_BG NULL
-#define XEMU_VK_RENDERER_QUEUE_LABEL_BG NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_BG NULL
-#define OPTION_VAL_OWN_BG NULL
-#define OPTION_VAL_FRONTEND_BG NULL
+#define XEMU_DISPLAY_SYNC_LABEL_BG NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_BG NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_BG NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_BG NULL
 #define XEMU_VK_LOST_REPORT_LABEL_BG NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_BG NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_BG NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_BG NULL
 #define XEMU_FOG_CARRY_LABEL_BG NULL
 #define XEMU_FOG_CARRY_INFO_0_BG NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_BG NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_BG NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_BG NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_BG NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_BG NULL
@@ -3419,6 +3358,50 @@ struct retro_core_option_v2_category option_cats_bg[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_bg[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_BG,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_BG,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_BG },
+            { "direct",     OPTION_VAL_DIRECT_BG },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_BG,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_BG,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_BG,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_BG,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_BG,
@@ -3443,6 +3426,7 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_BG },
+            { "udp",      OPTION_VAL_UDP_BG },
             { NULL, NULL },
         },
         "disabled"
@@ -3519,6 +3503,25 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_BG,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_BG,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_BG },
+            { "all",      OPTION_VAL_ALL_BG },
+            { "no_gpl",   OPTION_VAL_NO_GPL_BG },
+            { "no_dyn",   OPTION_VAL_NO_DYN_BG },
+            { "none",     OPTION_VAL_NONE_BG },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -3699,26 +3702,6 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_BG,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_BG,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -3864,75 +3847,13 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_BG,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_BG,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_BG,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_BG,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_BG,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_BG,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_BG,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_BG },
-            { "all",      OPTION_VAL_ALL_BG },
-            { "no_gpl",   OPTION_VAL_NO_GPL_BG },
-            { "no_dyn",   OPTION_VAL_NO_DYN_BG },
-            { "none",     OPTION_VAL_NONE_BG },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_BG,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_BG,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_BG },
-            { "frontend", OPTION_VAL_FRONTEND_BG },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_BG,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_BG,
+        XEMU_DISPLAY_SYNC_INFO_0_BG,
         NULL,
         "debug",
         {
@@ -3942,13 +3863,28 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_BG,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_BG,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_BG,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_BG,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_BG,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_BG,
         NULL,
         "debug",
         {
@@ -3973,22 +3909,6 @@ struct retro_core_option_v2_definition option_defs_bg[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_BG,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_BG,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -4267,13 +4187,22 @@ struct retro_core_options_v2 options_bg = {
 #define CATEGORY_CONTROLS_INFO_0_CA "Vibració i zones mortes de les palanques, per jugador."
 #define CATEGORY_CHIHIRO_LABEL_CA NULL
 #define CATEGORY_CHIHIRO_INFO_0_CA "Els jocs d'arcade per a Sega Chihiro: joc lliure, la punteria en els jocs de trets i la retroalimentació de força en els jocs de curses."
+#define XEMU_CPU_CORE_LABEL_CA NULL
+#define XEMU_CPU_CORE_INFO_0_CA NULL
+#define OPTION_VAL_RECOMPILER_CA NULL
+#define OPTION_VAL_DIRECT_CA NULL
+#define XEMU_CPU_BOOST_LABEL_CA "Accelerar el xip (Cal reiniciar)"
+#define XEMU_CPU_BOOST_INFO_0_CA "Camins més ràpids per a la CPU convidada i el processador d'àudio: SSE natiu i una memòria cau de salts més àmplia. Desactiveu-ho si un joc presenta problemes. S'aplica en iniciar el contingut."
+#define XEMU_HARD_FPU_LABEL_CA "Emulació del maquinari FPU (Cal reiniciar)"
+#define XEMU_HARD_FPU_INFO_0_CA "Fes servir l'emulació x87 per amfitrió FPU. Més ràpid però pot tenir imprecisions. Té efecte quan inicia el contingut."
 #define XEMU_MEMORY_LABEL_CA "Memòria del sistema (MB)"
 #define XEMU_MEMORY_INFO_0_CA "Quantitat de memòria RAM del sistema de l'Xbox. 64 MB és l'estàndard; els kits de depuració (debug kits) utilitzen 128 MB. Una Sega Chihiro sempre té 128 MB, independentment del que indiqui això."
 #define OPTION_VAL_64_CA NULL
 #define OPTION_VAL_128_CA NULL
 #define XEMU_NETWORK_BACKEND_LABEL_CA "Backend de xarxa"
-#define XEMU_NETWORK_BACKEND_INFO_0_CA "Habilita el suport de xarxa per a jocs d'Xbox amb funcionalitats LAN/System Link. El sistema NAT proporciona connectivitat bàsica."
+#define XEMU_NETWORK_BACKEND_INFO_0_CA NULL
 #define OPTION_VAL_NAT_CA NULL
+#define OPTION_VAL_UDP_CA NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_CA "Omet animació d'inici"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_CA "Omet l'animació inicial de Xbox."
 #define XEMU_LANGUAGE_LABEL_CA "Idioma del sistema"
@@ -4294,6 +4223,12 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_RENDERER_INFO_0_CA "El motor de renderització utilitzat per dibuixar la GPU emulada. Vulkan és l'opció predeterminada; OpenGL és l'alternativa per als controladors en què Vulkan no funciona correctament. Els canvis s'apliquen després de reiniciar RetroArch. Android utilitza sempre Vulkan, mentre que macOS utilitza sempre OpenGL."
 #define OPTION_VAL_VULKAN_CA NULL
 #define OPTION_VAL_OPENGL_CA NULL
+#define XEMU_VK_FAST_PATHS_LABEL_CA "Rutes ràpides de Vulkan (Cal reiniciar)"
+#define XEMU_VK_FAST_PATHS_INFO_0_CA "Actualment només s'ha confirmat que funciona amb targetes gràfiques Nvidia, però no funciona amb AMD. Afecta la velocitat de compilació de shaders a Vulkan. \"Tot\" és el més ràpid però pot fer que alguns jocs es facin fallar. \"Auto\" és Cap a les targetes gràfiques AMD i Tot a les altres."
+#define OPTION_VAL_ALL_CA "Tots"
+#define OPTION_VAL_NO_GPL_CA "No hi ha llibreries de pipeline"
+#define OPTION_VAL_NO_DYN_CA "Sense estats dinàmics"
+#define OPTION_VAL_NONE_CA "Cap"
 #define XEMU_ASYNC_PIPELINES_LABEL_CA "Pipelines asíncrones (Vulkan)"
 #define XEMU_ASYNC_PIPELINES_INFO_0_CA "Els dibuixos els shaders o pipelines dels quals encara s'estan compilant s'ometen en comptes d'esperar-los. Elimina la majoria dels entrebancs inicials, els objectes apareixen una mica més tard. En el primer inici d'una partida, alguna cosa que només dibuixa una vegada pot quedar-se sense o incorrecta; a partir del següent inici, el que s'ha compilat abans s'utilitza alhora. Necessita les biblioteques de pipelines de Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_CA "Relació d'aspecte del sistema (Cal reiniciar)"
@@ -4303,7 +4238,7 @@ struct retro_core_options_v2 options_bg = {
 #define OPTION_VAL_LETTERBOX_CA "Format bústia"
 #define XEMU_ASPECT_RATIO_LABEL_CA "Relació d'aspecte del nucli"
 #define XEMU_ASPECT_RATIO_INFO_0_CA "La forma en què es mostra la imatge. El més recomanable és deixar-ho en «Auto», ja que s'adapta al joc: 16:9 quan la consola està configurada en pantalla panoràmica (a la configuració del sistema o al menú principal) i el joc es renderitza en 16:9, o bé quan s'aplica un pedaç per a pantalla panoràmica (que inclou termes com «Widescreen» o «16-9» al nom); en cas contrari —o si es tracta d'una placa Chihiro—, s'utilitza el format 4:3. L'opció 16:9 estira un joc en format 4:3 per adaptar-lo a una pantalla panoràmica."
-#define XEMU_OVERSCAN_CROP_LABEL_CA "Retallar sobreescombrat vertical"
+#define XEMU_OVERSCAN_CROP_LABEL_CA "Retallar el sobreescaneig"
 #define XEMU_OVERSCAN_CROP_INFO_0_CA "Alguns jocs generen una imatge de 448 línies dins de les 480 línies de l'Xbox, amb bandes negres a la part superior i inferior; d'altres en mostren una de més estreta, amb bandes als laterals. El sistema retalla automàticament les bandes dels jocs inclosos a la llista corresponent del nucli i expandeix la resta per ocupar tota la pantalla, tot mantenint la relació d'aspecte."
 #define XEMU_SURFACE_SCALE_LABEL_CA "Escala de resolució interna (Cal reiniciar)"
 #define XEMU_SURFACE_SCALE_INFO_0_CA "Escala la resolució interna de renderització. Valors alts poden millorar la qualitat per reduir el rendiment."
@@ -4333,8 +4268,6 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_AUDIO_THREAD_INFO_0_CA "Passa el so al fil d'àudio de RetroArch mentre l'APU el mescla, mentre el reprodueix de manera independent, en comptes de fer-ho amb un fotograma per fotograma: el so continua mentre els fotogrames s'aturen, com mentre els shaders compilen. Les compilacions de RetroArch anteriors al novembre del 2026 alenteixen el seu menú amb aquest valor quan la velocitat de fotogrames del menú (limitació de fotogrames) és la velocitat de visualització; allà, configureu-la a la velocitat de contingut."
 #define XEMU_USE_DSP_LABEL_CA "Emulació de APU DSP"
 #define XEMU_USE_DSP_INFO_0_CA "Emula el DSP de l'APU, que reprodueix els efectes dels jocs, la reverberació i gran part de la música: sense això, el so resulta pla. Té efecte immediatament."
-#define XEMU_DSP_JIT_LABEL_CA NULL
-#define XEMU_DSP_JIT_INFO_0_CA "Executa els programes de l'emulació del DSP de l'APU com a codi compilat en lloc d'interpretar-los; és més ràpid, com el JIT del DSP en la versió autònoma. Només té efecte si l'emulació del DSP de l'APU està activada. S'aplica en iniciar el contingut."
 #define XEMU_HRTF_LABEL_CA NULL
 #define XEMU_HRTF_INFO_0_CA "Situa les veus 3D dels jocs que les utilitzen mitjançant funcions de transferència relacionades amb el cap —tal com es fa a la consola—, tant per a auriculars com per a altaveus estèreo."
 #define XEMU_VP_WORKERS_LABEL_CA "Fils del processador de veu (Cal reiniciar)"
@@ -4355,28 +4288,14 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_PROF_PACING_INFO_0_CA "Amb el perfilador activat, el nucli registra el moment de cada fotograma que el joc genera i de cada fotograma que lliura a RetroArch; també indica quants fotogrames nous del joc conté cadascun, quan va començar la seva execució i quant de temps va esperar el joc i el renderitzador. El fitxer de perfilat inclou els histogrames dels intervals, els intervals més llargs i el registre de cada fotograma. Consulteu la informació sobre el moment en què s'activa el perfilador."
 #define XEMU_PROF_HDD_LABEL_CA "Perfil: Memòria cau del joc"
 #define XEMU_PROF_HDD_INFO_0_CA "El fitxer de perfil acaba indicant què ha fet el joc amb les seves particions de memòria cau X, Y i Z durant l'execució (expressat en MB per a cadascuna): lectures, lectures en què la imatge de la memòria cau no conté res (mai no s'hi ha escrit, com passa quan un joc no troba la memòria cau que havia escrit anteriorment), escriptures i operacions de posada a zero."
-#define XEMU_CPU_BOOST_LABEL_CA "Accelerar el xip (Cal reiniciar)"
-#define XEMU_CPU_BOOST_INFO_0_CA "Camins més ràpids per a la CPU convidada i el processador d'àudio: SSE natiu i una memòria cau de salts més àmplia. Desactiveu-ho si un joc presenta problemes. S'aplica en iniciar el contingut."
-#define XEMU_HARD_FPU_LABEL_CA "Emulació del maquinari FPU (Cal reiniciar)"
-#define XEMU_HARD_FPU_INFO_0_CA "Fes servir l'emulació x87 per amfitrió FPU. Més ràpid però pot tenir imprecisions. Té efecte quan inicia el contingut."
-#define XEMU_VK_FAST_PATHS_LABEL_CA "Rutes ràpides de Vulkan (Cal reiniciar)"
-#define XEMU_VK_FAST_PATHS_INFO_0_CA "Actualment només s'ha confirmat que funciona amb targetes gràfiques Nvidia, però no funciona amb AMD. Afecta la velocitat de compilació de shaders a Vulkan. \"Tot\" és el més ràpid però pot fer que alguns jocs es facin fallar. \"Auto\" és Cap a les targetes gràfiques AMD i Tot a les altres."
-#define OPTION_VAL_ALL_CA "Tots"
-#define OPTION_VAL_NO_GPL_CA "No hi ha llibreries de pipeline"
-#define OPTION_VAL_NO_DYN_CA "Sense estats dinàmics"
-#define OPTION_VAL_NONE_CA "Cap"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_CA "Vulkan: Cua de renderització (Cal reiniciar)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_CA "Indica on envia la feina a la GPU el motor de renderització, en el cas que la GPU disposi d'una segona cua dins de la família de cues de RetroArch. L'opció «Own» utilitza aquesta segona cua, de manera que el motor de renderització no ha d'esperar mentre RetroArch realitza la presentació. L'opció «RetroArch's» comparteix la cua de RetroArch; s'utilitza per a eines de captura de fotogrames (com ara RenderDoc) que potser no admeten l'ús de dues cues. Aquesta configuració s'aplica en iniciar el contingut."
-#define OPTION_VAL_OWN_CA "Propi"
-#define OPTION_VAL_FRONTEND_CA NULL
+#define XEMU_DISPLAY_SYNC_LABEL_CA NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_CA NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_CA "Vulkan: Cua de renderització (Cal reiniciar)"
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_CA "Desactivat: quan la GPU disposa d'una segona cua dins de la família de cues de RetroArch, el renderitzador hi envia la seva tasca; així, no cal esperar mentre RetroArch realitza la presentació. Activat: s'utilitza la mateixa cua que empra RetroArch; això és necessari per a eines de captura de fotogrames (com ara RenderDoc) que podrien no ser compatibles amb l'ús de dues cues. L'opció s'aplica en iniciar el contingut."
 #define XEMU_VK_LOST_REPORT_LABEL_CA "Vulkan: Informe de dispositiu perdut (Cal reiniciar)"
 #define XEMU_VK_LOST_REPORT_INFO_0_CA "Quan es perd la GPU (VK_ERROR_DEVICE_LOST), escriu a system/xemu/xemu_device_lost.txt: la crida que ha fallat, els darrers enviaments i la feina que estava fent la GPU quan es va perdre. El renderitzador marca cada pas de dibuix, esborrat, càrrega, conversió i renderització a la memòria de la GPU (marcadors de memòria intermèdia d'AMD, punts de control d'Nvidia) i afegeix la descripció de l'error del controlador on n'hi ha. Alenteix una mica la renderització. Es pren quan s'inicia el contingut."
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CA "Omet les etapes de textura inactives"
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CA "Les textures de les etapes que el *pixel shader* del joc ha desactivat no es vinculen. Vincular-ne una pot fer que l'emulador copiï a la memòria convidada una textura que se superposa a un element acabat de renderitzar, i que després esperi la GPU —cosa que el Carve fa pràcticament en cada operació de dibuix—, fet que permet passar d'uns 20-30 fps a 50-65 fps (sense límit). L'efecte és immediat."
 #define XEMU_FOG_CARRY_LABEL_CA "Arrossegament de boira"
-#define XEMU_FOG_CARRY_INFO_0_CA NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_CA "Copia només els vèrtexs dibuixats"
-#define XEMU_VK_REMAP_RANGE_INFO_0_CA "Vulkan: atributs de vèrtex que la GPU no pot llegir, ja que es reempaqueten en un buffer per a cada operació de dibuix. Si està activat, només es copien i s'assigna espai als vèrtexs compresos entre l'índex més baix i el més alt de l'operació de dibuix; si està desactivat, es processen tots els vèrtexs des del primer, tal com es feia abans. En el cas de Driv3r, es va passar d'uns 22 a 52 fps. Els canvis s'apliquen a l'instant."
+#define XEMU_FOG_CARRY_INFO_0_CA "El valor de boira que deixa un programa de vèrtexs es manté per a la següent operació de dibuix, tal com passa a la Xbox. Només uns quants jocs ho necessiten (el color de les ombres a *Blade II*, i els títols *FIFA* i *Madden*); això implica executar cada programa de vèrtexs a la CPU després de cada operació de dibuix, la qual cosa penalitza la velocitat en jocs que en requereixen moltes (com ara *PGR*). L'opció «Auto» l'activa per als jocs que se sap que ho necessiten, mentre que «On» l'activa per a tots els jocs. Té efecte immediatament."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CA "Desplaçament de mig píxel"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_CA "Amb una escala de resolució interna superior a 1x, els vèrtexs de les primitives 2D planes (interfície d'usuari, menús, imatges a pantalla completa i passades) que el joc situa a mig píxel es desplacen de manera que les seves vores cobreixin els mateixos píxels que cobririen a 1x: així s'eviten juntures fines, buits o línies duplicades en barres, bandes negres i imatges alineades amb la pantalla. La textura es manté al seu lloc. Canviar aquest paràmetre comporta la compilació de nous *shaders*."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_CA "Mostreig 2D nadiu"
@@ -4473,6 +4392,50 @@ struct retro_core_option_v2_category option_cats_ca[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_ca[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_CA,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_CA,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_CA },
+            { "direct",     OPTION_VAL_DIRECT_CA },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_CA,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_CA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_CA,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_CA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_CA,
@@ -4497,6 +4460,7 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_CA },
+            { "udp",      OPTION_VAL_UDP_CA },
             { NULL, NULL },
         },
         "disabled"
@@ -4573,6 +4537,25 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_CA,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_CA,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_CA },
+            { "all",      OPTION_VAL_ALL_CA },
+            { "no_gpl",   OPTION_VAL_NO_GPL_CA },
+            { "no_dyn",   OPTION_VAL_NO_DYN_CA },
+            { "none",     OPTION_VAL_NONE_CA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -4753,26 +4736,6 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_CA,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_CA,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -4918,75 +4881,13 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_CA,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_CA,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_CA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_CA,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_CA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_CA,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_CA,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_CA },
-            { "all",      OPTION_VAL_ALL_CA },
-            { "no_gpl",   OPTION_VAL_NO_GPL_CA },
-            { "no_dyn",   OPTION_VAL_NO_DYN_CA },
-            { "none",     OPTION_VAL_NONE_CA },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_CA,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_CA,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_CA },
-            { "frontend", OPTION_VAL_FRONTEND_CA },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_CA,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_CA,
+        XEMU_DISPLAY_SYNC_INFO_0_CA,
         NULL,
         "debug",
         {
@@ -4996,13 +4897,28 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_CA,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_CA,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CA,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_CA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_CA,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_CA,
         NULL,
         "debug",
         {
@@ -5027,22 +4943,6 @@ struct retro_core_option_v2_definition option_defs_ca[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_CA,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_CA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -5321,13 +5221,22 @@ struct retro_core_options_v2 options_ca = {
 #define CATEGORY_CONTROLS_INFO_0_CHS NULL
 #define CATEGORY_CHIHIRO_LABEL_CHS "世嘉 Chihiro 基板"
 #define CATEGORY_CHIHIRO_INFO_0_CHS "世嘉 Chihiro 街机游戏相关设置：包含免费游玩、光枪游戏的瞄准方式以及赛车游戏的力反馈调节。"
+#define XEMU_CPU_CORE_LABEL_CHS NULL
+#define XEMU_CPU_CORE_INFO_0_CHS NULL
+#define OPTION_VAL_RECOMPILER_CHS NULL
+#define OPTION_VAL_DIRECT_CHS NULL
+#define XEMU_CPU_BOOST_LABEL_CHS NULL
+#define XEMU_CPU_BOOST_INFO_0_CHS NULL
+#define XEMU_HARD_FPU_LABEL_CHS NULL
+#define XEMU_HARD_FPU_INFO_0_CHS NULL
 #define XEMU_MEMORY_LABEL_CHS "系统内存 (MB)"
 #define XEMU_MEMORY_INFO_0_CHS NULL
 #define OPTION_VAL_64_CHS NULL
 #define OPTION_VAL_128_CHS NULL
 #define XEMU_NETWORK_BACKEND_LABEL_CHS "网络后端"
-#define XEMU_NETWORK_BACKEND_INFO_0_CHS "为支持局域网/系统联机 (System Link) 功能的 Xbox 游戏启用网络支持。NAT 后端提供基础连接能力。"
+#define XEMU_NETWORK_BACKEND_INFO_0_CHS NULL
 #define OPTION_VAL_NAT_CHS NULL
+#define OPTION_VAL_UDP_CHS NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_CHS "跳过启动动画"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_CHS "跳过 Xbox 开机动画。"
 #define XEMU_LANGUAGE_LABEL_CHS "系统语言"
@@ -5348,6 +5257,12 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_RENDERER_INFO_0_CHS "用于绘制模拟 GPU 的渲染器。默认为 Vulkan；当驱动程序无法正常运行 Vulkan 时可回退使用 OpenGL。在重启 RetroArch 后生效。Android 始终使用 Vulkan，macOS 始终使用 OpenGL。"
 #define OPTION_VAL_VULKAN_CHS NULL
 #define OPTION_VAL_OPENGL_CHS NULL
+#define XEMU_VK_FAST_PATHS_LABEL_CHS "Vulkan 快速路径 (需重启)"
+#define XEMU_VK_FAST_PATHS_INFO_0_CHS "目前仅确认可在英伟达显卡上正常使用，在AMD显卡上会出现异常。该设置会影响Vulkan的着色器编译速度。选择“全部”时速度最快，但可能导致部分游戏崩溃。对于AMD显卡，“自动”等效为“无”；其他显卡则等效为“全部”。"
+#define OPTION_VAL_ALL_CHS "全部"
+#define OPTION_VAL_NO_GPL_CHS "禁用管线库"
+#define OPTION_VAL_NO_DYN_CHS "禁用动态状态"
+#define OPTION_VAL_NONE_CHS "无"
 #define XEMU_ASYNC_PIPELINES_LABEL_CHS NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_CHS NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CHS NULL
@@ -5357,7 +5272,7 @@ struct retro_core_options_v2 options_ca = {
 #define OPTION_VAL_LETTERBOX_CHS NULL
 #define XEMU_ASPECT_RATIO_LABEL_CHS "核心宽高比"
 #define XEMU_ASPECT_RATIO_INFO_0_CHS NULL
-#define XEMU_OVERSCAN_CROP_LABEL_CHS "裁剪垂直过扫描"
+#define XEMU_OVERSCAN_CROP_LABEL_CHS "裁剪过扫描"
 #define XEMU_OVERSCAN_CROP_INFO_0_CHS NULL
 #define XEMU_SURFACE_SCALE_LABEL_CHS NULL
 #define XEMU_SURFACE_SCALE_INFO_0_CHS "缩放内部渲染分辨率。较高的数值可提升画质，但会降低运行性能。"
@@ -5387,8 +5302,6 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_AUDIO_THREAD_INFO_0_CHS NULL
 #define XEMU_USE_DSP_LABEL_CHS NULL
 #define XEMU_USE_DSP_INFO_0_CHS NULL
-#define XEMU_DSP_JIT_LABEL_CHS NULL
-#define XEMU_DSP_JIT_INFO_0_CHS NULL
 #define XEMU_HRTF_LABEL_CHS NULL
 #define XEMU_HRTF_INFO_0_CHS NULL
 #define XEMU_VP_WORKERS_LABEL_CHS NULL
@@ -5409,28 +5322,14 @@ struct retro_core_options_v2 options_ca = {
 #define XEMU_PROF_PACING_INFO_0_CHS NULL
 #define XEMU_PROF_HDD_LABEL_CHS NULL
 #define XEMU_PROF_HDD_INFO_0_CHS NULL
-#define XEMU_CPU_BOOST_LABEL_CHS NULL
-#define XEMU_CPU_BOOST_INFO_0_CHS NULL
-#define XEMU_HARD_FPU_LABEL_CHS NULL
-#define XEMU_HARD_FPU_INFO_0_CHS NULL
-#define XEMU_VK_FAST_PATHS_LABEL_CHS "Vulkan 快速路径 (需重启)"
-#define XEMU_VK_FAST_PATHS_INFO_0_CHS "目前仅确认可在英伟达显卡上正常使用，在AMD显卡上会出现异常。该设置会影响Vulkan的着色器编译速度。选择“全部”时速度最快，但可能导致部分游戏崩溃。对于AMD显卡，“自动”等效为“无”；其他显卡则等效为“全部”。"
-#define OPTION_VAL_ALL_CHS "全部"
-#define OPTION_VAL_NO_GPL_CHS "禁用管线库"
-#define OPTION_VAL_NO_DYN_CHS "禁用动态状态"
-#define OPTION_VAL_NONE_CHS "无"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_CHS NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_CHS NULL
-#define OPTION_VAL_OWN_CHS NULL
-#define OPTION_VAL_FRONTEND_CHS NULL
+#define XEMU_DISPLAY_SYNC_LABEL_CHS NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_CHS NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_CHS NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_CHS NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CHS NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CHS NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CHS NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHS NULL
 #define XEMU_FOG_CARRY_LABEL_CHS NULL
 #define XEMU_FOG_CARRY_INFO_0_CHS NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_CHS NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_CHS NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CHS "半像素偏移值"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_CHS NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_CHS NULL
@@ -5527,6 +5426,50 @@ struct retro_core_option_v2_category option_cats_chs[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_chs[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_CHS,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_CHS,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_CHS },
+            { "direct",     OPTION_VAL_DIRECT_CHS },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_CHS,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_CHS,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_CHS,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_CHS,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_CHS,
@@ -5551,6 +5494,7 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_CHS },
+            { "udp",      OPTION_VAL_UDP_CHS },
             { NULL, NULL },
         },
         "disabled"
@@ -5627,6 +5571,25 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_CHS,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_CHS,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_CHS },
+            { "all",      OPTION_VAL_ALL_CHS },
+            { "no_gpl",   OPTION_VAL_NO_GPL_CHS },
+            { "no_dyn",   OPTION_VAL_NO_DYN_CHS },
+            { "none",     OPTION_VAL_NONE_CHS },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -5807,26 +5770,6 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_CHS,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_CHS,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -5972,75 +5915,13 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_CHS,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_CHS,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_CHS,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_CHS,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_CHS,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_CHS,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_CHS,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_CHS },
-            { "all",      OPTION_VAL_ALL_CHS },
-            { "no_gpl",   OPTION_VAL_NO_GPL_CHS },
-            { "no_dyn",   OPTION_VAL_NO_DYN_CHS },
-            { "none",     OPTION_VAL_NONE_CHS },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_CHS,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_CHS,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_CHS },
-            { "frontend", OPTION_VAL_FRONTEND_CHS },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_CHS,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_CHS,
+        XEMU_DISPLAY_SYNC_INFO_0_CHS,
         NULL,
         "debug",
         {
@@ -6050,13 +5931,28 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_CHS,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_CHS,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHS,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_CHS,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_CHS,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_CHS,
         NULL,
         "debug",
         {
@@ -6081,22 +5977,6 @@ struct retro_core_option_v2_definition option_defs_chs[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_CHS,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_CHS,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -6375,6 +6255,14 @@ struct retro_core_options_v2 options_chs = {
 #define CATEGORY_CONTROLS_INFO_0_CHT NULL
 #define CATEGORY_CHIHIRO_LABEL_CHT NULL
 #define CATEGORY_CHIHIRO_INFO_0_CHT NULL
+#define XEMU_CPU_CORE_LABEL_CHT NULL
+#define XEMU_CPU_CORE_INFO_0_CHT NULL
+#define OPTION_VAL_RECOMPILER_CHT NULL
+#define OPTION_VAL_DIRECT_CHT NULL
+#define XEMU_CPU_BOOST_LABEL_CHT NULL
+#define XEMU_CPU_BOOST_INFO_0_CHT NULL
+#define XEMU_HARD_FPU_LABEL_CHT NULL
+#define XEMU_HARD_FPU_INFO_0_CHT NULL
 #define XEMU_MEMORY_LABEL_CHT NULL
 #define XEMU_MEMORY_INFO_0_CHT NULL
 #define OPTION_VAL_64_CHT NULL
@@ -6382,6 +6270,7 @@ struct retro_core_options_v2 options_chs = {
 #define XEMU_NETWORK_BACKEND_LABEL_CHT NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_CHT NULL
 #define OPTION_VAL_NAT_CHT NULL
+#define OPTION_VAL_UDP_CHT NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_CHT NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_CHT NULL
 #define XEMU_LANGUAGE_LABEL_CHT NULL
@@ -6402,6 +6291,12 @@ struct retro_core_options_v2 options_chs = {
 #define XEMU_RENDERER_INFO_0_CHT NULL
 #define OPTION_VAL_VULKAN_CHT NULL
 #define OPTION_VAL_OPENGL_CHT NULL
+#define XEMU_VK_FAST_PATHS_LABEL_CHT NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_CHT NULL
+#define OPTION_VAL_ALL_CHT "全部"
+#define OPTION_VAL_NO_GPL_CHT NULL
+#define OPTION_VAL_NO_DYN_CHT NULL
+#define OPTION_VAL_NONE_CHT "無"
 #define XEMU_ASYNC_PIPELINES_LABEL_CHT NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_CHT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CHT NULL
@@ -6411,7 +6306,7 @@ struct retro_core_options_v2 options_chs = {
 #define OPTION_VAL_LETTERBOX_CHT NULL
 #define XEMU_ASPECT_RATIO_LABEL_CHT NULL
 #define XEMU_ASPECT_RATIO_INFO_0_CHT NULL
-#define XEMU_OVERSCAN_CROP_LABEL_CHT "裁剪垂直過度掃描"
+#define XEMU_OVERSCAN_CROP_LABEL_CHT "裁剪過度掃描"
 #define XEMU_OVERSCAN_CROP_INFO_0_CHT NULL
 #define XEMU_SURFACE_SCALE_LABEL_CHT NULL
 #define XEMU_SURFACE_SCALE_INFO_0_CHT NULL
@@ -6441,8 +6336,6 @@ struct retro_core_options_v2 options_chs = {
 #define XEMU_AUDIO_THREAD_INFO_0_CHT NULL
 #define XEMU_USE_DSP_LABEL_CHT NULL
 #define XEMU_USE_DSP_INFO_0_CHT NULL
-#define XEMU_DSP_JIT_LABEL_CHT NULL
-#define XEMU_DSP_JIT_INFO_0_CHT NULL
 #define XEMU_HRTF_LABEL_CHT NULL
 #define XEMU_HRTF_INFO_0_CHT NULL
 #define XEMU_VP_WORKERS_LABEL_CHT NULL
@@ -6463,28 +6356,14 @@ struct retro_core_options_v2 options_chs = {
 #define XEMU_PROF_PACING_INFO_0_CHT NULL
 #define XEMU_PROF_HDD_LABEL_CHT NULL
 #define XEMU_PROF_HDD_INFO_0_CHT NULL
-#define XEMU_CPU_BOOST_LABEL_CHT NULL
-#define XEMU_CPU_BOOST_INFO_0_CHT NULL
-#define XEMU_HARD_FPU_LABEL_CHT NULL
-#define XEMU_HARD_FPU_INFO_0_CHT NULL
-#define XEMU_VK_FAST_PATHS_LABEL_CHT NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_CHT NULL
-#define OPTION_VAL_ALL_CHT "全部"
-#define OPTION_VAL_NO_GPL_CHT NULL
-#define OPTION_VAL_NO_DYN_CHT NULL
-#define OPTION_VAL_NONE_CHT "無"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_CHT NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_CHT NULL
-#define OPTION_VAL_OWN_CHT NULL
-#define OPTION_VAL_FRONTEND_CHT NULL
+#define XEMU_DISPLAY_SYNC_LABEL_CHT NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_CHT NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_CHT NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_CHT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CHT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CHT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CHT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHT NULL
 #define XEMU_FOG_CARRY_LABEL_CHT NULL
 #define XEMU_FOG_CARRY_INFO_0_CHT NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_CHT NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_CHT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CHT NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_CHT NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_CHT NULL
@@ -6581,6 +6460,50 @@ struct retro_core_option_v2_category option_cats_cht[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_cht[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_CHT,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_CHT,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_CHT },
+            { "direct",     OPTION_VAL_DIRECT_CHT },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_CHT,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_CHT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_CHT,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_CHT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_CHT,
@@ -6605,6 +6528,7 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_CHT },
+            { "udp",      OPTION_VAL_UDP_CHT },
             { NULL, NULL },
         },
         "disabled"
@@ -6681,6 +6605,25 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_CHT,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_CHT,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_CHT },
+            { "all",      OPTION_VAL_ALL_CHT },
+            { "no_gpl",   OPTION_VAL_NO_GPL_CHT },
+            { "no_dyn",   OPTION_VAL_NO_DYN_CHT },
+            { "none",     OPTION_VAL_NONE_CHT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -6861,26 +6804,6 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_CHT,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_CHT,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -7026,75 +6949,13 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_CHT,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_CHT,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_CHT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_CHT,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_CHT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_CHT,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_CHT,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_CHT },
-            { "all",      OPTION_VAL_ALL_CHT },
-            { "no_gpl",   OPTION_VAL_NO_GPL_CHT },
-            { "no_dyn",   OPTION_VAL_NO_DYN_CHT },
-            { "none",     OPTION_VAL_NONE_CHT },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_CHT,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_CHT,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_CHT },
-            { "frontend", OPTION_VAL_FRONTEND_CHT },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_CHT,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_CHT,
+        XEMU_DISPLAY_SYNC_INFO_0_CHT,
         NULL,
         "debug",
         {
@@ -7104,13 +6965,28 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_CHT,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_CHT,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CHT,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_CHT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_CHT,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_CHT,
         NULL,
         "debug",
         {
@@ -7135,22 +7011,6 @@ struct retro_core_option_v2_definition option_defs_cht[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_CHT,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_CHT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -7429,6 +7289,14 @@ struct retro_core_options_v2 options_cht = {
 #define CATEGORY_CONTROLS_INFO_0_CS NULL
 #define CATEGORY_CHIHIRO_LABEL_CS NULL
 #define CATEGORY_CHIHIRO_INFO_0_CS NULL
+#define XEMU_CPU_CORE_LABEL_CS NULL
+#define XEMU_CPU_CORE_INFO_0_CS NULL
+#define OPTION_VAL_RECOMPILER_CS NULL
+#define OPTION_VAL_DIRECT_CS NULL
+#define XEMU_CPU_BOOST_LABEL_CS NULL
+#define XEMU_CPU_BOOST_INFO_0_CS NULL
+#define XEMU_HARD_FPU_LABEL_CS NULL
+#define XEMU_HARD_FPU_INFO_0_CS NULL
 #define XEMU_MEMORY_LABEL_CS NULL
 #define XEMU_MEMORY_INFO_0_CS NULL
 #define OPTION_VAL_64_CS NULL
@@ -7436,6 +7304,7 @@ struct retro_core_options_v2 options_cht = {
 #define XEMU_NETWORK_BACKEND_LABEL_CS NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_CS NULL
 #define OPTION_VAL_NAT_CS NULL
+#define OPTION_VAL_UDP_CS NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_CS NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_CS NULL
 #define XEMU_LANGUAGE_LABEL_CS NULL
@@ -7456,6 +7325,12 @@ struct retro_core_options_v2 options_cht = {
 #define XEMU_RENDERER_INFO_0_CS NULL
 #define OPTION_VAL_VULKAN_CS NULL
 #define OPTION_VAL_OPENGL_CS NULL
+#define XEMU_VK_FAST_PATHS_LABEL_CS NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_CS NULL
+#define OPTION_VAL_ALL_CS "Vše"
+#define OPTION_VAL_NO_GPL_CS NULL
+#define OPTION_VAL_NO_DYN_CS NULL
+#define OPTION_VAL_NONE_CS "Žádné"
 #define XEMU_ASYNC_PIPELINES_LABEL_CS NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_CS NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CS NULL
@@ -7465,7 +7340,7 @@ struct retro_core_options_v2 options_cht = {
 #define OPTION_VAL_LETTERBOX_CS NULL
 #define XEMU_ASPECT_RATIO_LABEL_CS "Poměr Stran Jádra"
 #define XEMU_ASPECT_RATIO_INFO_0_CS NULL
-#define XEMU_OVERSCAN_CROP_LABEL_CS "Oříznutí Vertikálního Přesahu"
+#define XEMU_OVERSCAN_CROP_LABEL_CS "Overscan Oříznutí"
 #define XEMU_OVERSCAN_CROP_INFO_0_CS NULL
 #define XEMU_SURFACE_SCALE_LABEL_CS NULL
 #define XEMU_SURFACE_SCALE_INFO_0_CS NULL
@@ -7495,8 +7370,6 @@ struct retro_core_options_v2 options_cht = {
 #define XEMU_AUDIO_THREAD_INFO_0_CS NULL
 #define XEMU_USE_DSP_LABEL_CS NULL
 #define XEMU_USE_DSP_INFO_0_CS NULL
-#define XEMU_DSP_JIT_LABEL_CS NULL
-#define XEMU_DSP_JIT_INFO_0_CS NULL
 #define XEMU_HRTF_LABEL_CS NULL
 #define XEMU_HRTF_INFO_0_CS NULL
 #define XEMU_VP_WORKERS_LABEL_CS NULL
@@ -7517,28 +7390,14 @@ struct retro_core_options_v2 options_cht = {
 #define XEMU_PROF_PACING_INFO_0_CS NULL
 #define XEMU_PROF_HDD_LABEL_CS NULL
 #define XEMU_PROF_HDD_INFO_0_CS NULL
-#define XEMU_CPU_BOOST_LABEL_CS NULL
-#define XEMU_CPU_BOOST_INFO_0_CS NULL
-#define XEMU_HARD_FPU_LABEL_CS NULL
-#define XEMU_HARD_FPU_INFO_0_CS NULL
-#define XEMU_VK_FAST_PATHS_LABEL_CS NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_CS NULL
-#define OPTION_VAL_ALL_CS "Vše"
-#define OPTION_VAL_NO_GPL_CS NULL
-#define OPTION_VAL_NO_DYN_CS NULL
-#define OPTION_VAL_NONE_CS "Žádné"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_CS NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_CS NULL
-#define OPTION_VAL_OWN_CS NULL
-#define OPTION_VAL_FRONTEND_CS NULL
+#define XEMU_DISPLAY_SYNC_LABEL_CS NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_CS NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_CS NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_CS NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CS NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CS NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CS NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CS NULL
 #define XEMU_FOG_CARRY_LABEL_CS NULL
 #define XEMU_FOG_CARRY_INFO_0_CS NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_CS NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_CS NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CS NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_CS NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_CS NULL
@@ -7635,6 +7494,50 @@ struct retro_core_option_v2_category option_cats_cs[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_cs[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_CS,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_CS,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_CS },
+            { "direct",     OPTION_VAL_DIRECT_CS },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_CS,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_CS,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_CS,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_CS,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_CS,
@@ -7659,6 +7562,7 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_CS },
+            { "udp",      OPTION_VAL_UDP_CS },
             { NULL, NULL },
         },
         "disabled"
@@ -7735,6 +7639,25 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_CS,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_CS,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_CS },
+            { "all",      OPTION_VAL_ALL_CS },
+            { "no_gpl",   OPTION_VAL_NO_GPL_CS },
+            { "no_dyn",   OPTION_VAL_NO_DYN_CS },
+            { "none",     OPTION_VAL_NONE_CS },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -7915,26 +7838,6 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_CS,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_CS,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -8080,75 +7983,13 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_CS,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_CS,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_CS,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_CS,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_CS,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_CS,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_CS,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_CS },
-            { "all",      OPTION_VAL_ALL_CS },
-            { "no_gpl",   OPTION_VAL_NO_GPL_CS },
-            { "no_dyn",   OPTION_VAL_NO_DYN_CS },
-            { "none",     OPTION_VAL_NONE_CS },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_CS,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_CS,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_CS },
-            { "frontend", OPTION_VAL_FRONTEND_CS },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_CS,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_CS,
+        XEMU_DISPLAY_SYNC_INFO_0_CS,
         NULL,
         "debug",
         {
@@ -8158,13 +7999,28 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_CS,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_CS,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CS,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_CS,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_CS,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_CS,
         NULL,
         "debug",
         {
@@ -8189,22 +8045,6 @@ struct retro_core_option_v2_definition option_defs_cs[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_CS,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_CS,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -8483,6 +8323,14 @@ struct retro_core_options_v2 options_cs = {
 #define CATEGORY_CONTROLS_INFO_0_CY NULL
 #define CATEGORY_CHIHIRO_LABEL_CY NULL
 #define CATEGORY_CHIHIRO_INFO_0_CY NULL
+#define XEMU_CPU_CORE_LABEL_CY NULL
+#define XEMU_CPU_CORE_INFO_0_CY NULL
+#define OPTION_VAL_RECOMPILER_CY NULL
+#define OPTION_VAL_DIRECT_CY NULL
+#define XEMU_CPU_BOOST_LABEL_CY NULL
+#define XEMU_CPU_BOOST_INFO_0_CY NULL
+#define XEMU_HARD_FPU_LABEL_CY NULL
+#define XEMU_HARD_FPU_INFO_0_CY NULL
 #define XEMU_MEMORY_LABEL_CY NULL
 #define XEMU_MEMORY_INFO_0_CY NULL
 #define OPTION_VAL_64_CY NULL
@@ -8490,6 +8338,7 @@ struct retro_core_options_v2 options_cs = {
 #define XEMU_NETWORK_BACKEND_LABEL_CY NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_CY NULL
 #define OPTION_VAL_NAT_CY NULL
+#define OPTION_VAL_UDP_CY NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_CY NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_CY NULL
 #define XEMU_LANGUAGE_LABEL_CY NULL
@@ -8510,6 +8359,12 @@ struct retro_core_options_v2 options_cs = {
 #define XEMU_RENDERER_INFO_0_CY NULL
 #define OPTION_VAL_VULKAN_CY NULL
 #define OPTION_VAL_OPENGL_CY NULL
+#define XEMU_VK_FAST_PATHS_LABEL_CY NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_CY NULL
+#define OPTION_VAL_ALL_CY "Popeth"
+#define OPTION_VAL_NO_GPL_CY NULL
+#define OPTION_VAL_NO_DYN_CY NULL
+#define OPTION_VAL_NONE_CY "Dim"
 #define XEMU_ASYNC_PIPELINES_LABEL_CY NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_CY NULL
 #define XEMU_VIDEO_ASPECT_LABEL_CY NULL
@@ -8549,8 +8404,6 @@ struct retro_core_options_v2 options_cs = {
 #define XEMU_AUDIO_THREAD_INFO_0_CY NULL
 #define XEMU_USE_DSP_LABEL_CY NULL
 #define XEMU_USE_DSP_INFO_0_CY NULL
-#define XEMU_DSP_JIT_LABEL_CY NULL
-#define XEMU_DSP_JIT_INFO_0_CY NULL
 #define XEMU_HRTF_LABEL_CY NULL
 #define XEMU_HRTF_INFO_0_CY NULL
 #define XEMU_VP_WORKERS_LABEL_CY NULL
@@ -8571,28 +8424,14 @@ struct retro_core_options_v2 options_cs = {
 #define XEMU_PROF_PACING_INFO_0_CY NULL
 #define XEMU_PROF_HDD_LABEL_CY NULL
 #define XEMU_PROF_HDD_INFO_0_CY NULL
-#define XEMU_CPU_BOOST_LABEL_CY NULL
-#define XEMU_CPU_BOOST_INFO_0_CY NULL
-#define XEMU_HARD_FPU_LABEL_CY NULL
-#define XEMU_HARD_FPU_INFO_0_CY NULL
-#define XEMU_VK_FAST_PATHS_LABEL_CY NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_CY NULL
-#define OPTION_VAL_ALL_CY "Popeth"
-#define OPTION_VAL_NO_GPL_CY NULL
-#define OPTION_VAL_NO_DYN_CY NULL
-#define OPTION_VAL_NONE_CY "Dim"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_CY NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_CY NULL
-#define OPTION_VAL_OWN_CY NULL
-#define OPTION_VAL_FRONTEND_CY NULL
+#define XEMU_DISPLAY_SYNC_LABEL_CY NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_CY NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_CY NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_CY NULL
 #define XEMU_VK_LOST_REPORT_LABEL_CY NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_CY NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_CY NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_CY NULL
 #define XEMU_FOG_CARRY_LABEL_CY NULL
 #define XEMU_FOG_CARRY_INFO_0_CY NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_CY NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_CY NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_CY NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_CY NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_CY NULL
@@ -8689,6 +8528,50 @@ struct retro_core_option_v2_category option_cats_cy[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_cy[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_CY,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_CY,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_CY },
+            { "direct",     OPTION_VAL_DIRECT_CY },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_CY,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_CY,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_CY,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_CY,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_CY,
@@ -8713,6 +8596,7 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_CY },
+            { "udp",      OPTION_VAL_UDP_CY },
             { NULL, NULL },
         },
         "disabled"
@@ -8789,6 +8673,25 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_CY,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_CY,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_CY },
+            { "all",      OPTION_VAL_ALL_CY },
+            { "no_gpl",   OPTION_VAL_NO_GPL_CY },
+            { "no_dyn",   OPTION_VAL_NO_DYN_CY },
+            { "none",     OPTION_VAL_NONE_CY },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -8969,26 +8872,6 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_CY,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_CY,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -9134,75 +9017,13 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_CY,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_CY,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_CY,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_CY,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_CY,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_CY,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_CY,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_CY },
-            { "all",      OPTION_VAL_ALL_CY },
-            { "no_gpl",   OPTION_VAL_NO_GPL_CY },
-            { "no_dyn",   OPTION_VAL_NO_DYN_CY },
-            { "none",     OPTION_VAL_NONE_CY },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_CY,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_CY,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_CY },
-            { "frontend", OPTION_VAL_FRONTEND_CY },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_CY,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_CY,
+        XEMU_DISPLAY_SYNC_INFO_0_CY,
         NULL,
         "debug",
         {
@@ -9212,13 +9033,28 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_CY,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_CY,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_CY,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_CY,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_CY,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_CY,
         NULL,
         "debug",
         {
@@ -9243,22 +9079,6 @@ struct retro_core_option_v2_definition option_defs_cy[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_CY,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_CY,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -9537,6 +9357,14 @@ struct retro_core_options_v2 options_cy = {
 #define CATEGORY_CONTROLS_INFO_0_DA NULL
 #define CATEGORY_CHIHIRO_LABEL_DA NULL
 #define CATEGORY_CHIHIRO_INFO_0_DA NULL
+#define XEMU_CPU_CORE_LABEL_DA NULL
+#define XEMU_CPU_CORE_INFO_0_DA NULL
+#define OPTION_VAL_RECOMPILER_DA NULL
+#define OPTION_VAL_DIRECT_DA NULL
+#define XEMU_CPU_BOOST_LABEL_DA NULL
+#define XEMU_CPU_BOOST_INFO_0_DA NULL
+#define XEMU_HARD_FPU_LABEL_DA NULL
+#define XEMU_HARD_FPU_INFO_0_DA NULL
 #define XEMU_MEMORY_LABEL_DA NULL
 #define XEMU_MEMORY_INFO_0_DA NULL
 #define OPTION_VAL_64_DA NULL
@@ -9544,6 +9372,7 @@ struct retro_core_options_v2 options_cy = {
 #define XEMU_NETWORK_BACKEND_LABEL_DA NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_DA NULL
 #define OPTION_VAL_NAT_DA NULL
+#define OPTION_VAL_UDP_DA NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_DA NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_DA NULL
 #define XEMU_LANGUAGE_LABEL_DA NULL
@@ -9564,6 +9393,12 @@ struct retro_core_options_v2 options_cy = {
 #define XEMU_RENDERER_INFO_0_DA NULL
 #define OPTION_VAL_VULKAN_DA NULL
 #define OPTION_VAL_OPENGL_DA NULL
+#define XEMU_VK_FAST_PATHS_LABEL_DA NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_DA NULL
+#define OPTION_VAL_ALL_DA NULL
+#define OPTION_VAL_NO_GPL_DA NULL
+#define OPTION_VAL_NO_DYN_DA NULL
+#define OPTION_VAL_NONE_DA NULL
 #define XEMU_ASYNC_PIPELINES_LABEL_DA NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_DA NULL
 #define XEMU_VIDEO_ASPECT_LABEL_DA NULL
@@ -9603,8 +9438,6 @@ struct retro_core_options_v2 options_cy = {
 #define XEMU_AUDIO_THREAD_INFO_0_DA NULL
 #define XEMU_USE_DSP_LABEL_DA NULL
 #define XEMU_USE_DSP_INFO_0_DA NULL
-#define XEMU_DSP_JIT_LABEL_DA NULL
-#define XEMU_DSP_JIT_INFO_0_DA NULL
 #define XEMU_HRTF_LABEL_DA NULL
 #define XEMU_HRTF_INFO_0_DA NULL
 #define XEMU_VP_WORKERS_LABEL_DA NULL
@@ -9625,28 +9458,14 @@ struct retro_core_options_v2 options_cy = {
 #define XEMU_PROF_PACING_INFO_0_DA NULL
 #define XEMU_PROF_HDD_LABEL_DA NULL
 #define XEMU_PROF_HDD_INFO_0_DA NULL
-#define XEMU_CPU_BOOST_LABEL_DA NULL
-#define XEMU_CPU_BOOST_INFO_0_DA NULL
-#define XEMU_HARD_FPU_LABEL_DA NULL
-#define XEMU_HARD_FPU_INFO_0_DA NULL
-#define XEMU_VK_FAST_PATHS_LABEL_DA NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_DA NULL
-#define OPTION_VAL_ALL_DA NULL
-#define OPTION_VAL_NO_GPL_DA NULL
-#define OPTION_VAL_NO_DYN_DA NULL
-#define OPTION_VAL_NONE_DA NULL
-#define XEMU_VK_RENDERER_QUEUE_LABEL_DA NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_DA NULL
-#define OPTION_VAL_OWN_DA NULL
-#define OPTION_VAL_FRONTEND_DA NULL
+#define XEMU_DISPLAY_SYNC_LABEL_DA NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_DA NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_DA NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_DA NULL
 #define XEMU_VK_LOST_REPORT_LABEL_DA NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_DA NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_DA NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_DA NULL
 #define XEMU_FOG_CARRY_LABEL_DA NULL
 #define XEMU_FOG_CARRY_INFO_0_DA NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_DA NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_DA NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_DA NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_DA NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_DA NULL
@@ -9743,6 +9562,50 @@ struct retro_core_option_v2_category option_cats_da[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_da[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_DA,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_DA,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_DA },
+            { "direct",     OPTION_VAL_DIRECT_DA },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_DA,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_DA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_DA,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_DA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_DA,
@@ -9767,6 +9630,7 @@ struct retro_core_option_v2_definition option_defs_da[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_DA },
+            { "udp",      OPTION_VAL_UDP_DA },
             { NULL, NULL },
         },
         "disabled"
@@ -9843,6 +9707,25 @@ struct retro_core_option_v2_definition option_defs_da[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_DA,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_DA,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_DA },
+            { "all",      OPTION_VAL_ALL_DA },
+            { "no_gpl",   OPTION_VAL_NO_GPL_DA },
+            { "no_dyn",   OPTION_VAL_NO_DYN_DA },
+            { "none",     OPTION_VAL_NONE_DA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -10023,26 +9906,6 @@ struct retro_core_option_v2_definition option_defs_da[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_DA,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_DA,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -10188,75 +10051,13 @@ struct retro_core_option_v2_definition option_defs_da[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_DA,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_DA,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_DA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_DA,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_DA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_DA,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_DA,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_DA },
-            { "all",      OPTION_VAL_ALL_DA },
-            { "no_gpl",   OPTION_VAL_NO_GPL_DA },
-            { "no_dyn",   OPTION_VAL_NO_DYN_DA },
-            { "none",     OPTION_VAL_NONE_DA },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_DA,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_DA,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_DA },
-            { "frontend", OPTION_VAL_FRONTEND_DA },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_DA,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_DA,
+        XEMU_DISPLAY_SYNC_INFO_0_DA,
         NULL,
         "debug",
         {
@@ -10266,13 +10067,28 @@ struct retro_core_option_v2_definition option_defs_da[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_DA,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_DA,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_DA,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_DA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_DA,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_DA,
         NULL,
         "debug",
         {
@@ -10297,22 +10113,6 @@ struct retro_core_option_v2_definition option_defs_da[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_DA,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_DA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -10591,13 +10391,22 @@ struct retro_core_options_v2 options_da = {
 #define CATEGORY_CONTROLS_INFO_0_DE "Vibration und Deadzone der Analogsticks, pro Spieler."
 #define CATEGORY_CHIHIRO_LABEL_DE NULL
 #define CATEGORY_CHIHIRO_INFO_0_DE "Die Arcade-Spiele für Sega Chihiro: Freispiele, Zielerfassung bei Lightgun-Spielen und Force Feedback bei Rennspielen."
+#define XEMU_CPU_CORE_LABEL_DE NULL
+#define XEMU_CPU_CORE_INFO_0_DE NULL
+#define OPTION_VAL_RECOMPILER_DE NULL
+#define OPTION_VAL_DIRECT_DE NULL
+#define XEMU_CPU_BOOST_LABEL_DE "CPU-Boost (Neustart)"
+#define XEMU_CPU_BOOST_INFO_0_DE "Schnellere Ausführungspfade für die Gast-CPU und den Audioprozessor: native SSE-Befehle und ein größerer Sprung-Cache. Bei Problemen mit einem Spiel deaktivieren. Wird beim Starten des Inhalts übernommen."
+#define XEMU_HARD_FPU_LABEL_DE "Hardware-FPU-Emulation (Neustart)"
+#define XEMU_HARD_FPU_INFO_0_DE "Die FPU des Hostsystems für die x87-Emulation verwenden. Schneller, aber möglicherweise mit geringfügigen Ungenauigkeiten. Wird beim Starten des Inhalts übernommen."
 #define XEMU_MEMORY_LABEL_DE "Systemspeicher (MB)"
 #define XEMU_MEMORY_INFO_0_DE "Legt die Größe des System-RAMs der Xbox fest. 64 MB sind Standard, 128 MB werden von Debug-Kits verwendet. Eine Sega Chihiro verfügt unabhängig von dieser Einstellung immer über 128 MB."
 #define OPTION_VAL_64_DE NULL
 #define OPTION_VAL_128_DE NULL
 #define XEMU_NETWORK_BACKEND_LABEL_DE "Netzwerk-Backend"
-#define XEMU_NETWORK_BACKEND_INFO_0_DE "Netzwerkunterstützung für Xbox-Spiele mit LAN-/System-Link-Funktionen aktivieren. Das NAT-Backend stellt grundlegende Konnektivität bereit."
+#define XEMU_NETWORK_BACKEND_INFO_0_DE NULL
 #define OPTION_VAL_NAT_DE NULL
+#define OPTION_VAL_UDP_DE NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_DE "Startanimation überspringen"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_DE "Die Xbox-Startanimation überspringen."
 #define XEMU_LANGUAGE_LABEL_DE "Systemsprache"
@@ -10618,6 +10427,12 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_RENDERER_INFO_0_DE "Renderer für die Darstellung der emulierten GPU. Vulkan ist die Standardeinstellung; OpenGL dient als Ausweichlösung bei Treibern, mit denen Vulkan Probleme verursacht. Änderung wird nach einem Neustart von RetroArch wirksam. Unter Android wird immer Vulkan verwendet, unter macOS immer OpenGL."
 #define OPTION_VAL_VULKAN_DE NULL
 #define OPTION_VAL_OPENGL_DE NULL
+#define XEMU_VK_FAST_PATHS_LABEL_DE "Vulkan-Schnellpfade (Neustart)"
+#define XEMU_VK_FAST_PATHS_INFO_0_DE "Die Funktion ist derzeit nur für Nvidia-Grafikkarten als funktionsfähig bestätigt und auf AMD-Grafikkarten defekt. Sie beeinflusst die Geschwindigkeit der Shader-Kompilierung unter Vulkan. „Alle“ ist am schnellsten, kann aber manche Spiele zum Absturz bringen. „Automatisch“ entspricht auf AMD-Grafikkarten „Keine“, auf anderen Karten „Alle“."
+#define OPTION_VAL_ALL_DE "Alle"
+#define OPTION_VAL_NO_GPL_DE "Keine Pipelinebibliotheken"
+#define OPTION_VAL_NO_DYN_DE "Keine dynamischen Zustände"
+#define OPTION_VAL_NONE_DE "Nein"
 #define XEMU_ASYNC_PIPELINES_LABEL_DE "Asynchrone Pipelines (Vulkan)"
 #define XEMU_ASYNC_PIPELINES_INFO_0_DE "Zeichenaufrufe, deren Shader oder Pipelines noch kompiliert werden, werden übersprungen, statt auf sie zu warten. Dadurch entfällt das meiste Ruckeln beim ersten Start; Objekte erscheinen etwas später. Beim ersten Start eines Spiels kann etwas, das nur einmal gezeichnet wird, fehlen oder falsch aussehen. Ab dem nächsten Start werden zuvor kompilierte Komponenten sofort verwendet. Erfordert die Pipeline-Bibliotheken von Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_DE "Systemseitenverhältnis (Neustart)"
@@ -10627,7 +10442,7 @@ struct retro_core_options_v2 options_da = {
 #define OPTION_VAL_LETTERBOX_DE NULL
 #define XEMU_ASPECT_RATIO_LABEL_DE "Core-Seitenverhältnis"
 #define XEMU_ASPECT_RATIO_INFO_0_DE "Das Seitenverhältnis, in dem das Bild angezeigt wird. Am besten auf „Automatisch“ belassen, da sich die Einstellung nach dem Spiel richtet: 16:9, wenn die Konsole auf Breitbild eingestellt ist (System-Seitenverhältnis oder Dashboard) und das Spiel in 16:9 rendert oder wenn ein Breitbild-Patch (mit „Widescreen“ oder „16-9“ im Namen) aktiviert ist; andernfalls und bei einem Chihiro 4:3. Bei 16:9 wird ein Spiel im Format 4:3 auf Breitbild gestreckt."
-#define XEMU_OVERSCAN_CROP_LABEL_DE "Vertikalen Overscan zuschneiden"
+#define XEMU_OVERSCAN_CROP_LABEL_DE "Overscan zuschneiden"
 #define XEMU_OVERSCAN_CROP_INFO_0_DE "Einige Spiele zeichnen ein Bild mit 448 Zeilen innerhalb der 480 Zeilen der Xbox, mit schwarzen Balken oben und unten; manche außerdem ein schmaleres Bild mit Balken an den Seiten. „Automatisch“ schneidet die Balken bei Spielen auf der Liste des Cores ab und skaliert den Rest unter Beibehaltung des Seitenverhältnisses auf den gesamten Bildbereich."
 #define XEMU_SURFACE_SCALE_LABEL_DE "Interne Auflösungsskalierung (Neustart)"
 #define XEMU_SURFACE_SCALE_INFO_0_DE "Skaliert die interne Renderauflösung. Höhere Werte verbessern die Bildqualität, verringern aber die Leistung."
@@ -10657,8 +10472,6 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_AUDIO_THREAD_INFO_0_DE "Übergibt den Ton an den Audiothread von RetroArch, während die APU ihn abmischt, statt ihn wie im Standalone-Betrieb frameweise auszugeben. Dadurch läuft der Ton weiter, wenn die Bildausgabe stockt, etwa während Shader kompiliert werden. RetroArch-Versionen vor November 2026 verlangsamen damit das Menü, wenn „Menü-Bildrate (Bildratenbegrenzung)“ auf „Bildwiederholrate“ eingestellt ist. In diesem Fall stattdessen „Inhaltsrate“ einstellen."
 #define XEMU_USE_DSP_LABEL_DE "APU-DSP-Emulation"
 #define XEMU_USE_DSP_INFO_0_DE "Emuliert den DSP der APU, der für Soundeffekte, Hall und einen Großteil der Musik in Spielen zuständig ist. Ohne ihn klingt der Ton flach. Die Änderung wird sofort übernommen."
-#define XEMU_DSP_JIT_LABEL_DE "DSP-JIT"
-#define XEMU_DSP_JIT_INFO_0_DE "Führt die Programme der APU-DSP-Emulation als kompilierten Code statt durch Interpretation aus. Dadurch wird die Ausführung beschleunigt, wie beim DSP-JIT der Standalone-Version. Hat nur bei aktivierter APU-DSP-Emulation eine Wirkung. Die Änderung wird sofort übernommen."
 #define XEMU_HRTF_LABEL_DE NULL
 #define XEMU_HRTF_INFO_0_DE "Positioniert die 3D-Klangquellen von Spielen, die diese Funktion verwenden, mithilfe kopfbezogener Übertragungsfunktionen (HRTF) wie auf der Konsole. Geeignet für Kopfhörer und Stereolautsprecher."
 #define XEMU_VP_WORKERS_LABEL_DE "Voice-Processor-Threads (Neustart)"
@@ -10679,28 +10492,14 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_PROF_PACING_INFO_0_DE "Bei eingeschaltetem Profiler erfasst der Core den Zeitpunkt jedes Frames, den das Spiel ausgibt und den es an RetroArch übergibt, einschließlich der Anzahl neuer Spielframes, die jeweils angezeigt wurden, des Beginns des zugehörigen Durchlaufs und der Wartezeit auf das Spiel und den Renderer. Die Profildatei enthält Histogramme der Zeitintervalle, die längsten Intervalle und sämtliche Frames. Wird beim Einschalten des Profilers ausgelesen."
 #define XEMU_PROF_HDD_LABEL_DE "Profiler: Spiel-Cache-Datenträger"
 #define XEMU_PROF_HDD_INFO_0_DE "Am Ende der Profildatei steht für die Cache-Partitionen X, Y und Z, was das Spiel während des Laufs mit ihnen getan hat, jeweils in MB: gelesene Daten, Lesezugriffe auf leere Bereiche des Cache-Abbilds (nie beschrieben, etwa wenn ein Spiel seinen zuvor angelegten Cache nicht findet), geschriebene und mit Nullen gefüllte Daten."
-#define XEMU_CPU_BOOST_LABEL_DE "CPU-Boost (Neustart)"
-#define XEMU_CPU_BOOST_INFO_0_DE "Schnellere Ausführungspfade für die Gast-CPU und den Audioprozessor: native SSE-Befehle und ein größerer Sprung-Cache. Bei Problemen mit einem Spiel deaktivieren. Wird beim Starten des Inhalts übernommen."
-#define XEMU_HARD_FPU_LABEL_DE "Hardware-FPU-Emulation (Neustart)"
-#define XEMU_HARD_FPU_INFO_0_DE "Die FPU des Hostsystems für die x87-Emulation verwenden. Schneller, aber möglicherweise mit geringfügigen Ungenauigkeiten. Wird beim Starten des Inhalts übernommen."
-#define XEMU_VK_FAST_PATHS_LABEL_DE "Vulkan-Schnellpfade (Neustart)"
-#define XEMU_VK_FAST_PATHS_INFO_0_DE "Die Funktion ist derzeit nur für Nvidia-Grafikkarten als funktionsfähig bestätigt und auf AMD-Grafikkarten defekt. Sie beeinflusst die Geschwindigkeit der Shader-Kompilierung unter Vulkan. „Alle“ ist am schnellsten, kann aber manche Spiele zum Absturz bringen. „Automatisch“ entspricht auf AMD-Grafikkarten „Keine“, auf anderen Karten „Alle“."
-#define OPTION_VAL_ALL_DE "Alle"
-#define OPTION_VAL_NO_GPL_DE "Keine Pipelinebibliotheken"
-#define OPTION_VAL_NO_DYN_DE "Keine dynamischen Zustände"
-#define OPTION_VAL_NONE_DE "Nein"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_DE "Vulkan: Renderer-Warteschlange (Neustart)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_DE "Legt fest, wo der Renderer seine GPU-Arbeit einreicht, wenn die GPU in der Warteschlangenfamilie von RetroArch eine zweite Warteschlange bereitstellt. „Eigene“ verwendet diese zweite Warteschlange, sodass der Renderer während der Bildausgabe durch RetroArch nicht warten muss. „RetroArchs“ teilt sich die Warteschlange von RetroArch; dies hilft Werkzeugen zur Bildaufnahme (RenderDoc), die möglicherweise nicht mit zwei Warteschlangen umgehen können. Wird beim Start des Inhalts übernommen."
-#define OPTION_VAL_OWN_DE "Eigene"
-#define OPTION_VAL_FRONTEND_DE "RetroArchs"
+#define XEMU_DISPLAY_SYNC_LABEL_DE NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_DE NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_DE "Vulkan: Interne Warteschlange (Neustart)"
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_DE NULL
 #define XEMU_VK_LOST_REPORT_LABEL_DE "Vulkan: Bericht über Geräteverlust (Neustart)"
 #define XEMU_VK_LOST_REPORT_INFO_0_DE "Wenn die GPU ausfällt (VK_ERROR_DEVICE_LOST), wird system/xemu/xemu_device_lost.txt geschrieben: der fehlgeschlagene Aufruf, die letzten eingereichten Aufgaben und die Arbeit, die die GPU beim Ausfall ausführte. Dazu markiert der Renderer jeden Zeichen-, Lösch-, Upload-, Konvertierungs- und Renderdurchlauf im GPU-Speicher (AMD-Puffermarkierungen, Nvidia-Prüfpunkte) und ergänzt, falls verfügbar, die Fehlerbeschreibung des Treibers. Dies verlangsamt das Rendern etwas. Wird beim Start des Inhalts übernommen."
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_DE "Inaktive Texturstufen überspringen"
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_DE "Texturen von Stufen, die der Pixel-Shader des Spiels deaktiviert hat, werden nicht gebunden. Andernfalls kann der Emulator eine Textur, die sich mit gerade gerenderten Daten überschneidet, zurück in den Gastspeicher kopieren und auf die GPU warten. Bei Carve geschieht das bei fast jedem Zeichenaufruf; das Überspringen steigert dort die ungebremste Bildrate (von etwa 20–30 auf 50–65 fps). Wird sofort wirksam."
 #define XEMU_FOG_CARRY_LABEL_DE "Nebelwert fortführen"
 #define XEMU_FOG_CARRY_INFO_0_DE "Der Nebelwert, den ein Vertex-Programm hinterlässt, wird wie auf der Xbox zum nächsten Zeichenaufruf übernommen. Nur wenige Spiele benötigen dies (Schattenfarbe in Blade II sowie FIFA- und Madden-Spiele). Dafür wird jedes Vertex-Programm nach jedem Zeichenaufruf auf der CPU ausgeführt, was bei Spielen mit vielen Zeichenaufrufen Leistung kostet (PGR). „Automatisch“ aktiviert die Funktion für Spiele, die sie bekanntermaßen benötigen, „Ein“ für alle Spiele. Wird sofort wirksam."
-#define XEMU_VK_REMAP_RANGE_LABEL_DE "Nur gezeichnete Vertices kopieren"
-#define XEMU_VK_REMAP_RANGE_INFO_0_DE "Vulkan: Vertex-Attribute, die die GPU nicht direkt lesen kann, werden für jeden Zeichenaufruf in einen Puffer umgepackt. Bei „Ein“ werden nur die Vertices zwischen dem niedrigsten und dem höchsten Index des Aufrufs kopiert und dafür Speicher bereitgestellt; bei „Aus“ wie bisher alle Vertices ab dem ersten. Driv3r erreichte damit statt etwa 22 rund 52 fps. Wird sofort wirksam."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_DE "Halbpixel-Offset"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_DE "Bei einer internen Auflösungsskalierung über 1× werden die Ecken flacher 2D-Primitive (Benutzeroberfläche, Menüs, Vollbildbilder und Renderdurchläufe), die das Spiel auf halbe Pixel gesetzt hat, so verschoben, dass ihre Kanten dieselben Pixel bedecken wie bei 1×. Dadurch entstehen keine schmalen Nähte, Lücken oder doppelten Linien an Balken, Letterbox-Bereichen und bildschirmgebundenen Bildern. Die Textur bleibt an ihrer Position. Eine Änderung kompiliert neue Shader."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_DE "Native 2D-Abtastung"
@@ -10797,6 +10596,50 @@ struct retro_core_option_v2_category option_cats_de[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_de[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_DE,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_DE,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_DE },
+            { "direct",     OPTION_VAL_DIRECT_DE },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_DE,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_DE,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_DE,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_DE,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_DE,
@@ -10821,6 +10664,7 @@ struct retro_core_option_v2_definition option_defs_de[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_DE },
+            { "udp",      OPTION_VAL_UDP_DE },
             { NULL, NULL },
         },
         "disabled"
@@ -10897,6 +10741,25 @@ struct retro_core_option_v2_definition option_defs_de[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_DE,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_DE,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_DE },
+            { "all",      OPTION_VAL_ALL_DE },
+            { "no_gpl",   OPTION_VAL_NO_GPL_DE },
+            { "no_dyn",   OPTION_VAL_NO_DYN_DE },
+            { "none",     OPTION_VAL_NONE_DE },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -11077,26 +10940,6 @@ struct retro_core_option_v2_definition option_defs_de[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_DE,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_DE,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -11242,75 +11085,13 @@ struct retro_core_option_v2_definition option_defs_de[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_DE,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_DE,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_DE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_DE,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_DE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_DE,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_DE,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_DE },
-            { "all",      OPTION_VAL_ALL_DE },
-            { "no_gpl",   OPTION_VAL_NO_GPL_DE },
-            { "no_dyn",   OPTION_VAL_NO_DYN_DE },
-            { "none",     OPTION_VAL_NONE_DE },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_DE,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_DE,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_DE },
-            { "frontend", OPTION_VAL_FRONTEND_DE },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_DE,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_DE,
+        XEMU_DISPLAY_SYNC_INFO_0_DE,
         NULL,
         "debug",
         {
@@ -11320,13 +11101,28 @@ struct retro_core_option_v2_definition option_defs_de[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_DE,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_DE,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_DE,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_DE,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_DE,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_DE,
         NULL,
         "debug",
         {
@@ -11351,22 +11147,6 @@ struct retro_core_option_v2_definition option_defs_de[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_DE,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_DE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -11645,6 +11425,14 @@ struct retro_core_options_v2 options_de = {
 #define CATEGORY_CONTROLS_INFO_0_EL NULL
 #define CATEGORY_CHIHIRO_LABEL_EL NULL
 #define CATEGORY_CHIHIRO_INFO_0_EL NULL
+#define XEMU_CPU_CORE_LABEL_EL NULL
+#define XEMU_CPU_CORE_INFO_0_EL NULL
+#define OPTION_VAL_RECOMPILER_EL NULL
+#define OPTION_VAL_DIRECT_EL NULL
+#define XEMU_CPU_BOOST_LABEL_EL NULL
+#define XEMU_CPU_BOOST_INFO_0_EL NULL
+#define XEMU_HARD_FPU_LABEL_EL NULL
+#define XEMU_HARD_FPU_INFO_0_EL NULL
 #define XEMU_MEMORY_LABEL_EL NULL
 #define XEMU_MEMORY_INFO_0_EL NULL
 #define OPTION_VAL_64_EL NULL
@@ -11652,6 +11440,7 @@ struct retro_core_options_v2 options_de = {
 #define XEMU_NETWORK_BACKEND_LABEL_EL NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_EL NULL
 #define OPTION_VAL_NAT_EL NULL
+#define OPTION_VAL_UDP_EL NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_EL NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_EL NULL
 #define XEMU_LANGUAGE_LABEL_EL NULL
@@ -11672,6 +11461,12 @@ struct retro_core_options_v2 options_de = {
 #define XEMU_RENDERER_INFO_0_EL NULL
 #define OPTION_VAL_VULKAN_EL NULL
 #define OPTION_VAL_OPENGL_EL NULL
+#define XEMU_VK_FAST_PATHS_LABEL_EL NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_EL NULL
+#define OPTION_VAL_ALL_EL "Όλα"
+#define OPTION_VAL_NO_GPL_EL NULL
+#define OPTION_VAL_NO_DYN_EL NULL
+#define OPTION_VAL_NONE_EL "Κανείς"
 #define XEMU_ASYNC_PIPELINES_LABEL_EL NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_EL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_EL NULL
@@ -11711,8 +11506,6 @@ struct retro_core_options_v2 options_de = {
 #define XEMU_AUDIO_THREAD_INFO_0_EL NULL
 #define XEMU_USE_DSP_LABEL_EL NULL
 #define XEMU_USE_DSP_INFO_0_EL NULL
-#define XEMU_DSP_JIT_LABEL_EL NULL
-#define XEMU_DSP_JIT_INFO_0_EL NULL
 #define XEMU_HRTF_LABEL_EL NULL
 #define XEMU_HRTF_INFO_0_EL NULL
 #define XEMU_VP_WORKERS_LABEL_EL NULL
@@ -11733,28 +11526,14 @@ struct retro_core_options_v2 options_de = {
 #define XEMU_PROF_PACING_INFO_0_EL NULL
 #define XEMU_PROF_HDD_LABEL_EL NULL
 #define XEMU_PROF_HDD_INFO_0_EL NULL
-#define XEMU_CPU_BOOST_LABEL_EL NULL
-#define XEMU_CPU_BOOST_INFO_0_EL NULL
-#define XEMU_HARD_FPU_LABEL_EL NULL
-#define XEMU_HARD_FPU_INFO_0_EL NULL
-#define XEMU_VK_FAST_PATHS_LABEL_EL NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_EL NULL
-#define OPTION_VAL_ALL_EL "Όλα"
-#define OPTION_VAL_NO_GPL_EL NULL
-#define OPTION_VAL_NO_DYN_EL NULL
-#define OPTION_VAL_NONE_EL "Κανείς"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_EL NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_EL NULL
-#define OPTION_VAL_OWN_EL NULL
-#define OPTION_VAL_FRONTEND_EL NULL
+#define XEMU_DISPLAY_SYNC_LABEL_EL NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_EL NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_EL NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_EL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_EL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_EL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_EL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EL NULL
 #define XEMU_FOG_CARRY_LABEL_EL NULL
 #define XEMU_FOG_CARRY_INFO_0_EL NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_EL NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_EL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_EL NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_EL NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_EL NULL
@@ -11851,6 +11630,50 @@ struct retro_core_option_v2_category option_cats_el[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_el[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_EL,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_EL,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_EL },
+            { "direct",     OPTION_VAL_DIRECT_EL },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_EL,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_EL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_EL,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_EL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_EL,
@@ -11875,6 +11698,7 @@ struct retro_core_option_v2_definition option_defs_el[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_EL },
+            { "udp",      OPTION_VAL_UDP_EL },
             { NULL, NULL },
         },
         "disabled"
@@ -11951,6 +11775,25 @@ struct retro_core_option_v2_definition option_defs_el[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_EL,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_EL,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_EL },
+            { "all",      OPTION_VAL_ALL_EL },
+            { "no_gpl",   OPTION_VAL_NO_GPL_EL },
+            { "no_dyn",   OPTION_VAL_NO_DYN_EL },
+            { "none",     OPTION_VAL_NONE_EL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -12131,26 +11974,6 @@ struct retro_core_option_v2_definition option_defs_el[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_EL,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_EL,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -12296,75 +12119,13 @@ struct retro_core_option_v2_definition option_defs_el[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_EL,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_EL,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_EL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_EL,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_EL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_EL,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_EL,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_EL },
-            { "all",      OPTION_VAL_ALL_EL },
-            { "no_gpl",   OPTION_VAL_NO_GPL_EL },
-            { "no_dyn",   OPTION_VAL_NO_DYN_EL },
-            { "none",     OPTION_VAL_NONE_EL },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_EL,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_EL,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_EL },
-            { "frontend", OPTION_VAL_FRONTEND_EL },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_EL,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_EL,
+        XEMU_DISPLAY_SYNC_INFO_0_EL,
         NULL,
         "debug",
         {
@@ -12374,13 +12135,28 @@ struct retro_core_option_v2_definition option_defs_el[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_EL,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_EL,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_EL,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_EL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_EL,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_EL,
         NULL,
         "debug",
         {
@@ -12405,22 +12181,6 @@ struct retro_core_option_v2_definition option_defs_el[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_EL,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_EL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -12699,6 +12459,14 @@ struct retro_core_options_v2 options_el = {
 #define CATEGORY_CONTROLS_INFO_0_EN NULL
 #define CATEGORY_CHIHIRO_LABEL_EN NULL
 #define CATEGORY_CHIHIRO_INFO_0_EN NULL
+#define XEMU_CPU_CORE_LABEL_EN NULL
+#define XEMU_CPU_CORE_INFO_0_EN NULL
+#define OPTION_VAL_RECOMPILER_EN NULL
+#define OPTION_VAL_DIRECT_EN NULL
+#define XEMU_CPU_BOOST_LABEL_EN NULL
+#define XEMU_CPU_BOOST_INFO_0_EN NULL
+#define XEMU_HARD_FPU_LABEL_EN NULL
+#define XEMU_HARD_FPU_INFO_0_EN NULL
 #define XEMU_MEMORY_LABEL_EN NULL
 #define XEMU_MEMORY_INFO_0_EN NULL
 #define OPTION_VAL_64_EN NULL
@@ -12706,6 +12474,7 @@ struct retro_core_options_v2 options_el = {
 #define XEMU_NETWORK_BACKEND_LABEL_EN NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_EN NULL
 #define OPTION_VAL_NAT_EN NULL
+#define OPTION_VAL_UDP_EN NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_EN NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_EN NULL
 #define XEMU_LANGUAGE_LABEL_EN NULL
@@ -12726,6 +12495,12 @@ struct retro_core_options_v2 options_el = {
 #define XEMU_RENDERER_INFO_0_EN NULL
 #define OPTION_VAL_VULKAN_EN NULL
 #define OPTION_VAL_OPENGL_EN NULL
+#define XEMU_VK_FAST_PATHS_LABEL_EN NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_EN NULL
+#define OPTION_VAL_ALL_EN NULL
+#define OPTION_VAL_NO_GPL_EN NULL
+#define OPTION_VAL_NO_DYN_EN NULL
+#define OPTION_VAL_NONE_EN NULL
 #define XEMU_ASYNC_PIPELINES_LABEL_EN NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_EN NULL
 #define XEMU_VIDEO_ASPECT_LABEL_EN NULL
@@ -12765,8 +12540,6 @@ struct retro_core_options_v2 options_el = {
 #define XEMU_AUDIO_THREAD_INFO_0_EN NULL
 #define XEMU_USE_DSP_LABEL_EN NULL
 #define XEMU_USE_DSP_INFO_0_EN NULL
-#define XEMU_DSP_JIT_LABEL_EN NULL
-#define XEMU_DSP_JIT_INFO_0_EN NULL
 #define XEMU_HRTF_LABEL_EN NULL
 #define XEMU_HRTF_INFO_0_EN NULL
 #define XEMU_VP_WORKERS_LABEL_EN NULL
@@ -12787,28 +12560,14 @@ struct retro_core_options_v2 options_el = {
 #define XEMU_PROF_PACING_INFO_0_EN NULL
 #define XEMU_PROF_HDD_LABEL_EN NULL
 #define XEMU_PROF_HDD_INFO_0_EN NULL
-#define XEMU_CPU_BOOST_LABEL_EN NULL
-#define XEMU_CPU_BOOST_INFO_0_EN NULL
-#define XEMU_HARD_FPU_LABEL_EN NULL
-#define XEMU_HARD_FPU_INFO_0_EN NULL
-#define XEMU_VK_FAST_PATHS_LABEL_EN NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_EN NULL
-#define OPTION_VAL_ALL_EN NULL
-#define OPTION_VAL_NO_GPL_EN NULL
-#define OPTION_VAL_NO_DYN_EN NULL
-#define OPTION_VAL_NONE_EN NULL
-#define XEMU_VK_RENDERER_QUEUE_LABEL_EN NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_EN NULL
-#define OPTION_VAL_OWN_EN NULL
-#define OPTION_VAL_FRONTEND_EN NULL
+#define XEMU_DISPLAY_SYNC_LABEL_EN NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_EN NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_EN NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_EN NULL
 #define XEMU_VK_LOST_REPORT_LABEL_EN NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_EN NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_EN NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EN NULL
 #define XEMU_FOG_CARRY_LABEL_EN NULL
 #define XEMU_FOG_CARRY_INFO_0_EN NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_EN NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_EN NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_EN NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_EN NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_EN NULL
@@ -12905,6 +12664,50 @@ struct retro_core_option_v2_category option_cats_en[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_en[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_EN,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_EN,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_EN },
+            { "direct",     OPTION_VAL_DIRECT_EN },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_EN,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_EN,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_EN,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_EN,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_EN,
@@ -12929,6 +12732,7 @@ struct retro_core_option_v2_definition option_defs_en[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_EN },
+            { "udp",      OPTION_VAL_UDP_EN },
             { NULL, NULL },
         },
         "disabled"
@@ -13005,6 +12809,25 @@ struct retro_core_option_v2_definition option_defs_en[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_EN,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_EN,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_EN },
+            { "all",      OPTION_VAL_ALL_EN },
+            { "no_gpl",   OPTION_VAL_NO_GPL_EN },
+            { "no_dyn",   OPTION_VAL_NO_DYN_EN },
+            { "none",     OPTION_VAL_NONE_EN },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -13185,26 +13008,6 @@ struct retro_core_option_v2_definition option_defs_en[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_EN,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_EN,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -13350,75 +13153,13 @@ struct retro_core_option_v2_definition option_defs_en[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_EN,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_EN,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_EN,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_EN,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_EN,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_EN,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_EN,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_EN },
-            { "all",      OPTION_VAL_ALL_EN },
-            { "no_gpl",   OPTION_VAL_NO_GPL_EN },
-            { "no_dyn",   OPTION_VAL_NO_DYN_EN },
-            { "none",     OPTION_VAL_NONE_EN },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_EN,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_EN,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_EN },
-            { "frontend", OPTION_VAL_FRONTEND_EN },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_EN,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_EN,
+        XEMU_DISPLAY_SYNC_INFO_0_EN,
         NULL,
         "debug",
         {
@@ -13428,13 +13169,28 @@ struct retro_core_option_v2_definition option_defs_en[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_EN,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_EN,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_EN,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_EN,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_EN,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_EN,
         NULL,
         "debug",
         {
@@ -13459,22 +13215,6 @@ struct retro_core_option_v2_definition option_defs_en[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_EN,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_EN,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -13753,6 +13493,14 @@ struct retro_core_options_v2 options_en = {
 #define CATEGORY_CONTROLS_INFO_0_EO NULL
 #define CATEGORY_CHIHIRO_LABEL_EO NULL
 #define CATEGORY_CHIHIRO_INFO_0_EO NULL
+#define XEMU_CPU_CORE_LABEL_EO NULL
+#define XEMU_CPU_CORE_INFO_0_EO NULL
+#define OPTION_VAL_RECOMPILER_EO NULL
+#define OPTION_VAL_DIRECT_EO NULL
+#define XEMU_CPU_BOOST_LABEL_EO NULL
+#define XEMU_CPU_BOOST_INFO_0_EO NULL
+#define XEMU_HARD_FPU_LABEL_EO NULL
+#define XEMU_HARD_FPU_INFO_0_EO NULL
 #define XEMU_MEMORY_LABEL_EO NULL
 #define XEMU_MEMORY_INFO_0_EO NULL
 #define OPTION_VAL_64_EO NULL
@@ -13760,6 +13508,7 @@ struct retro_core_options_v2 options_en = {
 #define XEMU_NETWORK_BACKEND_LABEL_EO NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_EO NULL
 #define OPTION_VAL_NAT_EO NULL
+#define OPTION_VAL_UDP_EO NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_EO NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_EO NULL
 #define XEMU_LANGUAGE_LABEL_EO NULL
@@ -13780,6 +13529,12 @@ struct retro_core_options_v2 options_en = {
 #define XEMU_RENDERER_INFO_0_EO NULL
 #define OPTION_VAL_VULKAN_EO NULL
 #define OPTION_VAL_OPENGL_EO NULL
+#define XEMU_VK_FAST_PATHS_LABEL_EO NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_EO NULL
+#define OPTION_VAL_ALL_EO "Ĉiuj"
+#define OPTION_VAL_NO_GPL_EO NULL
+#define OPTION_VAL_NO_DYN_EO NULL
+#define OPTION_VAL_NONE_EO "Neniom"
 #define XEMU_ASYNC_PIPELINES_LABEL_EO NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_EO NULL
 #define XEMU_VIDEO_ASPECT_LABEL_EO NULL
@@ -13789,7 +13544,7 @@ struct retro_core_options_v2 options_en = {
 #define OPTION_VAL_LETTERBOX_EO NULL
 #define XEMU_ASPECT_RATIO_LABEL_EO "Kerna bilda proporcio"
 #define XEMU_ASPECT_RATIO_INFO_0_EO NULL
-#define XEMU_OVERSCAN_CROP_LABEL_EO "Forstuci vertikalan superskanon"
+#define XEMU_OVERSCAN_CROP_LABEL_EO "Forstuci superskanon"
 #define XEMU_OVERSCAN_CROP_INFO_0_EO NULL
 #define XEMU_SURFACE_SCALE_LABEL_EO NULL
 #define XEMU_SURFACE_SCALE_INFO_0_EO NULL
@@ -13819,8 +13574,6 @@ struct retro_core_options_v2 options_en = {
 #define XEMU_AUDIO_THREAD_INFO_0_EO NULL
 #define XEMU_USE_DSP_LABEL_EO NULL
 #define XEMU_USE_DSP_INFO_0_EO NULL
-#define XEMU_DSP_JIT_LABEL_EO NULL
-#define XEMU_DSP_JIT_INFO_0_EO NULL
 #define XEMU_HRTF_LABEL_EO NULL
 #define XEMU_HRTF_INFO_0_EO NULL
 #define XEMU_VP_WORKERS_LABEL_EO NULL
@@ -13841,28 +13594,14 @@ struct retro_core_options_v2 options_en = {
 #define XEMU_PROF_PACING_INFO_0_EO NULL
 #define XEMU_PROF_HDD_LABEL_EO NULL
 #define XEMU_PROF_HDD_INFO_0_EO NULL
-#define XEMU_CPU_BOOST_LABEL_EO NULL
-#define XEMU_CPU_BOOST_INFO_0_EO NULL
-#define XEMU_HARD_FPU_LABEL_EO NULL
-#define XEMU_HARD_FPU_INFO_0_EO NULL
-#define XEMU_VK_FAST_PATHS_LABEL_EO NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_EO NULL
-#define OPTION_VAL_ALL_EO "Ĉiuj"
-#define OPTION_VAL_NO_GPL_EO NULL
-#define OPTION_VAL_NO_DYN_EO NULL
-#define OPTION_VAL_NONE_EO "Neniom"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_EO NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_EO NULL
-#define OPTION_VAL_OWN_EO NULL
-#define OPTION_VAL_FRONTEND_EO NULL
+#define XEMU_DISPLAY_SYNC_LABEL_EO NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_EO NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_EO NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_EO NULL
 #define XEMU_VK_LOST_REPORT_LABEL_EO NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_EO NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_EO NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_EO NULL
 #define XEMU_FOG_CARRY_LABEL_EO NULL
 #define XEMU_FOG_CARRY_INFO_0_EO NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_EO NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_EO NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_EO NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_EO NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_EO NULL
@@ -13959,6 +13698,50 @@ struct retro_core_option_v2_category option_cats_eo[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_eo[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_EO,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_EO,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_EO },
+            { "direct",     OPTION_VAL_DIRECT_EO },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_EO,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_EO,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_EO,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_EO,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_EO,
@@ -13983,6 +13766,7 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_EO },
+            { "udp",      OPTION_VAL_UDP_EO },
             { NULL, NULL },
         },
         "disabled"
@@ -14059,6 +13843,25 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_EO,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_EO,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_EO },
+            { "all",      OPTION_VAL_ALL_EO },
+            { "no_gpl",   OPTION_VAL_NO_GPL_EO },
+            { "no_dyn",   OPTION_VAL_NO_DYN_EO },
+            { "none",     OPTION_VAL_NONE_EO },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -14239,26 +14042,6 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_EO,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_EO,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -14404,75 +14187,13 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_EO,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_EO,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_EO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_EO,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_EO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_EO,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_EO,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_EO },
-            { "all",      OPTION_VAL_ALL_EO },
-            { "no_gpl",   OPTION_VAL_NO_GPL_EO },
-            { "no_dyn",   OPTION_VAL_NO_DYN_EO },
-            { "none",     OPTION_VAL_NONE_EO },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_EO,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_EO,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_EO },
-            { "frontend", OPTION_VAL_FRONTEND_EO },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_EO,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_EO,
+        XEMU_DISPLAY_SYNC_INFO_0_EO,
         NULL,
         "debug",
         {
@@ -14482,13 +14203,28 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_EO,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_EO,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_EO,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_EO,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_EO,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_EO,
         NULL,
         "debug",
         {
@@ -14513,22 +14249,6 @@ struct retro_core_option_v2_definition option_defs_eo[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_EO,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_EO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -14807,13 +14527,22 @@ struct retro_core_options_v2 options_eo = {
 #define CATEGORY_CONTROLS_INFO_0_ES "La vibración y la zona muerta de los sticks, configuradas para cada jugador."
 #define CATEGORY_CHIHIRO_LABEL_ES NULL
 #define CATEGORY_CHIHIRO_INFO_0_ES "Los juegos arcade de Sega Chihiro: el juego libre, el apuntado de los juegos de lightgun y el force feedback para los juegos de conducción."
+#define XEMU_CPU_CORE_LABEL_ES NULL
+#define XEMU_CPU_CORE_INFO_0_ES NULL
+#define OPTION_VAL_RECOMPILER_ES NULL
+#define OPTION_VAL_DIRECT_ES NULL
+#define XEMU_CPU_BOOST_LABEL_ES "Acelerar CPU (es necesario reiniciar)"
+#define XEMU_CPU_BOOST_INFO_0_ES "Rutas más rápidas para la CPU invitada y para el procesador de audio: SSE nativo y una mayor caché de saltos. Desactiva esta opción si un juego empieza a dar problemas. Esta opción se aplicará al iniciar un contenido."
+#define XEMU_HARD_FPU_LABEL_ES "Emulación de FPU de hardware (es necesario reiniciar)"
+#define XEMU_HARD_FPU_INFO_0_ES "Utiliza la FPU del host para emular el código x87. Es más rápido, pero tendrá pequeñas pérdidas de precisión. Esta opción se aplicará al iniciar un contenido."
 #define XEMU_MEMORY_LABEL_ES "Memoria del sistema (MB)"
 #define XEMU_MEMORY_INFO_0_ES "La cantidad de RAM del sistema XBOX. 64 MB es el estándar, 128 MB es la cantidad de los kits de depuración. Una Sega Chihiro siempre tendrá 128 MB sin importar lo que se configure aquí."
 #define OPTION_VAL_64_ES NULL
 #define OPTION_VAL_128_ES NULL
 #define XEMU_NETWORK_BACKEND_LABEL_ES "Back-end de red"
-#define XEMU_NETWORK_BACKEND_INFO_0_ES "Activa el soporte de red para aquellos juegos de Xbox compatibles con red local e interconexión. El back-end NAT ofrece una conectividad básica."
+#define XEMU_NETWORK_BACKEND_INFO_0_ES NULL
 #define OPTION_VAL_NAT_ES NULL
+#define OPTION_VAL_UDP_ES NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_ES "Omitir animación de arranque"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_ES "Omite la animación de arranque de Xbox."
 #define XEMU_LANGUAGE_LABEL_ES "Idioma del sistema"
@@ -14829,13 +14558,19 @@ struct retro_core_options_v2 options_eo = {
 #define OPTION_VAL_CHINESE_ES "Chino"
 #define OPTION_VAL_PORTUGUESE_ES "Portugués"
 #define XEMU_HDD_TRIM_LABEL_ES "Optimizar disco duro al cerrar"
-#define XEMU_HDD_TRIM_INFO_0_ES NULL
+#define XEMU_HDD_TRIM_INFO_0_ES "Vacía las particiones X, Y y Z de la caché de la imagen común del disco duro (xbox_hdd.qcow2) al cerrar un contenido y reescribe la imagen sin el espacio sin usar para reducir el tamaño del archivo. Los juegos guardarán sus cachés en imágenes independientes (system/xemu/cache) y dejarán de usar dichas particiones: se podrá borrar la caché de un juego eliminando su archivo correspondiente. Los guardados seguirán existiendo en E: y en F:. Necesitará la misma cantidad de espacio libre que ocuparán los datos de la imagen durante un momento. Esta opción se omitirá cuando haya guardados rápidos en la imagen. Se aplicará al cerrar el contenido, no cuando se vuelva a arrancar."
 #define XEMU_RENDERER_LABEL_ES "API de gráficos (es necesario reiniciar)"
 #define XEMU_RENDERER_INFO_0_ES "El renderizador con el que se dibujará la GPU emulada. Vulkan es el predeterminado, OpenGL es el de respaldo para aquellos controladores en los que Vulkan dé problemas. Es necesario reiniciar RetroArch. Android utilizará siempre Vulkan y macOS utilizará OpenGL."
 #define OPTION_VAL_VULKAN_ES NULL
 #define OPTION_VAL_OPENGL_ES NULL
+#define XEMU_VK_FAST_PATHS_LABEL_ES "Rutas rápidas de Vulkan (es necesario reiniciar)"
+#define XEMU_VK_FAST_PATHS_INFO_0_ES "Actualmente solo se ha confirmado que funcionan en tarjetas gráficas de Nvidia y que falla en las de AMD. Afecta a la velocidad de compilación de shaders con Vulkan. Todas es lo más rápido, pero puede provocar cuelgues en algunos juegos. El valor automático desactivará esta opción en tarjetas gráficas de AMD y usará todas las rutas en el resto de tarjetas."
+#define OPTION_VAL_ALL_ES "Todos"
+#define OPTION_VAL_NO_GPL_ES "Sin bibliotecas de canalización"
+#define OPTION_VAL_NO_DYN_ES "Sin estados dinámicos"
+#define OPTION_VAL_NONE_ES "No compartir"
 #define XEMU_ASYNC_PIPELINES_LABEL_ES "Canalizaciones asíncronas (Vulkan)"
-#define XEMU_ASYNC_PIPELINES_INFO_0_ES NULL
+#define XEMU_ASYNC_PIPELINES_INFO_0_ES "Omite los dibujados para los que se estén compilando todavía shaders o canalizaciones en vez de esperar a que terminen de compilar. Eliminará la mayoría de tirones de primera vez, pero los objetos aparecerán con un poco de retraso. Cuando se ejecute un juego por primera vez los elementos que se dibujen una sola vez podrían seguir mostrándose incorrectamente, a partir de la siguiente ejecución, todo lo que ya esté compilado de antemano se usará inmediatamente. Necesita las bibliotecas de canalizaciones de Rutas rápidas de Vulkan."
 #define XEMU_VIDEO_ASPECT_LABEL_ES "Relación de aspecto del sistema (es necesario reiniciar)"
 #define XEMU_VIDEO_ASPECT_INFO_0_ES "La forma de la imagen que declara la configuración de vídeo de la consola a los juegos, ignorando la configuración de la Interfaz de Xbox. Si seleccionas 16:9, aquellos juegos compatibles con el formato panorámico se mostrarán así; seleccionando 4:3 se mostrarán en 4:3. Elige la relación de aspecto de tu pantalla. Con bandas mostrará la relación a 4:3 de la interfaz y mostrará los juegos panorámicos con bandas negras."
 #define OPTION_VAL_4_3_ES NULL
@@ -14843,7 +14578,7 @@ struct retro_core_options_v2 options_eo = {
 #define OPTION_VAL_LETTERBOX_ES "Con bandas"
 #define XEMU_ASPECT_RATIO_LABEL_ES "Relación de aspecto del núcleo"
 #define XEMU_ASPECT_RATIO_INFO_0_ES "La forma con la que se mostrará la imagen. Lo mejor es seleccionar el valor automático, que respetará lo que diga el juego: 16:9 si la consola está configurada en formato panorámico (ya sea con Relación de aspecto del sistema o dentro de la interfaz de la consola) y el juego pueda renderizarse a 16:9, o si se está utilizando un parche de imagen panorámica (con el nombre Widescreen, panorámico o 16-9), 4:3 en caso contrario y con juegos para Chihiro. 16:9 estirará un juego en 4:3 a una imagen panorámica."
-#define XEMU_OVERSCAN_CROP_LABEL_ES "Recortar sobrebarrido vertical"
+#define XEMU_OVERSCAN_CROP_LABEL_ES "Recortar sobrebarrido horizontal"
 #define XEMU_OVERSCAN_CROP_INFO_0_ES "Algunos juegos muestran una imagen con 448 líneas con bandas negras por encima y por debajo dentro de las 480 que muestra Xbox. El valor automático recortará las bandas negras en los juegos que estén en la lista del núcleo y estirará el resto de líneas a la totalidad del fotograma para para preservar la relación de aspecto."
 #define XEMU_SURFACE_SCALE_LABEL_ES "Escala de resolución interna (es necesario reiniciar)"
 #define XEMU_SURFACE_SCALE_INFO_0_ES "Escala la resolución interna de renderizado. Un valor más alto mejorará la calidad, pero reducirá el rendimiento."
@@ -14873,8 +14608,6 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_AUDIO_THREAD_INFO_0_ES "Envía el sonido al hilo de audio de RetroArch a medida que lo vaya mezclando la APU, tal y como lo reproduciría la aplicación en vez de enviar solo la cantidad de sonido que tendría un fotograma: el sonido seguirá reproduciéndose cuando haya parones de vídeo, como ocurriría durante la compilación de shaders. Toda compilación de RetroArch previa a noviembre de 2026 ralentizará el menú con esta opción si el regulador de fotogramas del menú de RetroArch utiliza la frecuencia de la pantalla, en este caso debes configurar la frecuencia de fotogramas del menú a Frecuencia de contenido."
 #define XEMU_USE_DSP_LABEL_ES "Emulación del DSP de la APU"
 #define XEMU_USE_DSP_INFO_0_ES "Emula el DSP de la APU, que se encarga de reproducir los efectos de sonido, la reverberación y buena parte de la música de los juegos: sin el DSP, todos los sonidos sonarán secos. Esta opción se aplicará inmediatamente."
-#define XEMU_DSP_JIT_LABEL_ES "JIT en el DSP"
-#define XEMU_DSP_JIT_INFO_0_ES "Ejecuta los programas de la emulación del DSP de la APU como código compilado en vez de interpretarlos: es más rápido, como haría el JIT en el DSP de la aplicación independiente. Solo hará efecto si se activa la emulación del DSP de la APU. Esta opción se aplicará inmediatamente."
 #define XEMU_HRTF_LABEL_ES "Función de transferencia relacionada con la cabeza (HRTF)"
 #define XEMU_HRTF_INFO_0_ES "Ubica las posiciones 3D de las voces en aquellos juegos compatibles con funciones de transferencia relacionadas con la cabeza, tal y como haría la consola. Para auriculares y altavoces estéreo."
 #define XEMU_VP_WORKERS_LABEL_ES "Hilos de procesamiento de voces (es necesario reiniciar)"
@@ -14890,33 +14623,19 @@ struct retro_core_options_v2 options_eo = {
 #define XEMU_PROF_S2T_LABEL_ES "Perfilador: objetivos perdidos de renderizado"
 #define XEMU_PROF_S2T_INFO_0_ES "Vulkan: el archivo de perfil indicará todas las texturas almacenadas en memoria y a las que ha renderizado el juego, pero que no se han tomado de un objetivo de renderizado (en vez de eso, pasan por la RAM, lo cual es un proceso más lento), indicando en cada caso su número y los destinos, formatos, tamaño y pendiente de la textura y del objetivo de renderizado."
 #define XEMU_PROF_SURF_LABEL_ES "Perfilador: descargas y subidas de superficies"
-#define XEMU_PROF_SURF_INFO_0_ES NULL
+#define XEMU_PROF_SURF_INFO_0_ES "Vulkan: el archivo de perfil mostrará una lista de los objetivos de renderizado que cotejan su información con la RAM y la escriben en la GPU, la parte del renderizador que lo solicite, así como la dirección, tamaño y formato de cada objetivo de renderizado. También incluirá los objetivos de renderizado desalojados, el motivo por el que el objetivo los ha reemplazado y cada blit de imágenes 2D (del blitter de la GPU, NV09F): se copiarán a la GPU con su resolución interna, o por la ruta de la CPU a × 1 y el motivo."
 #define XEMU_PROF_PACING_LABEL_ES "Perfilador: ritmo de fotogramas"
 #define XEMU_PROF_PACING_INFO_0_ES "Al activar el perfilador, el núcleo registrará la duración de cada fotograma generado por el juego y la duración de cada fotograma entregado a RetroArch, incluyendo cuántos fotogramas nuevos han mostrado ambos, cuándo empezó su ejecución y cuánto tiempo han estado esperando al juego y al renderizador. El archivo de perfil incluirá los histogramas de los intervalos, los intervalos más largos y cada fotograma. Esta opción hará efecto cuando se active el perfilador."
 #define XEMU_PROF_HDD_LABEL_ES "Perfilador: caché del juego en disco"
 #define XEMU_PROF_HDD_INFO_0_ES "El final del archivo de perfil mostrará lo que hizo el juego con sus particiones de caché X, Y y Z a lo largo de la ejecución, contando en MB: lecturas, lecturas cuando la imagen de la caché no contenga nada (cuando no ha sido escrita, como haría un juego que no encuentra una caché que haya escrito), escrituras y borrados a cero."
-#define XEMU_CPU_BOOST_LABEL_ES "Acelerar CPU (es necesario reiniciar)"
-#define XEMU_CPU_BOOST_INFO_0_ES "Rutas más rápidas para la CPU invitada y para el procesador de audio: SSE nativo y una mayor caché de saltos. Desactiva esta opción si un juego empieza a dar problemas. Esta opción se aplicará al iniciar un contenido."
-#define XEMU_HARD_FPU_LABEL_ES "Emulación de FPU de hardware (es necesario reiniciar)"
-#define XEMU_HARD_FPU_INFO_0_ES "Utiliza la FPU del host para emular el código x87. Es más rápido, pero tendrá pequeñas pérdidas de precisión. Esta opción se aplicará al iniciar un contenido."
-#define XEMU_VK_FAST_PATHS_LABEL_ES "Rutas rápidas de Vulkan (es necesario reiniciar)"
-#define XEMU_VK_FAST_PATHS_INFO_0_ES "Actualmente solo se ha confirmado que funcionan en tarjetas gráficas de Nvidia y que falla en las de AMD. Afecta a la velocidad de compilación de shaders con Vulkan. Todas es lo más rápido, pero puede provocar cuelgues en algunos juegos. El valor automático desactivará esta opción en tarjetas gráficas de AMD y usará todas las rutas en el resto de tarjetas."
-#define OPTION_VAL_ALL_ES "Todos"
-#define OPTION_VAL_NO_GPL_ES "Sin bibliotecas de canalización"
-#define OPTION_VAL_NO_DYN_ES "Sin estados dinámicos"
-#define OPTION_VAL_NONE_ES "No compartir"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_ES "Vulkan: cola del renderizador (es necesario reiniciar)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_ES "Indica a dónde enviará el renderizador su carga de GPU cuando esta tenga una segunda cola dentro de la familia de colas de RetroArch. Propia utilizará dicha segunda cola para que el renderizador no tenga que esperar a que RetroArch presente el fotograma. RetroArch compartirá la cola de RetroArch, ideal para aquellas herramientas que capturan fotogramas (RenderDoc) que no tengan por qué ser compatibles con dos colas. Esta opción hará efecto al ejecutar el contenido."
-#define OPTION_VAL_OWN_ES "Propia"
-#define OPTION_VAL_FRONTEND_ES "RetroArch"
+#define XEMU_DISPLAY_SYNC_LABEL_ES NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_ES NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_ES "Vulkan: cola interna (es necesario reiniciar)"
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_ES "Si desactivas esta opción, cuando la GPU tenga una segunda cola dentro de la familia de colas de RetroArch, el renderizador enviará su carga de trabajo a la misma para que el renderizador no tenga que esperar a que RetroArch presente el fotograma. Si la activas, compartirá la cola de RetroArch, ideal para aquellas herramientas que capturan fotogramas (RenderDoc) que no tengan por qué ser compatibles con dos colas. Esta opción hará efecto al ejecutar el contenido."
 #define XEMU_VK_LOST_REPORT_LABEL_ES "Vulkan: informes de dispositivo perdido (es necesario reiniciar)"
 #define XEMU_VK_LOST_REPORT_INFO_0_ES "Cuando se pierda la GPU (VK_ERROR_DEVICE_LOST), se escribirá system/xemu/xemu_device_lost.txt: la llamada que ha fallado, las últimas transmisiones y el trabajo que estaba haciendo la GPU en el momento de perderse. El renderizador indicará cada dibujado, borrado, subida, conversión y pasada de renderizado que tuviese la memoria de la GPU (marcadores de búferes de AMD, puntos de control de Nvidia...) y añadirá la descripción de fallo del controlador si existe. Ralentizará un poco el renderizado. Esta opción hará efecto al ejecutar el contenido."
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_ES NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_ES NULL
-#define XEMU_FOG_CARRY_LABEL_ES NULL
-#define XEMU_FOG_CARRY_INFO_0_ES NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_ES "Copiar solo los vértices dibujados"
-#define XEMU_VK_REMAP_RANGE_INFO_0_ES "Vulkan: reempaqueta los atributos de vértices que no pueda leer la GPU tal cual en un búfer para cada dibujado. Si activas esta opción, solo se copiarán y asignarán los vértices que se encuentren entre el índice más bajo y el más alto del dibujado, si desactivas esta opción, se copiarán y asignarán todos los vértices a partir del primero, como se hacía normalmente. Driv3r pasa de 22 a 52 FPS. Los cambios se aplicarán inmediatamente."
+#define XEMU_FOG_CARRY_LABEL_ES "Continuidad de niebla"
+#define XEMU_FOG_CARRY_INFO_0_ES "Se transmitirá el valor de niebla que deje un programa de vértices al siguiente dibujado, tal y como haría un sistema Xbox original. Solo es necesario para unos pocos juegos (el color de las sombras de Blade II, o los juegos de las sagas FIFA y Madden), ejecutará cada programa de vértices en la CPU después de cada dibujado y reducirá la velocidad de aquellos juegos que tengan muchos dibujados (PGR). El valor automático activará esta opción en aquellos juegos que lo necesiten, si activas esta opción, se aplicará en todos. Esta opción se aplicará inmediatamente."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_ES "Compensación de medio píxel"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_ES "Si la escala de resolución interna es superior a × 1, se moverán las esquinas de los primitivos 2D planos (interfaces, menús, imágenes y pasadas a pantalla completa...) que el juego haya situado a mitad de un píxel para que sus bordes cubran los píxeles que cubrirían a una escala de × 1: evitará los vacíos, bordes o líneas dobles en barras, bandas negras y otras imágenes alineadas a la pantalla. La textura en sí no cambiará. Si cambias esta opción, se compilarán shaders nuevos."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_ES "Muestreo 2D nativo"
@@ -15013,6 +14732,50 @@ struct retro_core_option_v2_category option_cats_es[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_es[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_ES,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_ES,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_ES },
+            { "direct",     OPTION_VAL_DIRECT_ES },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_ES,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_ES,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_ES,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_ES,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_ES,
@@ -15037,6 +14800,7 @@ struct retro_core_option_v2_definition option_defs_es[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_ES },
+            { "udp",      OPTION_VAL_UDP_ES },
             { NULL, NULL },
         },
         "disabled"
@@ -15113,6 +14877,25 @@ struct retro_core_option_v2_definition option_defs_es[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_ES,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_ES,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_ES },
+            { "all",      OPTION_VAL_ALL_ES },
+            { "no_gpl",   OPTION_VAL_NO_GPL_ES },
+            { "no_dyn",   OPTION_VAL_NO_DYN_ES },
+            { "none",     OPTION_VAL_NONE_ES },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -15293,26 +15076,6 @@ struct retro_core_option_v2_definition option_defs_es[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_ES,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_ES,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -15458,75 +15221,13 @@ struct retro_core_option_v2_definition option_defs_es[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_ES,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_ES,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_ES,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_ES,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_ES,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_ES,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_ES,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_ES },
-            { "all",      OPTION_VAL_ALL_ES },
-            { "no_gpl",   OPTION_VAL_NO_GPL_ES },
-            { "no_dyn",   OPTION_VAL_NO_DYN_ES },
-            { "none",     OPTION_VAL_NONE_ES },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_ES,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_ES,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_ES },
-            { "frontend", OPTION_VAL_FRONTEND_ES },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_ES,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_ES,
+        XEMU_DISPLAY_SYNC_INFO_0_ES,
         NULL,
         "debug",
         {
@@ -15536,13 +15237,28 @@ struct retro_core_option_v2_definition option_defs_es[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_ES,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_ES,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_ES,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_ES,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_ES,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_ES,
         NULL,
         "debug",
         {
@@ -15567,22 +15283,6 @@ struct retro_core_option_v2_definition option_defs_es[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_ES,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_ES,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -15861,6 +15561,14 @@ struct retro_core_options_v2 options_es = {
 #define CATEGORY_CONTROLS_INFO_0_FA NULL
 #define CATEGORY_CHIHIRO_LABEL_FA NULL
 #define CATEGORY_CHIHIRO_INFO_0_FA NULL
+#define XEMU_CPU_CORE_LABEL_FA NULL
+#define XEMU_CPU_CORE_INFO_0_FA NULL
+#define OPTION_VAL_RECOMPILER_FA NULL
+#define OPTION_VAL_DIRECT_FA NULL
+#define XEMU_CPU_BOOST_LABEL_FA NULL
+#define XEMU_CPU_BOOST_INFO_0_FA NULL
+#define XEMU_HARD_FPU_LABEL_FA NULL
+#define XEMU_HARD_FPU_INFO_0_FA NULL
 #define XEMU_MEMORY_LABEL_FA NULL
 #define XEMU_MEMORY_INFO_0_FA NULL
 #define OPTION_VAL_64_FA NULL
@@ -15868,6 +15576,7 @@ struct retro_core_options_v2 options_es = {
 #define XEMU_NETWORK_BACKEND_LABEL_FA NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_FA NULL
 #define OPTION_VAL_NAT_FA NULL
+#define OPTION_VAL_UDP_FA NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_FA NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_FA NULL
 #define XEMU_LANGUAGE_LABEL_FA NULL
@@ -15888,6 +15597,12 @@ struct retro_core_options_v2 options_es = {
 #define XEMU_RENDERER_INFO_0_FA NULL
 #define OPTION_VAL_VULKAN_FA NULL
 #define OPTION_VAL_OPENGL_FA NULL
+#define XEMU_VK_FAST_PATHS_LABEL_FA NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_FA NULL
+#define OPTION_VAL_ALL_FA NULL
+#define OPTION_VAL_NO_GPL_FA NULL
+#define OPTION_VAL_NO_DYN_FA NULL
+#define OPTION_VAL_NONE_FA "هیچکدام"
 #define XEMU_ASYNC_PIPELINES_LABEL_FA NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_FA NULL
 #define XEMU_VIDEO_ASPECT_LABEL_FA NULL
@@ -15927,8 +15642,6 @@ struct retro_core_options_v2 options_es = {
 #define XEMU_AUDIO_THREAD_INFO_0_FA NULL
 #define XEMU_USE_DSP_LABEL_FA NULL
 #define XEMU_USE_DSP_INFO_0_FA NULL
-#define XEMU_DSP_JIT_LABEL_FA NULL
-#define XEMU_DSP_JIT_INFO_0_FA NULL
 #define XEMU_HRTF_LABEL_FA NULL
 #define XEMU_HRTF_INFO_0_FA NULL
 #define XEMU_VP_WORKERS_LABEL_FA NULL
@@ -15949,28 +15662,14 @@ struct retro_core_options_v2 options_es = {
 #define XEMU_PROF_PACING_INFO_0_FA NULL
 #define XEMU_PROF_HDD_LABEL_FA NULL
 #define XEMU_PROF_HDD_INFO_0_FA NULL
-#define XEMU_CPU_BOOST_LABEL_FA NULL
-#define XEMU_CPU_BOOST_INFO_0_FA NULL
-#define XEMU_HARD_FPU_LABEL_FA NULL
-#define XEMU_HARD_FPU_INFO_0_FA NULL
-#define XEMU_VK_FAST_PATHS_LABEL_FA NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_FA NULL
-#define OPTION_VAL_ALL_FA NULL
-#define OPTION_VAL_NO_GPL_FA NULL
-#define OPTION_VAL_NO_DYN_FA NULL
-#define OPTION_VAL_NONE_FA "هیچکدام"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_FA NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_FA NULL
-#define OPTION_VAL_OWN_FA NULL
-#define OPTION_VAL_FRONTEND_FA NULL
+#define XEMU_DISPLAY_SYNC_LABEL_FA NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_FA NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_FA NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_FA NULL
 #define XEMU_VK_LOST_REPORT_LABEL_FA NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_FA NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_FA NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FA NULL
 #define XEMU_FOG_CARRY_LABEL_FA NULL
 #define XEMU_FOG_CARRY_INFO_0_FA NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_FA NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_FA NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_FA NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_FA NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_FA NULL
@@ -16067,6 +15766,50 @@ struct retro_core_option_v2_category option_cats_fa[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_fa[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_FA,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_FA,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_FA },
+            { "direct",     OPTION_VAL_DIRECT_FA },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_FA,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_FA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_FA,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_FA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_FA,
@@ -16091,6 +15834,7 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_FA },
+            { "udp",      OPTION_VAL_UDP_FA },
             { NULL, NULL },
         },
         "disabled"
@@ -16167,6 +15911,25 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_FA,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_FA,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_FA },
+            { "all",      OPTION_VAL_ALL_FA },
+            { "no_gpl",   OPTION_VAL_NO_GPL_FA },
+            { "no_dyn",   OPTION_VAL_NO_DYN_FA },
+            { "none",     OPTION_VAL_NONE_FA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -16347,26 +16110,6 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_FA,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_FA,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -16512,75 +16255,13 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_FA,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_FA,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_FA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_FA,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_FA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_FA,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_FA,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_FA },
-            { "all",      OPTION_VAL_ALL_FA },
-            { "no_gpl",   OPTION_VAL_NO_GPL_FA },
-            { "no_dyn",   OPTION_VAL_NO_DYN_FA },
-            { "none",     OPTION_VAL_NONE_FA },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_FA,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_FA,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_FA },
-            { "frontend", OPTION_VAL_FRONTEND_FA },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_FA,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_FA,
+        XEMU_DISPLAY_SYNC_INFO_0_FA,
         NULL,
         "debug",
         {
@@ -16590,13 +16271,28 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_FA,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_FA,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_FA,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_FA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_FA,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_FA,
         NULL,
         "debug",
         {
@@ -16621,22 +16317,6 @@ struct retro_core_option_v2_definition option_defs_fa[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_FA,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_FA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -16915,6 +16595,14 @@ struct retro_core_options_v2 options_fa = {
 #define CATEGORY_CONTROLS_INFO_0_FI NULL
 #define CATEGORY_CHIHIRO_LABEL_FI NULL
 #define CATEGORY_CHIHIRO_INFO_0_FI NULL
+#define XEMU_CPU_CORE_LABEL_FI NULL
+#define XEMU_CPU_CORE_INFO_0_FI NULL
+#define OPTION_VAL_RECOMPILER_FI NULL
+#define OPTION_VAL_DIRECT_FI NULL
+#define XEMU_CPU_BOOST_LABEL_FI NULL
+#define XEMU_CPU_BOOST_INFO_0_FI NULL
+#define XEMU_HARD_FPU_LABEL_FI NULL
+#define XEMU_HARD_FPU_INFO_0_FI NULL
 #define XEMU_MEMORY_LABEL_FI NULL
 #define XEMU_MEMORY_INFO_0_FI NULL
 #define OPTION_VAL_64_FI "64 Mt"
@@ -16922,6 +16610,7 @@ struct retro_core_options_v2 options_fa = {
 #define XEMU_NETWORK_BACKEND_LABEL_FI NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_FI NULL
 #define OPTION_VAL_NAT_FI NULL
+#define OPTION_VAL_UDP_FI NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_FI NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_FI NULL
 #define XEMU_LANGUAGE_LABEL_FI NULL
@@ -16942,6 +16631,12 @@ struct retro_core_options_v2 options_fa = {
 #define XEMU_RENDERER_INFO_0_FI NULL
 #define OPTION_VAL_VULKAN_FI NULL
 #define OPTION_VAL_OPENGL_FI NULL
+#define XEMU_VK_FAST_PATHS_LABEL_FI NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_FI NULL
+#define OPTION_VAL_ALL_FI "Kaikki"
+#define OPTION_VAL_NO_GPL_FI NULL
+#define OPTION_VAL_NO_DYN_FI NULL
+#define OPTION_VAL_NONE_FI "Ei mitään"
 #define XEMU_ASYNC_PIPELINES_LABEL_FI NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_FI NULL
 #define XEMU_VIDEO_ASPECT_LABEL_FI NULL
@@ -16981,8 +16676,6 @@ struct retro_core_options_v2 options_fa = {
 #define XEMU_AUDIO_THREAD_INFO_0_FI NULL
 #define XEMU_USE_DSP_LABEL_FI NULL
 #define XEMU_USE_DSP_INFO_0_FI NULL
-#define XEMU_DSP_JIT_LABEL_FI NULL
-#define XEMU_DSP_JIT_INFO_0_FI NULL
 #define XEMU_HRTF_LABEL_FI NULL
 #define XEMU_HRTF_INFO_0_FI NULL
 #define XEMU_VP_WORKERS_LABEL_FI NULL
@@ -17003,28 +16696,14 @@ struct retro_core_options_v2 options_fa = {
 #define XEMU_PROF_PACING_INFO_0_FI NULL
 #define XEMU_PROF_HDD_LABEL_FI NULL
 #define XEMU_PROF_HDD_INFO_0_FI NULL
-#define XEMU_CPU_BOOST_LABEL_FI NULL
-#define XEMU_CPU_BOOST_INFO_0_FI NULL
-#define XEMU_HARD_FPU_LABEL_FI NULL
-#define XEMU_HARD_FPU_INFO_0_FI NULL
-#define XEMU_VK_FAST_PATHS_LABEL_FI NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_FI NULL
-#define OPTION_VAL_ALL_FI "Kaikki"
-#define OPTION_VAL_NO_GPL_FI NULL
-#define OPTION_VAL_NO_DYN_FI NULL
-#define OPTION_VAL_NONE_FI "Ei mitään"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_FI NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_FI NULL
-#define OPTION_VAL_OWN_FI NULL
-#define OPTION_VAL_FRONTEND_FI NULL
+#define XEMU_DISPLAY_SYNC_LABEL_FI NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_FI NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_FI NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_FI NULL
 #define XEMU_VK_LOST_REPORT_LABEL_FI NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_FI NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_FI NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FI NULL
 #define XEMU_FOG_CARRY_LABEL_FI NULL
 #define XEMU_FOG_CARRY_INFO_0_FI NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_FI NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_FI NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_FI NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_FI NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_FI NULL
@@ -17121,6 +16800,50 @@ struct retro_core_option_v2_category option_cats_fi[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_fi[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_FI,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_FI,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_FI },
+            { "direct",     OPTION_VAL_DIRECT_FI },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_FI,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_FI,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_FI,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_FI,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_FI,
@@ -17145,6 +16868,7 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_FI },
+            { "udp",      OPTION_VAL_UDP_FI },
             { NULL, NULL },
         },
         "disabled"
@@ -17221,6 +16945,25 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_FI,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_FI,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_FI },
+            { "all",      OPTION_VAL_ALL_FI },
+            { "no_gpl",   OPTION_VAL_NO_GPL_FI },
+            { "no_dyn",   OPTION_VAL_NO_DYN_FI },
+            { "none",     OPTION_VAL_NONE_FI },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -17401,26 +17144,6 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_FI,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_FI,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -17566,75 +17289,13 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_FI,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_FI,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_FI,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_FI,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_FI,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_FI,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_FI,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_FI },
-            { "all",      OPTION_VAL_ALL_FI },
-            { "no_gpl",   OPTION_VAL_NO_GPL_FI },
-            { "no_dyn",   OPTION_VAL_NO_DYN_FI },
-            { "none",     OPTION_VAL_NONE_FI },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_FI,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_FI,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_FI },
-            { "frontend", OPTION_VAL_FRONTEND_FI },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_FI,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_FI,
+        XEMU_DISPLAY_SYNC_INFO_0_FI,
         NULL,
         "debug",
         {
@@ -17644,13 +17305,28 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_FI,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_FI,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_FI,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_FI,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_FI,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_FI,
         NULL,
         "debug",
         {
@@ -17675,22 +17351,6 @@ struct retro_core_option_v2_definition option_defs_fi[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_FI,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_FI,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -17969,13 +17629,22 @@ struct retro_core_options_v2 options_fi = {
 #define CATEGORY_CONTROLS_INFO_0_FR NULL
 #define CATEGORY_CHIHIRO_LABEL_FR NULL
 #define CATEGORY_CHIHIRO_INFO_0_FR NULL
+#define XEMU_CPU_CORE_LABEL_FR NULL
+#define XEMU_CPU_CORE_INFO_0_FR NULL
+#define OPTION_VAL_RECOMPILER_FR NULL
+#define OPTION_VAL_DIRECT_FR NULL
+#define XEMU_CPU_BOOST_LABEL_FR NULL
+#define XEMU_CPU_BOOST_INFO_0_FR NULL
+#define XEMU_HARD_FPU_LABEL_FR NULL
+#define XEMU_HARD_FPU_INFO_0_FR NULL
 #define XEMU_MEMORY_LABEL_FR "Mémoire système (Mo)"
 #define XEMU_MEMORY_INFO_0_FR NULL
 #define OPTION_VAL_64_FR "64 Mo"
 #define OPTION_VAL_128_FR "128 Mo"
 #define XEMU_NETWORK_BACKEND_LABEL_FR "Backend réseau"
-#define XEMU_NETWORK_BACKEND_INFO_0_FR "Activer la prise en charge réseau pour les jeux Xbox dotés de fonctionnalités LAN/System Link. Le backend NAT assure une connectivité de base."
+#define XEMU_NETWORK_BACKEND_INFO_0_FR NULL
 #define OPTION_VAL_NAT_FR NULL
+#define OPTION_VAL_UDP_FR NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_FR "Passer l'animation de démarrage"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_FR "Passer l'animation de démarrage de la Xbox."
 #define XEMU_LANGUAGE_LABEL_FR "Langue du système"
@@ -17996,6 +17665,12 @@ struct retro_core_options_v2 options_fi = {
 #define XEMU_RENDERER_INFO_0_FR "Le moteur de rendu utilisé pour afficher le processeur graphique émulé. Vulkan est l'option par défaut ; OpenGL sert d'alternative lorsque Vulkan ne fonctionne pas correctement. La modification prend effet après le redémarrage de RetroArch. Android utilise toujours Vulkan, tandis que macOS utilise toujours OpenGL."
 #define OPTION_VAL_VULKAN_FR NULL
 #define OPTION_VAL_OPENGL_FR NULL
+#define XEMU_VK_FAST_PATHS_LABEL_FR NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_FR NULL
+#define OPTION_VAL_ALL_FR "Tous"
+#define OPTION_VAL_NO_GPL_FR NULL
+#define OPTION_VAL_NO_DYN_FR NULL
+#define OPTION_VAL_NONE_FR "Ne pas partager"
 #define XEMU_ASYNC_PIPELINES_LABEL_FR NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_FR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_FR NULL
@@ -18005,7 +17680,7 @@ struct retro_core_options_v2 options_fi = {
 #define OPTION_VAL_LETTERBOX_FR NULL
 #define XEMU_ASPECT_RATIO_LABEL_FR "Rapport d'aspect du cœur"
 #define XEMU_ASPECT_RATIO_INFO_0_FR NULL
-#define XEMU_OVERSCAN_CROP_LABEL_FR "Recadrer le surbalayage vertical"
+#define XEMU_OVERSCAN_CROP_LABEL_FR "Recadrage du surbalayage"
 #define XEMU_OVERSCAN_CROP_INFO_0_FR NULL
 #define XEMU_SURFACE_SCALE_LABEL_FR NULL
 #define XEMU_SURFACE_SCALE_INFO_0_FR "Ajuste l'échelle de la résolution de rendu interne. Des valeurs plus élevées améliorent la qualité mais réduisent les performances."
@@ -18035,8 +17710,6 @@ struct retro_core_options_v2 options_fi = {
 #define XEMU_AUDIO_THREAD_INFO_0_FR NULL
 #define XEMU_USE_DSP_LABEL_FR NULL
 #define XEMU_USE_DSP_INFO_0_FR NULL
-#define XEMU_DSP_JIT_LABEL_FR NULL
-#define XEMU_DSP_JIT_INFO_0_FR NULL
 #define XEMU_HRTF_LABEL_FR NULL
 #define XEMU_HRTF_INFO_0_FR NULL
 #define XEMU_VP_WORKERS_LABEL_FR NULL
@@ -18057,28 +17730,14 @@ struct retro_core_options_v2 options_fi = {
 #define XEMU_PROF_PACING_INFO_0_FR NULL
 #define XEMU_PROF_HDD_LABEL_FR NULL
 #define XEMU_PROF_HDD_INFO_0_FR NULL
-#define XEMU_CPU_BOOST_LABEL_FR NULL
-#define XEMU_CPU_BOOST_INFO_0_FR NULL
-#define XEMU_HARD_FPU_LABEL_FR NULL
-#define XEMU_HARD_FPU_INFO_0_FR NULL
-#define XEMU_VK_FAST_PATHS_LABEL_FR NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_FR NULL
-#define OPTION_VAL_ALL_FR "Tous"
-#define OPTION_VAL_NO_GPL_FR NULL
-#define OPTION_VAL_NO_DYN_FR NULL
-#define OPTION_VAL_NONE_FR "Ne pas partager"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_FR NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_FR NULL
-#define OPTION_VAL_OWN_FR NULL
-#define OPTION_VAL_FRONTEND_FR NULL
+#define XEMU_DISPLAY_SYNC_LABEL_FR NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_FR NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_FR NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_FR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_FR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_FR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_FR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_FR NULL
 #define XEMU_FOG_CARRY_LABEL_FR NULL
 #define XEMU_FOG_CARRY_INFO_0_FR NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_FR NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_FR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_FR "Décalage d'un demi-pixel"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_FR NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_FR NULL
@@ -18175,6 +17834,50 @@ struct retro_core_option_v2_category option_cats_fr[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_fr[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_FR,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_FR,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_FR },
+            { "direct",     OPTION_VAL_DIRECT_FR },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_FR,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_FR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_FR,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_FR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_FR,
@@ -18199,6 +17902,7 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_FR },
+            { "udp",      OPTION_VAL_UDP_FR },
             { NULL, NULL },
         },
         "disabled"
@@ -18275,6 +17979,25 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_FR,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_FR,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_FR },
+            { "all",      OPTION_VAL_ALL_FR },
+            { "no_gpl",   OPTION_VAL_NO_GPL_FR },
+            { "no_dyn",   OPTION_VAL_NO_DYN_FR },
+            { "none",     OPTION_VAL_NONE_FR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -18455,26 +18178,6 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_FR,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_FR,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -18620,75 +18323,13 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_FR,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_FR,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_FR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_FR,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_FR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_FR,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_FR,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_FR },
-            { "all",      OPTION_VAL_ALL_FR },
-            { "no_gpl",   OPTION_VAL_NO_GPL_FR },
-            { "no_dyn",   OPTION_VAL_NO_DYN_FR },
-            { "none",     OPTION_VAL_NONE_FR },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_FR,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_FR,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_FR },
-            { "frontend", OPTION_VAL_FRONTEND_FR },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_FR,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_FR,
+        XEMU_DISPLAY_SYNC_INFO_0_FR,
         NULL,
         "debug",
         {
@@ -18698,13 +18339,28 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_FR,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_FR,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_FR,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_FR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_FR,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_FR,
         NULL,
         "debug",
         {
@@ -18729,22 +18385,6 @@ struct retro_core_option_v2_definition option_defs_fr[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_FR,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_FR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -19023,13 +18663,22 @@ struct retro_core_options_v2 options_fr = {
 #define CATEGORY_CONTROLS_INFO_0_GA "Creathadh agus crios marbh na luamhán, in aghaidh an imreora."
 #define CATEGORY_CHIHIRO_LABEL_GA NULL
 #define CATEGORY_CHIHIRO_INFO_0_GA "Cluichí áircéid Sega Chihiro: súgradh saor in aisce, díriú i gcluichí gunna, agus aiseolas fórsa i gcluichí rásaíochta."
+#define XEMU_CPU_CORE_LABEL_GA "Croí LAP (Atosaigh)"
+#define XEMU_CPU_CORE_INFO_0_GA "An chaoi a ritheann cód x86 an chluiche. Aistríonn \"Recompiler\" é, ar gach óstach. Ritheann \"Direct x86\" (turgnamhach) cód an chluiche mar a threoracha féin ar óstach x86-64, snámhphointe san áireamh, agus cuimhne an chluiche mapáilte ag MMU an óstaigh, agus fágann sé an chuid eile faoin aththiomsaitheoir. Is é a phointe snámhach pointe an phróiseálaí féin, arb é pointe an aththiomsaitheora é nuair a bhíonn an FPU crua múchta. Teastaíonn Linux, nó Windows 10 1803 nó níos déanaí; mura bhfuil ceann acu sin i gceist, úsáidfear an t-aththiomsaitheoir. Atosaigh RetroArch tar éis an socrú a athrú."
+#define OPTION_VAL_RECOMPILER_GA "Aththiomsaitheoir"
+#define OPTION_VAL_DIRECT_GA "x86 Díreach (Turgnamhach)"
+#define XEMU_CPU_BOOST_LABEL_GA "Treisiú LAP (Atosaigh)"
+#define XEMU_CPU_BOOST_INFO_0_GA "Bealaí níos tapúla don LAP aoi agus don phróiseálaí fuaime: SSE dúchasach agus taisce léimneach níos leithne. Múch é má bhíonn fadhbanna le cluiche. Socraítear é seo nuair a thosaíonn an t-ábhar."
+#define XEMU_HARD_FPU_LABEL_GA "Aithris Crua-earraí ar FPU (Atosaigh)"
+#define XEMU_HARD_FPU_INFO_0_GA "Bain úsáid as FPU an óstaigh le haghaidh insamhaladh x87. Tá sé níos tapúla, ach d’fhéadfadh míchruinneachtaí beaga a bheith i gceist. Gabhtar é seo nuair a thosaíonn an t-ábhar."
 #define XEMU_MEMORY_LABEL_GA "Cuimhne an Chórais (MB)"
 #define XEMU_MEMORY_INFO_0_GA "Méid RAM an chórais san Xbox. Is é 64 MB an caighdeán; úsáideann feisteáin dífhabhtaithe 128 MB. Bíonn 128 MB i gcónaí ag Sega Chihiro, is cuma cad a deirtear anseo."
 #define OPTION_VAL_64_GA NULL
 #define OPTION_VAL_128_GA NULL
 #define XEMU_NETWORK_BACKEND_LABEL_GA "Cúlchóras Líonra"
-#define XEMU_NETWORK_BACKEND_INFO_0_GA "Cumasaigh tacaíocht líonra do chluichí Xbox a bhfuil gnéithe LAN/System Link acu. Soláthraíonn an cúlchóras NAT nascacht bhunúsach."
+#define XEMU_NETWORK_BACKEND_INFO_0_GA "Cumasaigh tacaíocht líonra do chluichí Xbox a bhfuil gnéithe LAN/System Link acu. Soláthraíonn an cúlchóras NAT nascacht bhunúsach, agus tugann an port 2121 ar an ríomhaire seo rochtain ar fhfreastalaí FTP an deais Xbox (déan nasc le seoladh LAN an ríomhaire seo i mód gníomhach, m.sh. ftp://xbox:xbox@192.168.1.10:2121/). Cumasaíonn Tollán UDP il-imreoir System Link atá cumraithe trí system/xemu/net.cfg (bind_addr, remote_addr)."
 #define OPTION_VAL_NAT_GA NULL
+#define OPTION_VAL_UDP_GA "Tollán UDP"
 #define XEMU_SKIP_BOOT_ANIM_LABEL_GA "Scipeáil an Beochan Tosaithe"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_GA "Scipeáil an beochan tosaithe Xbox."
 #define XEMU_LANGUAGE_LABEL_GA "Teanga an Chórais"
@@ -19050,6 +18699,12 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_RENDERER_INFO_0_GA "An t-inneall rindreála a úsáidtear chun an GPU insamhlaithe a tharraingt. Is é Vulkan an rogha réamhshocraithe; úsáidtear OpenGL mar rogha chúltaca i gcás tiománaithe nach n-oibríonn i gceart le Vulkan. Tiocfaidh an t-athrú i bhfeidhm tar éis RetroArch a atosú. Úsáideann Android Vulkan i gcónaí, agus úsáideann macOS OpenGL i gcónaí."
 #define OPTION_VAL_VULKAN_GA NULL
 #define OPTION_VAL_OPENGL_GA NULL
+#define XEMU_VK_FAST_PATHS_LABEL_GA "Conairí Tapa Vulkan (Atosaigh)"
+#define XEMU_VK_FAST_PATHS_INFO_0_GA "Deimhnithe faoi láthair nach n-oibríonn sé ach ar chártaí grafaicí Nvidia, briste ar AMD. Bíonn tionchar aige ar luas tiomsaithe scáthaithe ar Vulkan. Is é \"Uile\" an ceann is tapúla ach d'fhéadfadh sé roinnt cluichí a thuairteáil. Is é \"Uathoibríoch\" Gan Aon cheann ar chártaí grafaicí AMD agus Uile ar chártaí eile."
+#define OPTION_VAL_ALL_GA "Gach"
+#define OPTION_VAL_NO_GPL_GA "Gan Leabharlanna Píblíne"
+#define OPTION_VAL_NO_DYN_GA "Gan Stáit Dhinimiciúla"
+#define OPTION_VAL_NONE_GA "Dada"
 #define XEMU_ASYNC_PIPELINES_LABEL_GA "Píblínte Asincrónacha (Vulkan)"
 #define XEMU_ASYNC_PIPELINES_INFO_0_GA "Déantar líníochtaí a bhfuil a scáthaithe nó a bpíblínte fós á dtiomsú a scipeáil in ionad fanacht orthu. Baintear an chuid is mó den bhac den chéad uair, feictear rudaí beagán níos déanaí. Ar an gcéad tús cluiche, féadfaidh rud nach dtarraingítear ach uair amháin fanacht mícheart nó ar iarraidh; ón gcéad tús eile ar aghaidh, úsáidtear an rud a tiomsaíodh roimhe sin láithreach. Teastaíonn leabharlanna píblíne Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_GA "Cóimheas Gné an Chórais (Atosaigh)"
@@ -19059,7 +18714,7 @@ struct retro_core_options_v2 options_fr = {
 #define OPTION_VAL_LETTERBOX_GA "Bosca litreacha"
 #define XEMU_ASPECT_RATIO_LABEL_GA "Cóimheas Gné Croí"
 #define XEMU_ASPECT_RATIO_INFO_0_GA "An cruth ina dtaispeántar an íomhá. Is fearr é a fhágáil ar 'Auto', a leanann an cluiche: 16:9 nuair a bhíonn an consól socraithe ar scáileán leathan ('System Aspect Ratio' nó an deais) agus an cluiche á rindreáil i 16:9, nó nuair a bhíonn paiste scáileáin leathan (le 'Widescreen' nó '16-9' ina ainm) i bhfeidhm; 4:3 i gcásanna eile agus ar chóras Chihiro. Síneann an cóimheas 16:9 cluiche 4:3 amach chun a bheith ina scáileán leathan."
-#define XEMU_OVERSCAN_CROP_LABEL_GA "Bearr Ró-scanadh Ingearach"
+#define XEMU_OVERSCAN_CROP_LABEL_GA "Overscan Barraí"
 #define XEMU_OVERSCAN_CROP_INFO_0_GA "Tarraingíonn roinnt cluichí íomhá 448 líne laistigh de na 480 líne atá ag an Xbox, le barraí dubha thuas agus thíos; bíonn íomhá níos cúinge ag cuid acu freisin, le barraí ar na taobhanna. Déantar na barraí a bhaint go huathoibríoch i gcás na gcluichí atá ar liosta an chroí-chórais, agus síntear an chuid eile chun an fráma iomlán a líonadh, agus an cóimheas gné á chaomhnú."
 #define XEMU_SURFACE_SCALE_LABEL_GA "Scála Réitigh Inmheánaigh (Atosaigh)"
 #define XEMU_SURFACE_SCALE_INFO_0_GA "Déanann sé scálú ar an réiteach inmheánach rindreála. Feabhsaíonn luachanna níos airde an caighdeán ach laghdaíonn siad an fheidhmíocht."
@@ -19089,8 +18744,6 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_AUDIO_THREAD_INFO_0_GA "Tugann sé an fhuaim do shnáithe fuaime RetroArch agus an APU á mheascadh, agus é á sheinm go neamhspleách, seachas fráma amháin in aghaidh gach fráma: leanann an fhuaim ar aghaidh agus na frámaí ag stopadh, mar a tharlaíonn agus scáthaitheoirí á dtiomsú. Moillíonn tógálacha RetroArch ó roimh Shamhain 2026 a roghchlár leis nuair a bhíonn Ráta Fráma Roghchláir (Frame Throttle) de réir Ráta Taispeána; ansin, socraigh é go Ráta Ábhair."
 #define XEMU_USE_DSP_LABEL_GA "Aithris DSP APU"
 #define XEMU_USE_DSP_INFO_0_GA "Déanann sé aithris ar DSP an APU, a sheinneann éifeachtaí na gcluichí, an t-athfhuaimniú agus cuid mhór den cheol iontu: gan é, bíonn an fhuaim gan bheocht. Tagann sé i bhfeidhm láithreach."
-#define XEMU_DSP_JIT_LABEL_GA NULL
-#define XEMU_DSP_JIT_INFO_0_GA "Ritheann sé cláir Aithriseoireachta DSP an APU mar chód tiomsaithe in áit iad a léirmhíniú: tá sé níos tapúla, cosúil le JIT DSP an fheidhmchláir neamhspleácha. Ní bhíonn éifeacht aige ach amháin nuair a bhíonn Aithriseoireacht DSP an APU casta air. Tagann an t-athrú i bhfeidhm láithreach."
 #define XEMU_HRTF_LABEL_GA NULL
 #define XEMU_HRTF_INFO_0_GA "Cuireann sé guthanna 3D i gcluichí a bhaineann úsáid astu ina n-ionad cuí, ag baint úsáide as feidhmeanna aistrithe a bhaineann leis an gceann — díreach mar a dhéantar ar an gconsól — le haghaidh cluasán agus callairí steirió."
 #define XEMU_VP_WORKERS_LABEL_GA "Snáitheanna Próiseálaí Gutha (Atosaigh)"
@@ -19111,28 +18764,14 @@ struct retro_core_options_v2 options_fr = {
 #define XEMU_PROF_PACING_INFO_0_GA "Nuair a bhíonn an próifíleoir gníomhach, déanann an croí taifead ar am gach fráma a ghineann an cluiche agus gach fráma a sheoltar chuig RetroArch; áirítear leis seo líon na bhfrámaí cluiche nua a bhí i gceist i ngach cás, an t-am ar cuireadh tús leis an rith, agus an fad ama a caitheadh ​​ag fanacht leis an gcluiche agus leis an rindreálaí. Cuimsíonn an comhad próifíle histogramaí na n-eatramh, na heatraimh is faide, agus sonraí faoi gach fráma. Déantar taifead nuair a chuirtear an próifíleoir ar siúl."
 #define XEMU_PROF_HDD_LABEL_GA "Próifíleoir: Diosca Taisce Cluiche"
 #define XEMU_PROF_HDD_INFO_0_GA "Críochnaíonn an comhad próifíle le cur síos ar an méid a rinne an cluiche lena dheighiltí taisce X, Y agus Z le linn an rith — léirithe i MB do gach ceann acu: léamha; léamha i gcás nach raibh aon rud iomlánaithe sa gcomhad íomhá taisce (níor scríobhadh aon rud ann riamh, mar shampla nuair nach n-aimsíonn cluiche an taisce a scríobh sé roimhe sin); sonraí a scríobhadh; agus sonraí a athshocraíodh go nialais."
-#define XEMU_CPU_BOOST_LABEL_GA "Treisiú LAP (Atosaigh)"
-#define XEMU_CPU_BOOST_INFO_0_GA "Bealaí níos tapúla don LAP aoi agus don phróiseálaí fuaime: SSE dúchasach agus taisce léimneach níos leithne. Múch é má bhíonn fadhbanna le cluiche. Socraítear é seo nuair a thosaíonn an t-ábhar."
-#define XEMU_HARD_FPU_LABEL_GA "Aithris Crua-earraí ar FPU (Atosaigh)"
-#define XEMU_HARD_FPU_INFO_0_GA "Bain úsáid as FPU an óstaigh le haghaidh insamhaladh x87. Tá sé níos tapúla, ach d’fhéadfadh míchruinneachtaí beaga a bheith i gceist. Gabhtar é seo nuair a thosaíonn an t-ábhar."
-#define XEMU_VK_FAST_PATHS_LABEL_GA "Conairí Tapa Vulkan (Atosaigh)"
-#define XEMU_VK_FAST_PATHS_INFO_0_GA "Deimhnithe faoi láthair nach n-oibríonn sé ach ar chártaí grafaicí Nvidia, briste ar AMD. Bíonn tionchar aige ar luas tiomsaithe scáthaithe ar Vulkan. Is é \"Uile\" an ceann is tapúla ach d'fhéadfadh sé roinnt cluichí a thuairteáil. Is é \"Uathoibríoch\" Gan Aon cheann ar chártaí grafaicí AMD agus Uile ar chártaí eile."
-#define OPTION_VAL_ALL_GA "Gach"
-#define OPTION_VAL_NO_GPL_GA "Gan Leabharlanna Píblíne"
-#define OPTION_VAL_NO_DYN_GA "Gan Stáit Dhinimiciúla"
-#define OPTION_VAL_NONE_GA "Dada"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_GA "Vulkan: scuaine Rindreálaí (Atosaigh)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_GA "Nuair a chuireann an t-inneall rindreála a chuid oibre GPU isteach, i gcás ina bhfuil an dara scuaine ag an GPU laistigh de theaghlach scuainí RetroArch. Úsáideann \"Own\" an dara scuaine sin, mar sin ní fhanann an rindreálaí fad is a chuireann RetroArch i láthair. Úsáideann an rogha \"RetroArch's\" an scuaine chéanna atá ag RetroArch; tá sé seo i gcomhair uirlisí a ghabhann frámaí (amhail RenderDoc) agus a d’fhéadfadh a bheith neamhábalta déileáil le dhá scuaine. Socraítear é seo nuair a thosaíonn an t-ábhar."
-#define OPTION_VAL_OWN_GA "Féin"
-#define OPTION_VAL_FRONTEND_GA NULL
+#define XEMU_DISPLAY_SYNC_LABEL_GA "Taispeáin idir Orduithe"
+#define XEMU_DISPLAY_SYNC_INFO_0_GA "Ar: tarraingítear an fráma do RetroArch a luaithe a iarrann RetroArch é, idir dhá cheann de na horduithe ón gcluiche. As: fanann sé go dtí go mbeidh an rindreálaí tar éis dul tríd an gcuid eile de na horduithe atá curtha sa chiú ag an gcluiche cheana féin, is minic a bhíonn an chuid is mó den chéad fhráma eile ann, ionas gur féidir fráma críochnaithe a thaispeáint go déanach."
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_GA "Vulkan: Scuaine Inmheánach (Atosaigh)"
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_GA "As: nuair a bhíonn an dara scuaine ag an GPU laistigh de theaghlach scuainí RetroArch, seolann an rindreálaí a chuid oibre chuig an scuaine sin; ar an gcaoi sin, ní bhíonn air fanacht fad is atá RetroArch ag déanamh an chur i láthair. Ar: úsáidtear an scuaine chéanna atá ag RetroArch féin; tá sé seo i gcomhair uirlisí a ghabhann frámaí (amhail RenderDoc) agus a d’fhéadfadh a bheith in ann déileáil le scuaine amháin amháin. Socraítear an rogha seo nuair a thosaíonn an t-ábhar."
 #define XEMU_VK_LOST_REPORT_LABEL_GA "Vulkan: Tuairisc ar Chaillteanas Gléis (Atosaigh)"
 #define XEMU_VK_LOST_REPORT_INFO_0_GA "Má chailltear an GPU (VK_ERROR_DEVICE_LOST), scríobhtar an comhad system/xemu/xemu_device_lost.txt: ina sonraítear an glao a theip, na seoltaí deireanacha, agus an obair a bhí ar siúl ag an GPU tráth a cailleadh é. Marcálann an rindreálaí gach oibríocht líníochta, glanta, uaslódála, tiontaithe agus pas rindreála i gcuimhne an GPU (trí úsáid a bhaint as marcóirí maoláin AMD nó pointí seiceála Nvidia), agus cuireann sé síos ar an earráid de réir mar a sholáthraíonn an tiománaí é. Cuireann sé moill bheag ar an rindreáil. Cruthaítear an comhad seo nuair a thosaíonn an t-ábhar."
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_GA "Scipeáil Céimeanna Uigeachta Neamhghníomhacha"
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_GA "Níl uigeachtaí na gcéimeanna a bhfuil scáthaitheoir picteilíní an chluiche múchta ceangailte. Trí cheann a cheangal, is féidir leis an aithriseoir uigeacht a chóipeáil a fhorluíonn rud éigin a rindreáladh díreach ar ais chuig cuimhne an aoi agus fanacht leis an GPU, rud a dhéanann Carve ar bheagnach gach tarraingt (ó thart ar 20-30 fps go 50-65 fps gan teorainn). Tagann sé i bhfeidhm láithreach."
 #define XEMU_FOG_CARRY_LABEL_GA "Iompar Ceo"
-#define XEMU_FOG_CARRY_INFO_0_GA NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_GA "Cóipeáil Na Buaicphointí Tarraingthe Amháin"
-#define XEMU_VK_REMAP_RANGE_INFO_0_GA "Vulkan: tréithe veirteics nach féidir leis an GPU a léamh, ós rud é go ndéantar iad a athphacáil i maolán do gach oibríocht líníochta. Má bhíonn sé ar siúl, ní chóipeáiltear ach na veirteicseanna atá idir an t-innéacs is ísle agus an t-innéacs is airde den líníocht, agus leithdháiltear spás dóibh; má bhíonn sé múchta, cóipeáiltear gach veirteics ón gcéad cheann amach, mar a bhíodh roimhe seo. Chuaigh Driv3r ó thart ar 22 go 52 fps. Tagann an t-athrú i bhfeidhm láithreach."
+#define XEMU_FOG_CARRY_INFO_0_GA "Aistrítear an luach ceo a chruthaíonn clár veirteics go dtí an chéad oibríocht líníochta eile, díreach mar a tharlaíonn ar an Xbox. Ní gá ach do chúpla cluiche é (dath scáth Blade II, na cluichí FIFA agus Madden); Ritheann sé gach clár buaicphointe ar an LAP tar éis gach tarraingthe agus cosnaíonn sé luas i gcluichí le go leor tarraingtí (PGR). Cuireann an socrú 'Auto' an ghné seo i ngníomh do na cluichí a bhfuil a fhios go dteastaíonn sé uathu, agus cuireann an socrú 'On' i ngníomh é do gach cluiche. Tagann an t-athrú i bhfeidhm láithreach."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_GA "Fritháireamh Leathphixel"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_GA "Le Scála Rúin Inmheánaigh os cionn 1x, bogtar coirnéil na mbunphicteilíní cothroma 2T (UI, biachláir, íomhánna lánscáileáin agus pasanna) a chuireann an cluiche ar leathphicteil ionas go gclúdaíonn a n-imill na picteilíní a chlúdaíonn siad ag 1x: gan aon uaim tanaí, bearnaí ná línte dúbailte ag barraí, boscaí litreacha agus íomhánna ailínithe leis an scáileán. Fanann an uigeacht san áit chéanna. Má dhéantar athrú air, tiomsaítear scáthóirí nua."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_GA "Sampláil 2T Dúchasach"
@@ -19229,6 +18868,50 @@ struct retro_core_option_v2_category option_cats_ga[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_ga[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_GA,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_GA,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_GA },
+            { "direct",     OPTION_VAL_DIRECT_GA },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_GA,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_GA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_GA,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_GA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_GA,
@@ -19253,6 +18936,7 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_GA },
+            { "udp",      OPTION_VAL_UDP_GA },
             { NULL, NULL },
         },
         "disabled"
@@ -19329,6 +19013,25 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_GA,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_GA,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_GA },
+            { "all",      OPTION_VAL_ALL_GA },
+            { "no_gpl",   OPTION_VAL_NO_GPL_GA },
+            { "no_dyn",   OPTION_VAL_NO_DYN_GA },
+            { "none",     OPTION_VAL_NONE_GA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -19509,26 +19212,6 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_GA,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_GA,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -19674,75 +19357,13 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_GA,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_GA,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_GA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_GA,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_GA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_GA,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_GA,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_GA },
-            { "all",      OPTION_VAL_ALL_GA },
-            { "no_gpl",   OPTION_VAL_NO_GPL_GA },
-            { "no_dyn",   OPTION_VAL_NO_DYN_GA },
-            { "none",     OPTION_VAL_NONE_GA },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_GA,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_GA,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_GA },
-            { "frontend", OPTION_VAL_FRONTEND_GA },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_GA,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_GA,
+        XEMU_DISPLAY_SYNC_INFO_0_GA,
         NULL,
         "debug",
         {
@@ -19752,13 +19373,28 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_GA,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_GA,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_GA,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_GA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_GA,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_GA,
         NULL,
         "debug",
         {
@@ -19783,22 +19419,6 @@ struct retro_core_option_v2_definition option_defs_ga[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_GA,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_GA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -20077,6 +19697,14 @@ struct retro_core_options_v2 options_ga = {
 #define CATEGORY_CONTROLS_INFO_0_GL NULL
 #define CATEGORY_CHIHIRO_LABEL_GL NULL
 #define CATEGORY_CHIHIRO_INFO_0_GL NULL
+#define XEMU_CPU_CORE_LABEL_GL NULL
+#define XEMU_CPU_CORE_INFO_0_GL NULL
+#define OPTION_VAL_RECOMPILER_GL NULL
+#define OPTION_VAL_DIRECT_GL NULL
+#define XEMU_CPU_BOOST_LABEL_GL NULL
+#define XEMU_CPU_BOOST_INFO_0_GL NULL
+#define XEMU_HARD_FPU_LABEL_GL NULL
+#define XEMU_HARD_FPU_INFO_0_GL NULL
 #define XEMU_MEMORY_LABEL_GL NULL
 #define XEMU_MEMORY_INFO_0_GL NULL
 #define OPTION_VAL_64_GL NULL
@@ -20084,6 +19712,7 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_NETWORK_BACKEND_LABEL_GL NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_GL NULL
 #define OPTION_VAL_NAT_GL NULL
+#define OPTION_VAL_UDP_GL NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_GL NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_GL NULL
 #define XEMU_LANGUAGE_LABEL_GL NULL
@@ -20104,6 +19733,12 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_RENDERER_INFO_0_GL NULL
 #define OPTION_VAL_VULKAN_GL NULL
 #define OPTION_VAL_OPENGL_GL NULL
+#define XEMU_VK_FAST_PATHS_LABEL_GL NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_GL NULL
+#define OPTION_VAL_ALL_GL "Todo"
+#define OPTION_VAL_NO_GPL_GL NULL
+#define OPTION_VAL_NO_DYN_GL NULL
+#define OPTION_VAL_NONE_GL "Ningún"
 #define XEMU_ASYNC_PIPELINES_LABEL_GL NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_GL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_GL NULL
@@ -20113,7 +19748,7 @@ struct retro_core_options_v2 options_ga = {
 #define OPTION_VAL_LETTERBOX_GL NULL
 #define XEMU_ASPECT_RATIO_LABEL_GL "Relación de aspecto do núcleo"
 #define XEMU_ASPECT_RATIO_INFO_0_GL NULL
-#define XEMU_OVERSCAN_CROP_LABEL_GL "Recortar Overscan vertical"
+#define XEMU_OVERSCAN_CROP_LABEL_GL "Recortar Overscan"
 #define XEMU_OVERSCAN_CROP_INFO_0_GL NULL
 #define XEMU_SURFACE_SCALE_LABEL_GL NULL
 #define XEMU_SURFACE_SCALE_INFO_0_GL NULL
@@ -20143,8 +19778,6 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_AUDIO_THREAD_INFO_0_GL NULL
 #define XEMU_USE_DSP_LABEL_GL NULL
 #define XEMU_USE_DSP_INFO_0_GL NULL
-#define XEMU_DSP_JIT_LABEL_GL NULL
-#define XEMU_DSP_JIT_INFO_0_GL NULL
 #define XEMU_HRTF_LABEL_GL NULL
 #define XEMU_HRTF_INFO_0_GL NULL
 #define XEMU_VP_WORKERS_LABEL_GL NULL
@@ -20165,28 +19798,14 @@ struct retro_core_options_v2 options_ga = {
 #define XEMU_PROF_PACING_INFO_0_GL NULL
 #define XEMU_PROF_HDD_LABEL_GL NULL
 #define XEMU_PROF_HDD_INFO_0_GL NULL
-#define XEMU_CPU_BOOST_LABEL_GL NULL
-#define XEMU_CPU_BOOST_INFO_0_GL NULL
-#define XEMU_HARD_FPU_LABEL_GL NULL
-#define XEMU_HARD_FPU_INFO_0_GL NULL
-#define XEMU_VK_FAST_PATHS_LABEL_GL NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_GL NULL
-#define OPTION_VAL_ALL_GL "Todo"
-#define OPTION_VAL_NO_GPL_GL NULL
-#define OPTION_VAL_NO_DYN_GL NULL
-#define OPTION_VAL_NONE_GL "Ningún"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_GL NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_GL NULL
-#define OPTION_VAL_OWN_GL NULL
-#define OPTION_VAL_FRONTEND_GL NULL
+#define XEMU_DISPLAY_SYNC_LABEL_GL NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_GL NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_GL NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_GL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_GL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_GL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_GL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_GL NULL
 #define XEMU_FOG_CARRY_LABEL_GL NULL
 #define XEMU_FOG_CARRY_INFO_0_GL NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_GL NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_GL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_GL NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_GL NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_GL NULL
@@ -20283,6 +19902,50 @@ struct retro_core_option_v2_category option_cats_gl[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_gl[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_GL,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_GL,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_GL },
+            { "direct",     OPTION_VAL_DIRECT_GL },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_GL,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_GL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_GL,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_GL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_GL,
@@ -20307,6 +19970,7 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_GL },
+            { "udp",      OPTION_VAL_UDP_GL },
             { NULL, NULL },
         },
         "disabled"
@@ -20383,6 +20047,25 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_GL,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_GL,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_GL },
+            { "all",      OPTION_VAL_ALL_GL },
+            { "no_gpl",   OPTION_VAL_NO_GPL_GL },
+            { "no_dyn",   OPTION_VAL_NO_DYN_GL },
+            { "none",     OPTION_VAL_NONE_GL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -20563,26 +20246,6 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_GL,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_GL,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -20728,75 +20391,13 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_GL,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_GL,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_GL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_GL,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_GL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_GL,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_GL,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_GL },
-            { "all",      OPTION_VAL_ALL_GL },
-            { "no_gpl",   OPTION_VAL_NO_GPL_GL },
-            { "no_dyn",   OPTION_VAL_NO_DYN_GL },
-            { "none",     OPTION_VAL_NONE_GL },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_GL,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_GL,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_GL },
-            { "frontend", OPTION_VAL_FRONTEND_GL },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_GL,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_GL,
+        XEMU_DISPLAY_SYNC_INFO_0_GL,
         NULL,
         "debug",
         {
@@ -20806,13 +20407,28 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_GL,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_GL,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_GL,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_GL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_GL,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_GL,
         NULL,
         "debug",
         {
@@ -20837,22 +20453,6 @@ struct retro_core_option_v2_definition option_defs_gl[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_GL,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_GL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -21131,6 +20731,14 @@ struct retro_core_options_v2 options_gl = {
 #define CATEGORY_CONTROLS_INFO_0_HE NULL
 #define CATEGORY_CHIHIRO_LABEL_HE NULL
 #define CATEGORY_CHIHIRO_INFO_0_HE NULL
+#define XEMU_CPU_CORE_LABEL_HE NULL
+#define XEMU_CPU_CORE_INFO_0_HE NULL
+#define OPTION_VAL_RECOMPILER_HE NULL
+#define OPTION_VAL_DIRECT_HE NULL
+#define XEMU_CPU_BOOST_LABEL_HE NULL
+#define XEMU_CPU_BOOST_INFO_0_HE NULL
+#define XEMU_HARD_FPU_LABEL_HE NULL
+#define XEMU_HARD_FPU_INFO_0_HE NULL
 #define XEMU_MEMORY_LABEL_HE NULL
 #define XEMU_MEMORY_INFO_0_HE NULL
 #define OPTION_VAL_64_HE NULL
@@ -21138,6 +20746,7 @@ struct retro_core_options_v2 options_gl = {
 #define XEMU_NETWORK_BACKEND_LABEL_HE NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_HE NULL
 #define OPTION_VAL_NAT_HE NULL
+#define OPTION_VAL_UDP_HE NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_HE NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_HE NULL
 #define XEMU_LANGUAGE_LABEL_HE NULL
@@ -21158,6 +20767,12 @@ struct retro_core_options_v2 options_gl = {
 #define XEMU_RENDERER_INFO_0_HE NULL
 #define OPTION_VAL_VULKAN_HE NULL
 #define OPTION_VAL_OPENGL_HE NULL
+#define XEMU_VK_FAST_PATHS_LABEL_HE NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_HE NULL
+#define OPTION_VAL_ALL_HE "הכול"
+#define OPTION_VAL_NO_GPL_HE NULL
+#define OPTION_VAL_NO_DYN_HE NULL
+#define OPTION_VAL_NONE_HE "ללא"
 #define XEMU_ASYNC_PIPELINES_LABEL_HE NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_HE NULL
 #define XEMU_VIDEO_ASPECT_LABEL_HE NULL
@@ -21197,8 +20812,6 @@ struct retro_core_options_v2 options_gl = {
 #define XEMU_AUDIO_THREAD_INFO_0_HE NULL
 #define XEMU_USE_DSP_LABEL_HE NULL
 #define XEMU_USE_DSP_INFO_0_HE NULL
-#define XEMU_DSP_JIT_LABEL_HE NULL
-#define XEMU_DSP_JIT_INFO_0_HE NULL
 #define XEMU_HRTF_LABEL_HE NULL
 #define XEMU_HRTF_INFO_0_HE NULL
 #define XEMU_VP_WORKERS_LABEL_HE NULL
@@ -21219,28 +20832,14 @@ struct retro_core_options_v2 options_gl = {
 #define XEMU_PROF_PACING_INFO_0_HE NULL
 #define XEMU_PROF_HDD_LABEL_HE NULL
 #define XEMU_PROF_HDD_INFO_0_HE NULL
-#define XEMU_CPU_BOOST_LABEL_HE NULL
-#define XEMU_CPU_BOOST_INFO_0_HE NULL
-#define XEMU_HARD_FPU_LABEL_HE NULL
-#define XEMU_HARD_FPU_INFO_0_HE NULL
-#define XEMU_VK_FAST_PATHS_LABEL_HE NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_HE NULL
-#define OPTION_VAL_ALL_HE "הכול"
-#define OPTION_VAL_NO_GPL_HE NULL
-#define OPTION_VAL_NO_DYN_HE NULL
-#define OPTION_VAL_NONE_HE "ללא"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_HE NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_HE NULL
-#define OPTION_VAL_OWN_HE NULL
-#define OPTION_VAL_FRONTEND_HE NULL
+#define XEMU_DISPLAY_SYNC_LABEL_HE NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_HE NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_HE NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_HE NULL
 #define XEMU_VK_LOST_REPORT_LABEL_HE NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_HE NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_HE NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HE NULL
 #define XEMU_FOG_CARRY_LABEL_HE NULL
 #define XEMU_FOG_CARRY_INFO_0_HE NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_HE NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_HE NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_HE NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_HE NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_HE NULL
@@ -21337,6 +20936,50 @@ struct retro_core_option_v2_category option_cats_he[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_he[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_HE,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_HE,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_HE },
+            { "direct",     OPTION_VAL_DIRECT_HE },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_HE,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_HE,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_HE,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_HE,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_HE,
@@ -21361,6 +21004,7 @@ struct retro_core_option_v2_definition option_defs_he[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_HE },
+            { "udp",      OPTION_VAL_UDP_HE },
             { NULL, NULL },
         },
         "disabled"
@@ -21437,6 +21081,25 @@ struct retro_core_option_v2_definition option_defs_he[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_HE,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_HE,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_HE },
+            { "all",      OPTION_VAL_ALL_HE },
+            { "no_gpl",   OPTION_VAL_NO_GPL_HE },
+            { "no_dyn",   OPTION_VAL_NO_DYN_HE },
+            { "none",     OPTION_VAL_NONE_HE },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -21617,26 +21280,6 @@ struct retro_core_option_v2_definition option_defs_he[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_HE,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_HE,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -21782,75 +21425,13 @@ struct retro_core_option_v2_definition option_defs_he[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_HE,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_HE,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_HE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_HE,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_HE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_HE,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_HE,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_HE },
-            { "all",      OPTION_VAL_ALL_HE },
-            { "no_gpl",   OPTION_VAL_NO_GPL_HE },
-            { "no_dyn",   OPTION_VAL_NO_DYN_HE },
-            { "none",     OPTION_VAL_NONE_HE },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_HE,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_HE,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_HE },
-            { "frontend", OPTION_VAL_FRONTEND_HE },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_HE,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_HE,
+        XEMU_DISPLAY_SYNC_INFO_0_HE,
         NULL,
         "debug",
         {
@@ -21860,13 +21441,28 @@ struct retro_core_option_v2_definition option_defs_he[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_HE,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_HE,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_HE,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_HE,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_HE,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_HE,
         NULL,
         "debug",
         {
@@ -21891,22 +21487,6 @@ struct retro_core_option_v2_definition option_defs_he[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_HE,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_HE,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -22185,6 +21765,14 @@ struct retro_core_options_v2 options_he = {
 #define CATEGORY_CONTROLS_INFO_0_HR NULL
 #define CATEGORY_CHIHIRO_LABEL_HR NULL
 #define CATEGORY_CHIHIRO_INFO_0_HR NULL
+#define XEMU_CPU_CORE_LABEL_HR NULL
+#define XEMU_CPU_CORE_INFO_0_HR NULL
+#define OPTION_VAL_RECOMPILER_HR NULL
+#define OPTION_VAL_DIRECT_HR NULL
+#define XEMU_CPU_BOOST_LABEL_HR NULL
+#define XEMU_CPU_BOOST_INFO_0_HR NULL
+#define XEMU_HARD_FPU_LABEL_HR NULL
+#define XEMU_HARD_FPU_INFO_0_HR NULL
 #define XEMU_MEMORY_LABEL_HR NULL
 #define XEMU_MEMORY_INFO_0_HR NULL
 #define OPTION_VAL_64_HR NULL
@@ -22192,6 +21780,7 @@ struct retro_core_options_v2 options_he = {
 #define XEMU_NETWORK_BACKEND_LABEL_HR NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_HR NULL
 #define OPTION_VAL_NAT_HR NULL
+#define OPTION_VAL_UDP_HR NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_HR NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_HR NULL
 #define XEMU_LANGUAGE_LABEL_HR NULL
@@ -22212,6 +21801,12 @@ struct retro_core_options_v2 options_he = {
 #define XEMU_RENDERER_INFO_0_HR NULL
 #define OPTION_VAL_VULKAN_HR NULL
 #define OPTION_VAL_OPENGL_HR NULL
+#define XEMU_VK_FAST_PATHS_LABEL_HR NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_HR NULL
+#define OPTION_VAL_ALL_HR NULL
+#define OPTION_VAL_NO_GPL_HR NULL
+#define OPTION_VAL_NO_DYN_HR NULL
+#define OPTION_VAL_NONE_HR "Ništa"
 #define XEMU_ASYNC_PIPELINES_LABEL_HR NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_HR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_HR NULL
@@ -22221,7 +21816,7 @@ struct retro_core_options_v2 options_he = {
 #define OPTION_VAL_LETTERBOX_HR NULL
 #define XEMU_ASPECT_RATIO_LABEL_HR NULL
 #define XEMU_ASPECT_RATIO_INFO_0_HR NULL
-#define XEMU_OVERSCAN_CROP_LABEL_HR "Obreži vertikalni overscan"
+#define XEMU_OVERSCAN_CROP_LABEL_HR NULL
 #define XEMU_OVERSCAN_CROP_INFO_0_HR NULL
 #define XEMU_SURFACE_SCALE_LABEL_HR NULL
 #define XEMU_SURFACE_SCALE_INFO_0_HR NULL
@@ -22251,8 +21846,6 @@ struct retro_core_options_v2 options_he = {
 #define XEMU_AUDIO_THREAD_INFO_0_HR NULL
 #define XEMU_USE_DSP_LABEL_HR NULL
 #define XEMU_USE_DSP_INFO_0_HR NULL
-#define XEMU_DSP_JIT_LABEL_HR NULL
-#define XEMU_DSP_JIT_INFO_0_HR NULL
 #define XEMU_HRTF_LABEL_HR NULL
 #define XEMU_HRTF_INFO_0_HR NULL
 #define XEMU_VP_WORKERS_LABEL_HR NULL
@@ -22273,28 +21866,14 @@ struct retro_core_options_v2 options_he = {
 #define XEMU_PROF_PACING_INFO_0_HR NULL
 #define XEMU_PROF_HDD_LABEL_HR NULL
 #define XEMU_PROF_HDD_INFO_0_HR NULL
-#define XEMU_CPU_BOOST_LABEL_HR NULL
-#define XEMU_CPU_BOOST_INFO_0_HR NULL
-#define XEMU_HARD_FPU_LABEL_HR NULL
-#define XEMU_HARD_FPU_INFO_0_HR NULL
-#define XEMU_VK_FAST_PATHS_LABEL_HR NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_HR NULL
-#define OPTION_VAL_ALL_HR NULL
-#define OPTION_VAL_NO_GPL_HR NULL
-#define OPTION_VAL_NO_DYN_HR NULL
-#define OPTION_VAL_NONE_HR "Ništa"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_HR NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_HR NULL
-#define OPTION_VAL_OWN_HR NULL
-#define OPTION_VAL_FRONTEND_HR NULL
+#define XEMU_DISPLAY_SYNC_LABEL_HR NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_HR NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_HR NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_HR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_HR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_HR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_HR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HR NULL
 #define XEMU_FOG_CARRY_LABEL_HR NULL
 #define XEMU_FOG_CARRY_INFO_0_HR NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_HR NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_HR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_HR NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_HR NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_HR NULL
@@ -22391,6 +21970,50 @@ struct retro_core_option_v2_category option_cats_hr[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_hr[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_HR,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_HR,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_HR },
+            { "direct",     OPTION_VAL_DIRECT_HR },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_HR,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_HR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_HR,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_HR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_HR,
@@ -22415,6 +22038,7 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_HR },
+            { "udp",      OPTION_VAL_UDP_HR },
             { NULL, NULL },
         },
         "disabled"
@@ -22491,6 +22115,25 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_HR,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_HR,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_HR },
+            { "all",      OPTION_VAL_ALL_HR },
+            { "no_gpl",   OPTION_VAL_NO_GPL_HR },
+            { "no_dyn",   OPTION_VAL_NO_DYN_HR },
+            { "none",     OPTION_VAL_NONE_HR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -22671,26 +22314,6 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_HR,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_HR,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -22836,75 +22459,13 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_HR,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_HR,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_HR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_HR,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_HR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_HR,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_HR,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_HR },
-            { "all",      OPTION_VAL_ALL_HR },
-            { "no_gpl",   OPTION_VAL_NO_GPL_HR },
-            { "no_dyn",   OPTION_VAL_NO_DYN_HR },
-            { "none",     OPTION_VAL_NONE_HR },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_HR,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_HR,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_HR },
-            { "frontend", OPTION_VAL_FRONTEND_HR },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_HR,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_HR,
+        XEMU_DISPLAY_SYNC_INFO_0_HR,
         NULL,
         "debug",
         {
@@ -22914,13 +22475,28 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_HR,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_HR,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_HR,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_HR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_HR,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_HR,
         NULL,
         "debug",
         {
@@ -22945,22 +22521,6 @@ struct retro_core_option_v2_definition option_defs_hr[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_HR,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_HR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -23239,6 +22799,14 @@ struct retro_core_options_v2 options_hr = {
 #define CATEGORY_CONTROLS_INFO_0_HU NULL
 #define CATEGORY_CHIHIRO_LABEL_HU NULL
 #define CATEGORY_CHIHIRO_INFO_0_HU NULL
+#define XEMU_CPU_CORE_LABEL_HU NULL
+#define XEMU_CPU_CORE_INFO_0_HU NULL
+#define OPTION_VAL_RECOMPILER_HU NULL
+#define OPTION_VAL_DIRECT_HU NULL
+#define XEMU_CPU_BOOST_LABEL_HU NULL
+#define XEMU_CPU_BOOST_INFO_0_HU NULL
+#define XEMU_HARD_FPU_LABEL_HU NULL
+#define XEMU_HARD_FPU_INFO_0_HU NULL
 #define XEMU_MEMORY_LABEL_HU NULL
 #define XEMU_MEMORY_INFO_0_HU NULL
 #define OPTION_VAL_64_HU NULL
@@ -23246,6 +22814,7 @@ struct retro_core_options_v2 options_hr = {
 #define XEMU_NETWORK_BACKEND_LABEL_HU NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_HU NULL
 #define OPTION_VAL_NAT_HU NULL
+#define OPTION_VAL_UDP_HU NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_HU NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_HU NULL
 #define XEMU_LANGUAGE_LABEL_HU NULL
@@ -23266,6 +22835,12 @@ struct retro_core_options_v2 options_hr = {
 #define XEMU_RENDERER_INFO_0_HU NULL
 #define OPTION_VAL_VULKAN_HU NULL
 #define OPTION_VAL_OPENGL_HU NULL
+#define XEMU_VK_FAST_PATHS_LABEL_HU NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_HU NULL
+#define OPTION_VAL_ALL_HU "Összes"
+#define OPTION_VAL_NO_GPL_HU NULL
+#define OPTION_VAL_NO_DYN_HU NULL
+#define OPTION_VAL_NONE_HU "Nincs"
 #define XEMU_ASYNC_PIPELINES_LABEL_HU NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_HU NULL
 #define XEMU_VIDEO_ASPECT_LABEL_HU NULL
@@ -23275,7 +22850,7 @@ struct retro_core_options_v2 options_hr = {
 #define OPTION_VAL_LETTERBOX_HU NULL
 #define XEMU_ASPECT_RATIO_LABEL_HU "A mag képaránya"
 #define XEMU_ASPECT_RATIO_INFO_0_HU NULL
-#define XEMU_OVERSCAN_CROP_LABEL_HU "Függőleges overscan levágása"
+#define XEMU_OVERSCAN_CROP_LABEL_HU "Overscan levágása"
 #define XEMU_OVERSCAN_CROP_INFO_0_HU NULL
 #define XEMU_SURFACE_SCALE_LABEL_HU NULL
 #define XEMU_SURFACE_SCALE_INFO_0_HU NULL
@@ -23305,8 +22880,6 @@ struct retro_core_options_v2 options_hr = {
 #define XEMU_AUDIO_THREAD_INFO_0_HU NULL
 #define XEMU_USE_DSP_LABEL_HU NULL
 #define XEMU_USE_DSP_INFO_0_HU NULL
-#define XEMU_DSP_JIT_LABEL_HU NULL
-#define XEMU_DSP_JIT_INFO_0_HU NULL
 #define XEMU_HRTF_LABEL_HU NULL
 #define XEMU_HRTF_INFO_0_HU NULL
 #define XEMU_VP_WORKERS_LABEL_HU NULL
@@ -23327,28 +22900,14 @@ struct retro_core_options_v2 options_hr = {
 #define XEMU_PROF_PACING_INFO_0_HU NULL
 #define XEMU_PROF_HDD_LABEL_HU NULL
 #define XEMU_PROF_HDD_INFO_0_HU NULL
-#define XEMU_CPU_BOOST_LABEL_HU NULL
-#define XEMU_CPU_BOOST_INFO_0_HU NULL
-#define XEMU_HARD_FPU_LABEL_HU NULL
-#define XEMU_HARD_FPU_INFO_0_HU NULL
-#define XEMU_VK_FAST_PATHS_LABEL_HU NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_HU NULL
-#define OPTION_VAL_ALL_HU "Összes"
-#define OPTION_VAL_NO_GPL_HU NULL
-#define OPTION_VAL_NO_DYN_HU NULL
-#define OPTION_VAL_NONE_HU "Nincs"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_HU NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_HU NULL
-#define OPTION_VAL_OWN_HU NULL
-#define OPTION_VAL_FRONTEND_HU NULL
+#define XEMU_DISPLAY_SYNC_LABEL_HU NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_HU NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_HU NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_HU NULL
 #define XEMU_VK_LOST_REPORT_LABEL_HU NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_HU NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_HU NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_HU NULL
 #define XEMU_FOG_CARRY_LABEL_HU NULL
 #define XEMU_FOG_CARRY_INFO_0_HU NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_HU NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_HU NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_HU NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_HU NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_HU NULL
@@ -23445,6 +23004,50 @@ struct retro_core_option_v2_category option_cats_hu[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_hu[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_HU,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_HU,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_HU },
+            { "direct",     OPTION_VAL_DIRECT_HU },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_HU,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_HU,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_HU,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_HU,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_HU,
@@ -23469,6 +23072,7 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_HU },
+            { "udp",      OPTION_VAL_UDP_HU },
             { NULL, NULL },
         },
         "disabled"
@@ -23545,6 +23149,25 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_HU,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_HU,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_HU },
+            { "all",      OPTION_VAL_ALL_HU },
+            { "no_gpl",   OPTION_VAL_NO_GPL_HU },
+            { "no_dyn",   OPTION_VAL_NO_DYN_HU },
+            { "none",     OPTION_VAL_NONE_HU },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -23725,26 +23348,6 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_HU,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_HU,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -23890,75 +23493,13 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_HU,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_HU,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_HU,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_HU,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_HU,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_HU,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_HU,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_HU },
-            { "all",      OPTION_VAL_ALL_HU },
-            { "no_gpl",   OPTION_VAL_NO_GPL_HU },
-            { "no_dyn",   OPTION_VAL_NO_DYN_HU },
-            { "none",     OPTION_VAL_NONE_HU },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_HU,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_HU,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_HU },
-            { "frontend", OPTION_VAL_FRONTEND_HU },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_HU,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_HU,
+        XEMU_DISPLAY_SYNC_INFO_0_HU,
         NULL,
         "debug",
         {
@@ -23968,13 +23509,28 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_HU,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_HU,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_HU,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_HU,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_HU,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_HU,
         NULL,
         "debug",
         {
@@ -23999,22 +23555,6 @@ struct retro_core_option_v2_definition option_defs_hu[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_HU,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_HU,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -24293,6 +23833,14 @@ struct retro_core_options_v2 options_hu = {
 #define CATEGORY_CONTROLS_INFO_0_ID NULL
 #define CATEGORY_CHIHIRO_LABEL_ID NULL
 #define CATEGORY_CHIHIRO_INFO_0_ID NULL
+#define XEMU_CPU_CORE_LABEL_ID NULL
+#define XEMU_CPU_CORE_INFO_0_ID NULL
+#define OPTION_VAL_RECOMPILER_ID NULL
+#define OPTION_VAL_DIRECT_ID NULL
+#define XEMU_CPU_BOOST_LABEL_ID NULL
+#define XEMU_CPU_BOOST_INFO_0_ID NULL
+#define XEMU_HARD_FPU_LABEL_ID NULL
+#define XEMU_HARD_FPU_INFO_0_ID NULL
 #define XEMU_MEMORY_LABEL_ID NULL
 #define XEMU_MEMORY_INFO_0_ID NULL
 #define OPTION_VAL_64_ID NULL
@@ -24300,6 +23848,7 @@ struct retro_core_options_v2 options_hu = {
 #define XEMU_NETWORK_BACKEND_LABEL_ID NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_ID NULL
 #define OPTION_VAL_NAT_ID NULL
+#define OPTION_VAL_UDP_ID NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_ID NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_ID NULL
 #define XEMU_LANGUAGE_LABEL_ID NULL
@@ -24320,6 +23869,12 @@ struct retro_core_options_v2 options_hu = {
 #define XEMU_RENDERER_INFO_0_ID NULL
 #define OPTION_VAL_VULKAN_ID NULL
 #define OPTION_VAL_OPENGL_ID NULL
+#define XEMU_VK_FAST_PATHS_LABEL_ID NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_ID NULL
+#define OPTION_VAL_ALL_ID NULL
+#define OPTION_VAL_NO_GPL_ID NULL
+#define OPTION_VAL_NO_DYN_ID NULL
+#define OPTION_VAL_NONE_ID "Tak ada"
 #define XEMU_ASYNC_PIPELINES_LABEL_ID NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_ID NULL
 #define XEMU_VIDEO_ASPECT_LABEL_ID NULL
@@ -24329,7 +23884,7 @@ struct retro_core_options_v2 options_hu = {
 #define OPTION_VAL_LETTERBOX_ID NULL
 #define XEMU_ASPECT_RATIO_LABEL_ID NULL
 #define XEMU_ASPECT_RATIO_INFO_0_ID NULL
-#define XEMU_OVERSCAN_CROP_LABEL_ID "Pangkas Lebihan Pindai Menegak"
+#define XEMU_OVERSCAN_CROP_LABEL_ID "Pangkas Lebihan Pindai"
 #define XEMU_OVERSCAN_CROP_INFO_0_ID NULL
 #define XEMU_SURFACE_SCALE_LABEL_ID NULL
 #define XEMU_SURFACE_SCALE_INFO_0_ID NULL
@@ -24359,8 +23914,6 @@ struct retro_core_options_v2 options_hu = {
 #define XEMU_AUDIO_THREAD_INFO_0_ID NULL
 #define XEMU_USE_DSP_LABEL_ID NULL
 #define XEMU_USE_DSP_INFO_0_ID NULL
-#define XEMU_DSP_JIT_LABEL_ID NULL
-#define XEMU_DSP_JIT_INFO_0_ID NULL
 #define XEMU_HRTF_LABEL_ID NULL
 #define XEMU_HRTF_INFO_0_ID NULL
 #define XEMU_VP_WORKERS_LABEL_ID NULL
@@ -24381,28 +23934,14 @@ struct retro_core_options_v2 options_hu = {
 #define XEMU_PROF_PACING_INFO_0_ID NULL
 #define XEMU_PROF_HDD_LABEL_ID NULL
 #define XEMU_PROF_HDD_INFO_0_ID NULL
-#define XEMU_CPU_BOOST_LABEL_ID NULL
-#define XEMU_CPU_BOOST_INFO_0_ID NULL
-#define XEMU_HARD_FPU_LABEL_ID NULL
-#define XEMU_HARD_FPU_INFO_0_ID NULL
-#define XEMU_VK_FAST_PATHS_LABEL_ID NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_ID NULL
-#define OPTION_VAL_ALL_ID NULL
-#define OPTION_VAL_NO_GPL_ID NULL
-#define OPTION_VAL_NO_DYN_ID NULL
-#define OPTION_VAL_NONE_ID "Tak ada"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_ID NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_ID NULL
-#define OPTION_VAL_OWN_ID NULL
-#define OPTION_VAL_FRONTEND_ID NULL
+#define XEMU_DISPLAY_SYNC_LABEL_ID NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_ID NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_ID NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_ID NULL
 #define XEMU_VK_LOST_REPORT_LABEL_ID NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_ID NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_ID NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_ID NULL
 #define XEMU_FOG_CARRY_LABEL_ID NULL
 #define XEMU_FOG_CARRY_INFO_0_ID NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_ID NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_ID NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_ID NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_ID NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_ID NULL
@@ -24499,6 +24038,50 @@ struct retro_core_option_v2_category option_cats_id[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_id[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_ID,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_ID,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_ID },
+            { "direct",     OPTION_VAL_DIRECT_ID },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_ID,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_ID,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_ID,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_ID,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_ID,
@@ -24523,6 +24106,7 @@ struct retro_core_option_v2_definition option_defs_id[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_ID },
+            { "udp",      OPTION_VAL_UDP_ID },
             { NULL, NULL },
         },
         "disabled"
@@ -24599,6 +24183,25 @@ struct retro_core_option_v2_definition option_defs_id[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_ID,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_ID,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_ID },
+            { "all",      OPTION_VAL_ALL_ID },
+            { "no_gpl",   OPTION_VAL_NO_GPL_ID },
+            { "no_dyn",   OPTION_VAL_NO_DYN_ID },
+            { "none",     OPTION_VAL_NONE_ID },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -24779,26 +24382,6 @@ struct retro_core_option_v2_definition option_defs_id[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_ID,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_ID,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -24944,75 +24527,13 @@ struct retro_core_option_v2_definition option_defs_id[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_ID,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_ID,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_ID,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_ID,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_ID,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_ID,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_ID,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_ID },
-            { "all",      OPTION_VAL_ALL_ID },
-            { "no_gpl",   OPTION_VAL_NO_GPL_ID },
-            { "no_dyn",   OPTION_VAL_NO_DYN_ID },
-            { "none",     OPTION_VAL_NONE_ID },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_ID,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_ID,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_ID },
-            { "frontend", OPTION_VAL_FRONTEND_ID },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_ID,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_ID,
+        XEMU_DISPLAY_SYNC_INFO_0_ID,
         NULL,
         "debug",
         {
@@ -25022,13 +24543,28 @@ struct retro_core_option_v2_definition option_defs_id[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_ID,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_ID,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_ID,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_ID,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_ID,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_ID,
         NULL,
         "debug",
         {
@@ -25053,22 +24589,6 @@ struct retro_core_option_v2_definition option_defs_id[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_ID,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_ID,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -25347,6 +24867,14 @@ struct retro_core_options_v2 options_id = {
 #define CATEGORY_CONTROLS_INFO_0_IT NULL
 #define CATEGORY_CHIHIRO_LABEL_IT NULL
 #define CATEGORY_CHIHIRO_INFO_0_IT NULL
+#define XEMU_CPU_CORE_LABEL_IT NULL
+#define XEMU_CPU_CORE_INFO_0_IT NULL
+#define OPTION_VAL_RECOMPILER_IT NULL
+#define OPTION_VAL_DIRECT_IT NULL
+#define XEMU_CPU_BOOST_LABEL_IT NULL
+#define XEMU_CPU_BOOST_INFO_0_IT NULL
+#define XEMU_HARD_FPU_LABEL_IT NULL
+#define XEMU_HARD_FPU_INFO_0_IT NULL
 #define XEMU_MEMORY_LABEL_IT NULL
 #define XEMU_MEMORY_INFO_0_IT NULL
 #define OPTION_VAL_64_IT NULL
@@ -25354,6 +24882,7 @@ struct retro_core_options_v2 options_id = {
 #define XEMU_NETWORK_BACKEND_LABEL_IT NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_IT NULL
 #define OPTION_VAL_NAT_IT NULL
+#define OPTION_VAL_UDP_IT NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_IT NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_IT NULL
 #define XEMU_LANGUAGE_LABEL_IT NULL
@@ -25374,6 +24903,12 @@ struct retro_core_options_v2 options_id = {
 #define XEMU_RENDERER_INFO_0_IT NULL
 #define OPTION_VAL_VULKAN_IT NULL
 #define OPTION_VAL_OPENGL_IT NULL
+#define XEMU_VK_FAST_PATHS_LABEL_IT NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_IT NULL
+#define OPTION_VAL_ALL_IT "Tutti"
+#define OPTION_VAL_NO_GPL_IT NULL
+#define OPTION_VAL_NO_DYN_IT NULL
+#define OPTION_VAL_NONE_IT "Nessuno"
 #define XEMU_ASYNC_PIPELINES_LABEL_IT NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_IT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_IT NULL
@@ -25383,7 +24918,7 @@ struct retro_core_options_v2 options_id = {
 #define OPTION_VAL_LETTERBOX_IT NULL
 #define XEMU_ASPECT_RATIO_LABEL_IT "Rapporto d'aspetto Core"
 #define XEMU_ASPECT_RATIO_INFO_0_IT NULL
-#define XEMU_OVERSCAN_CROP_LABEL_IT "Ritaglia Overscan Verticale"
+#define XEMU_OVERSCAN_CROP_LABEL_IT "Taglia Overscan Orizzontale"
 #define XEMU_OVERSCAN_CROP_INFO_0_IT NULL
 #define XEMU_SURFACE_SCALE_LABEL_IT NULL
 #define XEMU_SURFACE_SCALE_INFO_0_IT NULL
@@ -25413,8 +24948,6 @@ struct retro_core_options_v2 options_id = {
 #define XEMU_AUDIO_THREAD_INFO_0_IT NULL
 #define XEMU_USE_DSP_LABEL_IT NULL
 #define XEMU_USE_DSP_INFO_0_IT NULL
-#define XEMU_DSP_JIT_LABEL_IT NULL
-#define XEMU_DSP_JIT_INFO_0_IT NULL
 #define XEMU_HRTF_LABEL_IT NULL
 #define XEMU_HRTF_INFO_0_IT NULL
 #define XEMU_VP_WORKERS_LABEL_IT NULL
@@ -25435,28 +24968,14 @@ struct retro_core_options_v2 options_id = {
 #define XEMU_PROF_PACING_INFO_0_IT NULL
 #define XEMU_PROF_HDD_LABEL_IT NULL
 #define XEMU_PROF_HDD_INFO_0_IT NULL
-#define XEMU_CPU_BOOST_LABEL_IT NULL
-#define XEMU_CPU_BOOST_INFO_0_IT NULL
-#define XEMU_HARD_FPU_LABEL_IT NULL
-#define XEMU_HARD_FPU_INFO_0_IT NULL
-#define XEMU_VK_FAST_PATHS_LABEL_IT NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_IT NULL
-#define OPTION_VAL_ALL_IT "Tutti"
-#define OPTION_VAL_NO_GPL_IT NULL
-#define OPTION_VAL_NO_DYN_IT NULL
-#define OPTION_VAL_NONE_IT "Nessuno"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_IT NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_IT NULL
-#define OPTION_VAL_OWN_IT NULL
-#define OPTION_VAL_FRONTEND_IT NULL
+#define XEMU_DISPLAY_SYNC_LABEL_IT NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_IT NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_IT NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_IT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_IT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_IT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_IT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_IT NULL
 #define XEMU_FOG_CARRY_LABEL_IT NULL
 #define XEMU_FOG_CARRY_INFO_0_IT NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_IT NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_IT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_IT NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_IT NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_IT NULL
@@ -25553,6 +25072,50 @@ struct retro_core_option_v2_category option_cats_it[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_it[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_IT,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_IT,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_IT },
+            { "direct",     OPTION_VAL_DIRECT_IT },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_IT,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_IT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_IT,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_IT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_IT,
@@ -25577,6 +25140,7 @@ struct retro_core_option_v2_definition option_defs_it[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_IT },
+            { "udp",      OPTION_VAL_UDP_IT },
             { NULL, NULL },
         },
         "disabled"
@@ -25653,6 +25217,25 @@ struct retro_core_option_v2_definition option_defs_it[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_IT,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_IT,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_IT },
+            { "all",      OPTION_VAL_ALL_IT },
+            { "no_gpl",   OPTION_VAL_NO_GPL_IT },
+            { "no_dyn",   OPTION_VAL_NO_DYN_IT },
+            { "none",     OPTION_VAL_NONE_IT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -25833,26 +25416,6 @@ struct retro_core_option_v2_definition option_defs_it[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_IT,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_IT,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -25998,75 +25561,13 @@ struct retro_core_option_v2_definition option_defs_it[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_IT,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_IT,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_IT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_IT,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_IT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_IT,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_IT,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_IT },
-            { "all",      OPTION_VAL_ALL_IT },
-            { "no_gpl",   OPTION_VAL_NO_GPL_IT },
-            { "no_dyn",   OPTION_VAL_NO_DYN_IT },
-            { "none",     OPTION_VAL_NONE_IT },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_IT,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_IT,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_IT },
-            { "frontend", OPTION_VAL_FRONTEND_IT },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_IT,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_IT,
+        XEMU_DISPLAY_SYNC_INFO_0_IT,
         NULL,
         "debug",
         {
@@ -26076,13 +25577,28 @@ struct retro_core_option_v2_definition option_defs_it[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_IT,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_IT,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_IT,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_IT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_IT,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_IT,
         NULL,
         "debug",
         {
@@ -26107,22 +25623,6 @@ struct retro_core_option_v2_definition option_defs_it[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_IT,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_IT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -26401,6 +25901,14 @@ struct retro_core_options_v2 options_it = {
 #define CATEGORY_CONTROLS_INFO_0_JA NULL
 #define CATEGORY_CHIHIRO_LABEL_JA NULL
 #define CATEGORY_CHIHIRO_INFO_0_JA NULL
+#define XEMU_CPU_CORE_LABEL_JA NULL
+#define XEMU_CPU_CORE_INFO_0_JA NULL
+#define OPTION_VAL_RECOMPILER_JA NULL
+#define OPTION_VAL_DIRECT_JA NULL
+#define XEMU_CPU_BOOST_LABEL_JA NULL
+#define XEMU_CPU_BOOST_INFO_0_JA NULL
+#define XEMU_HARD_FPU_LABEL_JA NULL
+#define XEMU_HARD_FPU_INFO_0_JA NULL
 #define XEMU_MEMORY_LABEL_JA NULL
 #define XEMU_MEMORY_INFO_0_JA NULL
 #define OPTION_VAL_64_JA NULL
@@ -26408,6 +25916,7 @@ struct retro_core_options_v2 options_it = {
 #define XEMU_NETWORK_BACKEND_LABEL_JA NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_JA NULL
 #define OPTION_VAL_NAT_JA NULL
+#define OPTION_VAL_UDP_JA NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_JA NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_JA NULL
 #define XEMU_LANGUAGE_LABEL_JA NULL
@@ -26428,6 +25937,12 @@ struct retro_core_options_v2 options_it = {
 #define XEMU_RENDERER_INFO_0_JA NULL
 #define OPTION_VAL_VULKAN_JA NULL
 #define OPTION_VAL_OPENGL_JA NULL
+#define XEMU_VK_FAST_PATHS_LABEL_JA NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_JA NULL
+#define OPTION_VAL_ALL_JA "すべて"
+#define OPTION_VAL_NO_GPL_JA NULL
+#define OPTION_VAL_NO_DYN_JA NULL
+#define OPTION_VAL_NONE_JA "なし"
 #define XEMU_ASYNC_PIPELINES_LABEL_JA NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_JA NULL
 #define XEMU_VIDEO_ASPECT_LABEL_JA NULL
@@ -26437,7 +25952,7 @@ struct retro_core_options_v2 options_it = {
 #define OPTION_VAL_LETTERBOX_JA NULL
 #define XEMU_ASPECT_RATIO_LABEL_JA "コアアスペクト比"
 #define XEMU_ASPECT_RATIO_INFO_0_JA NULL
-#define XEMU_OVERSCAN_CROP_LABEL_JA "垂直オーバースキャンをトリミング"
+#define XEMU_OVERSCAN_CROP_LABEL_JA "オーバースキャンをトリミング"
 #define XEMU_OVERSCAN_CROP_INFO_0_JA NULL
 #define XEMU_SURFACE_SCALE_LABEL_JA NULL
 #define XEMU_SURFACE_SCALE_INFO_0_JA NULL
@@ -26467,8 +25982,6 @@ struct retro_core_options_v2 options_it = {
 #define XEMU_AUDIO_THREAD_INFO_0_JA NULL
 #define XEMU_USE_DSP_LABEL_JA NULL
 #define XEMU_USE_DSP_INFO_0_JA NULL
-#define XEMU_DSP_JIT_LABEL_JA NULL
-#define XEMU_DSP_JIT_INFO_0_JA NULL
 #define XEMU_HRTF_LABEL_JA NULL
 #define XEMU_HRTF_INFO_0_JA NULL
 #define XEMU_VP_WORKERS_LABEL_JA NULL
@@ -26489,28 +26002,14 @@ struct retro_core_options_v2 options_it = {
 #define XEMU_PROF_PACING_INFO_0_JA NULL
 #define XEMU_PROF_HDD_LABEL_JA NULL
 #define XEMU_PROF_HDD_INFO_0_JA NULL
-#define XEMU_CPU_BOOST_LABEL_JA NULL
-#define XEMU_CPU_BOOST_INFO_0_JA NULL
-#define XEMU_HARD_FPU_LABEL_JA NULL
-#define XEMU_HARD_FPU_INFO_0_JA NULL
-#define XEMU_VK_FAST_PATHS_LABEL_JA NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_JA NULL
-#define OPTION_VAL_ALL_JA "すべて"
-#define OPTION_VAL_NO_GPL_JA NULL
-#define OPTION_VAL_NO_DYN_JA NULL
-#define OPTION_VAL_NONE_JA "なし"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_JA NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_JA NULL
-#define OPTION_VAL_OWN_JA NULL
-#define OPTION_VAL_FRONTEND_JA NULL
+#define XEMU_DISPLAY_SYNC_LABEL_JA NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_JA NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_JA NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_JA NULL
 #define XEMU_VK_LOST_REPORT_LABEL_JA NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_JA NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_JA NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_JA NULL
 #define XEMU_FOG_CARRY_LABEL_JA NULL
 #define XEMU_FOG_CARRY_INFO_0_JA NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_JA NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_JA NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_JA NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_JA NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_JA NULL
@@ -26607,6 +26106,50 @@ struct retro_core_option_v2_category option_cats_ja[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_ja[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_JA,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_JA,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_JA },
+            { "direct",     OPTION_VAL_DIRECT_JA },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_JA,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_JA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_JA,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_JA,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_JA,
@@ -26631,6 +26174,7 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_JA },
+            { "udp",      OPTION_VAL_UDP_JA },
             { NULL, NULL },
         },
         "disabled"
@@ -26707,6 +26251,25 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_JA,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_JA,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_JA },
+            { "all",      OPTION_VAL_ALL_JA },
+            { "no_gpl",   OPTION_VAL_NO_GPL_JA },
+            { "no_dyn",   OPTION_VAL_NO_DYN_JA },
+            { "none",     OPTION_VAL_NONE_JA },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -26887,26 +26450,6 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_JA,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_JA,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -27052,75 +26595,13 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_JA,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_JA,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_JA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_JA,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_JA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_JA,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_JA,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_JA },
-            { "all",      OPTION_VAL_ALL_JA },
-            { "no_gpl",   OPTION_VAL_NO_GPL_JA },
-            { "no_dyn",   OPTION_VAL_NO_DYN_JA },
-            { "none",     OPTION_VAL_NONE_JA },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_JA,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_JA,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_JA },
-            { "frontend", OPTION_VAL_FRONTEND_JA },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_JA,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_JA,
+        XEMU_DISPLAY_SYNC_INFO_0_JA,
         NULL,
         "debug",
         {
@@ -27130,13 +26611,28 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_JA,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_JA,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_JA,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_JA,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_JA,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_JA,
         NULL,
         "debug",
         {
@@ -27161,22 +26657,6 @@ struct retro_core_option_v2_definition option_defs_ja[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_JA,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_JA,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -27455,6 +26935,14 @@ struct retro_core_options_v2 options_ja = {
 #define CATEGORY_CONTROLS_INFO_0_KO NULL
 #define CATEGORY_CHIHIRO_LABEL_KO NULL
 #define CATEGORY_CHIHIRO_INFO_0_KO NULL
+#define XEMU_CPU_CORE_LABEL_KO NULL
+#define XEMU_CPU_CORE_INFO_0_KO NULL
+#define OPTION_VAL_RECOMPILER_KO NULL
+#define OPTION_VAL_DIRECT_KO NULL
+#define XEMU_CPU_BOOST_LABEL_KO NULL
+#define XEMU_CPU_BOOST_INFO_0_KO NULL
+#define XEMU_HARD_FPU_LABEL_KO NULL
+#define XEMU_HARD_FPU_INFO_0_KO NULL
 #define XEMU_MEMORY_LABEL_KO NULL
 #define XEMU_MEMORY_INFO_0_KO NULL
 #define OPTION_VAL_64_KO NULL
@@ -27462,6 +26950,7 @@ struct retro_core_options_v2 options_ja = {
 #define XEMU_NETWORK_BACKEND_LABEL_KO NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_KO NULL
 #define OPTION_VAL_NAT_KO NULL
+#define OPTION_VAL_UDP_KO NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_KO NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_KO NULL
 #define XEMU_LANGUAGE_LABEL_KO NULL
@@ -27482,6 +26971,12 @@ struct retro_core_options_v2 options_ja = {
 #define XEMU_RENDERER_INFO_0_KO NULL
 #define OPTION_VAL_VULKAN_KO NULL
 #define OPTION_VAL_OPENGL_KO NULL
+#define XEMU_VK_FAST_PATHS_LABEL_KO NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_KO NULL
+#define OPTION_VAL_ALL_KO "전체"
+#define OPTION_VAL_NO_GPL_KO NULL
+#define OPTION_VAL_NO_DYN_KO NULL
+#define OPTION_VAL_NONE_KO "없음"
 #define XEMU_ASYNC_PIPELINES_LABEL_KO NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_KO NULL
 #define XEMU_VIDEO_ASPECT_LABEL_KO NULL
@@ -27491,7 +26986,7 @@ struct retro_core_options_v2 options_ja = {
 #define OPTION_VAL_LETTERBOX_KO NULL
 #define XEMU_ASPECT_RATIO_LABEL_KO "코어 화면비"
 #define XEMU_ASPECT_RATIO_INFO_0_KO NULL
-#define XEMU_OVERSCAN_CROP_LABEL_KO "세로 오버스캔 잘라내기"
+#define XEMU_OVERSCAN_CROP_LABEL_KO "오버스캔 잘라내기"
 #define XEMU_OVERSCAN_CROP_INFO_0_KO NULL
 #define XEMU_SURFACE_SCALE_LABEL_KO NULL
 #define XEMU_SURFACE_SCALE_INFO_0_KO NULL
@@ -27521,8 +27016,6 @@ struct retro_core_options_v2 options_ja = {
 #define XEMU_AUDIO_THREAD_INFO_0_KO NULL
 #define XEMU_USE_DSP_LABEL_KO NULL
 #define XEMU_USE_DSP_INFO_0_KO NULL
-#define XEMU_DSP_JIT_LABEL_KO NULL
-#define XEMU_DSP_JIT_INFO_0_KO NULL
 #define XEMU_HRTF_LABEL_KO NULL
 #define XEMU_HRTF_INFO_0_KO NULL
 #define XEMU_VP_WORKERS_LABEL_KO NULL
@@ -27543,29 +27036,15 @@ struct retro_core_options_v2 options_ja = {
 #define XEMU_PROF_PACING_INFO_0_KO NULL
 #define XEMU_PROF_HDD_LABEL_KO NULL
 #define XEMU_PROF_HDD_INFO_0_KO NULL
-#define XEMU_CPU_BOOST_LABEL_KO NULL
-#define XEMU_CPU_BOOST_INFO_0_KO NULL
-#define XEMU_HARD_FPU_LABEL_KO NULL
-#define XEMU_HARD_FPU_INFO_0_KO NULL
-#define XEMU_VK_FAST_PATHS_LABEL_KO NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_KO NULL
-#define OPTION_VAL_ALL_KO "전체"
-#define OPTION_VAL_NO_GPL_KO NULL
-#define OPTION_VAL_NO_DYN_KO NULL
-#define OPTION_VAL_NONE_KO "없음"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_KO NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_KO NULL
-#define OPTION_VAL_OWN_KO NULL
-#define OPTION_VAL_FRONTEND_KO NULL
+#define XEMU_DISPLAY_SYNC_LABEL_KO NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_KO NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_KO NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_KO NULL
 #define XEMU_VK_LOST_REPORT_LABEL_KO NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_KO NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_KO NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_KO NULL
 #define XEMU_FOG_CARRY_LABEL_KO NULL
 #define XEMU_FOG_CARRY_INFO_0_KO NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_KO NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_KO NULL
-#define XEMU_HALF_PIXEL_OFFSET_LABEL_KO NULL
+#define XEMU_HALF_PIXEL_OFFSET_LABEL_KO "하프 픽셀 오프셋"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_KO NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_KO NULL
 #define XEMU_NATIVE_2D_SAMPLING_INFO_0_KO NULL
@@ -27661,6 +27140,50 @@ struct retro_core_option_v2_category option_cats_ko[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_ko[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_KO,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_KO,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_KO },
+            { "direct",     OPTION_VAL_DIRECT_KO },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_KO,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_KO,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_KO,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_KO,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_KO,
@@ -27685,6 +27208,7 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_KO },
+            { "udp",      OPTION_VAL_UDP_KO },
             { NULL, NULL },
         },
         "disabled"
@@ -27761,6 +27285,25 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_KO,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_KO,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_KO },
+            { "all",      OPTION_VAL_ALL_KO },
+            { "no_gpl",   OPTION_VAL_NO_GPL_KO },
+            { "no_dyn",   OPTION_VAL_NO_DYN_KO },
+            { "none",     OPTION_VAL_NONE_KO },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -27941,26 +27484,6 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_KO,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_KO,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -28106,75 +27629,13 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_KO,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_KO,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_KO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_KO,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_KO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_KO,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_KO,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_KO },
-            { "all",      OPTION_VAL_ALL_KO },
-            { "no_gpl",   OPTION_VAL_NO_GPL_KO },
-            { "no_dyn",   OPTION_VAL_NO_DYN_KO },
-            { "none",     OPTION_VAL_NONE_KO },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_KO,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_KO,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_KO },
-            { "frontend", OPTION_VAL_FRONTEND_KO },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_KO,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_KO,
+        XEMU_DISPLAY_SYNC_INFO_0_KO,
         NULL,
         "debug",
         {
@@ -28184,13 +27645,28 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_KO,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_KO,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_KO,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_KO,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_KO,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_KO,
         NULL,
         "debug",
         {
@@ -28215,22 +27691,6 @@ struct retro_core_option_v2_definition option_defs_ko[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_KO,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_KO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -28509,6 +27969,14 @@ struct retro_core_options_v2 options_ko = {
 #define CATEGORY_CONTROLS_INFO_0_NL NULL
 #define CATEGORY_CHIHIRO_LABEL_NL NULL
 #define CATEGORY_CHIHIRO_INFO_0_NL NULL
+#define XEMU_CPU_CORE_LABEL_NL NULL
+#define XEMU_CPU_CORE_INFO_0_NL NULL
+#define OPTION_VAL_RECOMPILER_NL NULL
+#define OPTION_VAL_DIRECT_NL NULL
+#define XEMU_CPU_BOOST_LABEL_NL NULL
+#define XEMU_CPU_BOOST_INFO_0_NL NULL
+#define XEMU_HARD_FPU_LABEL_NL NULL
+#define XEMU_HARD_FPU_INFO_0_NL NULL
 #define XEMU_MEMORY_LABEL_NL NULL
 #define XEMU_MEMORY_INFO_0_NL NULL
 #define OPTION_VAL_64_NL NULL
@@ -28516,6 +27984,7 @@ struct retro_core_options_v2 options_ko = {
 #define XEMU_NETWORK_BACKEND_LABEL_NL NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_NL NULL
 #define OPTION_VAL_NAT_NL NULL
+#define OPTION_VAL_UDP_NL NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_NL NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_NL NULL
 #define XEMU_LANGUAGE_LABEL_NL NULL
@@ -28536,6 +28005,12 @@ struct retro_core_options_v2 options_ko = {
 #define XEMU_RENDERER_INFO_0_NL NULL
 #define OPTION_VAL_VULKAN_NL NULL
 #define OPTION_VAL_OPENGL_NL NULL
+#define XEMU_VK_FAST_PATHS_LABEL_NL NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_NL NULL
+#define OPTION_VAL_ALL_NL "Alle"
+#define OPTION_VAL_NO_GPL_NL NULL
+#define OPTION_VAL_NO_DYN_NL NULL
+#define OPTION_VAL_NONE_NL "Geen"
 #define XEMU_ASYNC_PIPELINES_LABEL_NL NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_NL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_NL NULL
@@ -28575,8 +28050,6 @@ struct retro_core_options_v2 options_ko = {
 #define XEMU_AUDIO_THREAD_INFO_0_NL NULL
 #define XEMU_USE_DSP_LABEL_NL NULL
 #define XEMU_USE_DSP_INFO_0_NL NULL
-#define XEMU_DSP_JIT_LABEL_NL NULL
-#define XEMU_DSP_JIT_INFO_0_NL NULL
 #define XEMU_HRTF_LABEL_NL NULL
 #define XEMU_HRTF_INFO_0_NL NULL
 #define XEMU_VP_WORKERS_LABEL_NL NULL
@@ -28597,28 +28070,14 @@ struct retro_core_options_v2 options_ko = {
 #define XEMU_PROF_PACING_INFO_0_NL NULL
 #define XEMU_PROF_HDD_LABEL_NL NULL
 #define XEMU_PROF_HDD_INFO_0_NL NULL
-#define XEMU_CPU_BOOST_LABEL_NL NULL
-#define XEMU_CPU_BOOST_INFO_0_NL NULL
-#define XEMU_HARD_FPU_LABEL_NL NULL
-#define XEMU_HARD_FPU_INFO_0_NL NULL
-#define XEMU_VK_FAST_PATHS_LABEL_NL NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_NL NULL
-#define OPTION_VAL_ALL_NL "Alle"
-#define OPTION_VAL_NO_GPL_NL NULL
-#define OPTION_VAL_NO_DYN_NL NULL
-#define OPTION_VAL_NONE_NL "Geen"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_NL NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_NL NULL
-#define OPTION_VAL_OWN_NL NULL
-#define OPTION_VAL_FRONTEND_NL NULL
+#define XEMU_DISPLAY_SYNC_LABEL_NL NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_NL NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_NL NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_NL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_NL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_NL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_NL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_NL NULL
 #define XEMU_FOG_CARRY_LABEL_NL NULL
 #define XEMU_FOG_CARRY_INFO_0_NL NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_NL NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_NL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_NL NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_NL NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_NL NULL
@@ -28715,6 +28174,50 @@ struct retro_core_option_v2_category option_cats_nl[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_nl[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_NL,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_NL,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_NL },
+            { "direct",     OPTION_VAL_DIRECT_NL },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_NL,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_NL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_NL,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_NL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_NL,
@@ -28739,6 +28242,7 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_NL },
+            { "udp",      OPTION_VAL_UDP_NL },
             { NULL, NULL },
         },
         "disabled"
@@ -28815,6 +28319,25 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_NL,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_NL,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_NL },
+            { "all",      OPTION_VAL_ALL_NL },
+            { "no_gpl",   OPTION_VAL_NO_GPL_NL },
+            { "no_dyn",   OPTION_VAL_NO_DYN_NL },
+            { "none",     OPTION_VAL_NONE_NL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -28995,26 +28518,6 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_NL,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_NL,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -29160,75 +28663,13 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_NL,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_NL,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_NL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_NL,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_NL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_NL,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_NL,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_NL },
-            { "all",      OPTION_VAL_ALL_NL },
-            { "no_gpl",   OPTION_VAL_NO_GPL_NL },
-            { "no_dyn",   OPTION_VAL_NO_DYN_NL },
-            { "none",     OPTION_VAL_NONE_NL },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_NL,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_NL,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_NL },
-            { "frontend", OPTION_VAL_FRONTEND_NL },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_NL,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_NL,
+        XEMU_DISPLAY_SYNC_INFO_0_NL,
         NULL,
         "debug",
         {
@@ -29238,13 +28679,28 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_NL,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_NL,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_NL,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_NL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_NL,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_NL,
         NULL,
         "debug",
         {
@@ -29269,22 +28725,6 @@ struct retro_core_option_v2_definition option_defs_nl[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_NL,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_NL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -29563,6 +29003,14 @@ struct retro_core_options_v2 options_nl = {
 #define CATEGORY_CONTROLS_INFO_0_NO NULL
 #define CATEGORY_CHIHIRO_LABEL_NO NULL
 #define CATEGORY_CHIHIRO_INFO_0_NO NULL
+#define XEMU_CPU_CORE_LABEL_NO NULL
+#define XEMU_CPU_CORE_INFO_0_NO NULL
+#define OPTION_VAL_RECOMPILER_NO NULL
+#define OPTION_VAL_DIRECT_NO NULL
+#define XEMU_CPU_BOOST_LABEL_NO NULL
+#define XEMU_CPU_BOOST_INFO_0_NO NULL
+#define XEMU_HARD_FPU_LABEL_NO NULL
+#define XEMU_HARD_FPU_INFO_0_NO NULL
 #define XEMU_MEMORY_LABEL_NO NULL
 #define XEMU_MEMORY_INFO_0_NO NULL
 #define OPTION_VAL_64_NO NULL
@@ -29570,6 +29018,7 @@ struct retro_core_options_v2 options_nl = {
 #define XEMU_NETWORK_BACKEND_LABEL_NO NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_NO NULL
 #define OPTION_VAL_NAT_NO NULL
+#define OPTION_VAL_UDP_NO NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_NO NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_NO NULL
 #define XEMU_LANGUAGE_LABEL_NO NULL
@@ -29590,6 +29039,12 @@ struct retro_core_options_v2 options_nl = {
 #define XEMU_RENDERER_INFO_0_NO NULL
 #define OPTION_VAL_VULKAN_NO NULL
 #define OPTION_VAL_OPENGL_NO NULL
+#define XEMU_VK_FAST_PATHS_LABEL_NO NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_NO NULL
+#define OPTION_VAL_ALL_NO "Alle"
+#define OPTION_VAL_NO_GPL_NO NULL
+#define OPTION_VAL_NO_DYN_NO NULL
+#define OPTION_VAL_NONE_NO "Ingen"
 #define XEMU_ASYNC_PIPELINES_LABEL_NO NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_NO NULL
 #define XEMU_VIDEO_ASPECT_LABEL_NO NULL
@@ -29629,8 +29084,6 @@ struct retro_core_options_v2 options_nl = {
 #define XEMU_AUDIO_THREAD_INFO_0_NO NULL
 #define XEMU_USE_DSP_LABEL_NO NULL
 #define XEMU_USE_DSP_INFO_0_NO NULL
-#define XEMU_DSP_JIT_LABEL_NO NULL
-#define XEMU_DSP_JIT_INFO_0_NO NULL
 #define XEMU_HRTF_LABEL_NO NULL
 #define XEMU_HRTF_INFO_0_NO NULL
 #define XEMU_VP_WORKERS_LABEL_NO NULL
@@ -29651,28 +29104,14 @@ struct retro_core_options_v2 options_nl = {
 #define XEMU_PROF_PACING_INFO_0_NO NULL
 #define XEMU_PROF_HDD_LABEL_NO NULL
 #define XEMU_PROF_HDD_INFO_0_NO NULL
-#define XEMU_CPU_BOOST_LABEL_NO NULL
-#define XEMU_CPU_BOOST_INFO_0_NO NULL
-#define XEMU_HARD_FPU_LABEL_NO NULL
-#define XEMU_HARD_FPU_INFO_0_NO NULL
-#define XEMU_VK_FAST_PATHS_LABEL_NO NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_NO NULL
-#define OPTION_VAL_ALL_NO "Alle"
-#define OPTION_VAL_NO_GPL_NO NULL
-#define OPTION_VAL_NO_DYN_NO NULL
-#define OPTION_VAL_NONE_NO "Ingen"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_NO NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_NO NULL
-#define OPTION_VAL_OWN_NO NULL
-#define OPTION_VAL_FRONTEND_NO NULL
+#define XEMU_DISPLAY_SYNC_LABEL_NO NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_NO NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_NO NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_NO NULL
 #define XEMU_VK_LOST_REPORT_LABEL_NO NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_NO NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_NO NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_NO NULL
 #define XEMU_FOG_CARRY_LABEL_NO NULL
 #define XEMU_FOG_CARRY_INFO_0_NO NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_NO NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_NO NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_NO NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_NO NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_NO NULL
@@ -29769,6 +29208,50 @@ struct retro_core_option_v2_category option_cats_no[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_no[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_NO,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_NO,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_NO },
+            { "direct",     OPTION_VAL_DIRECT_NO },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_NO,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_NO,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_NO,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_NO,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_NO,
@@ -29793,6 +29276,7 @@ struct retro_core_option_v2_definition option_defs_no[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_NO },
+            { "udp",      OPTION_VAL_UDP_NO },
             { NULL, NULL },
         },
         "disabled"
@@ -29869,6 +29353,25 @@ struct retro_core_option_v2_definition option_defs_no[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_NO,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_NO,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_NO },
+            { "all",      OPTION_VAL_ALL_NO },
+            { "no_gpl",   OPTION_VAL_NO_GPL_NO },
+            { "no_dyn",   OPTION_VAL_NO_DYN_NO },
+            { "none",     OPTION_VAL_NONE_NO },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -30049,26 +29552,6 @@ struct retro_core_option_v2_definition option_defs_no[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_NO,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_NO,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -30214,75 +29697,13 @@ struct retro_core_option_v2_definition option_defs_no[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_NO,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_NO,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_NO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_NO,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_NO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_NO,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_NO,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_NO },
-            { "all",      OPTION_VAL_ALL_NO },
-            { "no_gpl",   OPTION_VAL_NO_GPL_NO },
-            { "no_dyn",   OPTION_VAL_NO_DYN_NO },
-            { "none",     OPTION_VAL_NONE_NO },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_NO,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_NO,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_NO },
-            { "frontend", OPTION_VAL_FRONTEND_NO },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_NO,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_NO,
+        XEMU_DISPLAY_SYNC_INFO_0_NO,
         NULL,
         "debug",
         {
@@ -30292,13 +29713,28 @@ struct retro_core_option_v2_definition option_defs_no[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_NO,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_NO,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_NO,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_NO,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_NO,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_NO,
         NULL,
         "debug",
         {
@@ -30323,22 +29759,6 @@ struct retro_core_option_v2_definition option_defs_no[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_NO,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_NO,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -30617,6 +30037,14 @@ struct retro_core_options_v2 options_no = {
 #define CATEGORY_CONTROLS_INFO_0_OR NULL
 #define CATEGORY_CHIHIRO_LABEL_OR NULL
 #define CATEGORY_CHIHIRO_INFO_0_OR NULL
+#define XEMU_CPU_CORE_LABEL_OR NULL
+#define XEMU_CPU_CORE_INFO_0_OR NULL
+#define OPTION_VAL_RECOMPILER_OR NULL
+#define OPTION_VAL_DIRECT_OR NULL
+#define XEMU_CPU_BOOST_LABEL_OR NULL
+#define XEMU_CPU_BOOST_INFO_0_OR NULL
+#define XEMU_HARD_FPU_LABEL_OR NULL
+#define XEMU_HARD_FPU_INFO_0_OR NULL
 #define XEMU_MEMORY_LABEL_OR NULL
 #define XEMU_MEMORY_INFO_0_OR NULL
 #define OPTION_VAL_64_OR NULL
@@ -30624,6 +30052,7 @@ struct retro_core_options_v2 options_no = {
 #define XEMU_NETWORK_BACKEND_LABEL_OR NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_OR NULL
 #define OPTION_VAL_NAT_OR NULL
+#define OPTION_VAL_UDP_OR NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_OR NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_OR NULL
 #define XEMU_LANGUAGE_LABEL_OR NULL
@@ -30644,6 +30073,12 @@ struct retro_core_options_v2 options_no = {
 #define XEMU_RENDERER_INFO_0_OR NULL
 #define OPTION_VAL_VULKAN_OR NULL
 #define OPTION_VAL_OPENGL_OR NULL
+#define XEMU_VK_FAST_PATHS_LABEL_OR NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_OR NULL
+#define OPTION_VAL_ALL_OR NULL
+#define OPTION_VAL_NO_GPL_OR NULL
+#define OPTION_VAL_NO_DYN_OR NULL
+#define OPTION_VAL_NONE_OR NULL
 #define XEMU_ASYNC_PIPELINES_LABEL_OR NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_OR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_OR NULL
@@ -30683,8 +30118,6 @@ struct retro_core_options_v2 options_no = {
 #define XEMU_AUDIO_THREAD_INFO_0_OR NULL
 #define XEMU_USE_DSP_LABEL_OR NULL
 #define XEMU_USE_DSP_INFO_0_OR NULL
-#define XEMU_DSP_JIT_LABEL_OR NULL
-#define XEMU_DSP_JIT_INFO_0_OR NULL
 #define XEMU_HRTF_LABEL_OR NULL
 #define XEMU_HRTF_INFO_0_OR NULL
 #define XEMU_VP_WORKERS_LABEL_OR NULL
@@ -30705,28 +30138,14 @@ struct retro_core_options_v2 options_no = {
 #define XEMU_PROF_PACING_INFO_0_OR NULL
 #define XEMU_PROF_HDD_LABEL_OR NULL
 #define XEMU_PROF_HDD_INFO_0_OR NULL
-#define XEMU_CPU_BOOST_LABEL_OR NULL
-#define XEMU_CPU_BOOST_INFO_0_OR NULL
-#define XEMU_HARD_FPU_LABEL_OR NULL
-#define XEMU_HARD_FPU_INFO_0_OR NULL
-#define XEMU_VK_FAST_PATHS_LABEL_OR NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_OR NULL
-#define OPTION_VAL_ALL_OR NULL
-#define OPTION_VAL_NO_GPL_OR NULL
-#define OPTION_VAL_NO_DYN_OR NULL
-#define OPTION_VAL_NONE_OR NULL
-#define XEMU_VK_RENDERER_QUEUE_LABEL_OR NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_OR NULL
-#define OPTION_VAL_OWN_OR NULL
-#define OPTION_VAL_FRONTEND_OR NULL
+#define XEMU_DISPLAY_SYNC_LABEL_OR NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_OR NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_OR NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_OR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_OR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_OR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_OR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_OR NULL
 #define XEMU_FOG_CARRY_LABEL_OR NULL
 #define XEMU_FOG_CARRY_INFO_0_OR NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_OR NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_OR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_OR NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_OR NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_OR NULL
@@ -30823,6 +30242,50 @@ struct retro_core_option_v2_category option_cats_or[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_or[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_OR,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_OR,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_OR },
+            { "direct",     OPTION_VAL_DIRECT_OR },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_OR,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_OR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_OR,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_OR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_OR,
@@ -30847,6 +30310,7 @@ struct retro_core_option_v2_definition option_defs_or[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_OR },
+            { "udp",      OPTION_VAL_UDP_OR },
             { NULL, NULL },
         },
         "disabled"
@@ -30923,6 +30387,25 @@ struct retro_core_option_v2_definition option_defs_or[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_OR,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_OR,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_OR },
+            { "all",      OPTION_VAL_ALL_OR },
+            { "no_gpl",   OPTION_VAL_NO_GPL_OR },
+            { "no_dyn",   OPTION_VAL_NO_DYN_OR },
+            { "none",     OPTION_VAL_NONE_OR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -31103,26 +30586,6 @@ struct retro_core_option_v2_definition option_defs_or[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_OR,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_OR,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -31268,75 +30731,13 @@ struct retro_core_option_v2_definition option_defs_or[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_OR,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_OR,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_OR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_OR,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_OR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_OR,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_OR,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_OR },
-            { "all",      OPTION_VAL_ALL_OR },
-            { "no_gpl",   OPTION_VAL_NO_GPL_OR },
-            { "no_dyn",   OPTION_VAL_NO_DYN_OR },
-            { "none",     OPTION_VAL_NONE_OR },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_OR,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_OR,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_OR },
-            { "frontend", OPTION_VAL_FRONTEND_OR },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_OR,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_OR,
+        XEMU_DISPLAY_SYNC_INFO_0_OR,
         NULL,
         "debug",
         {
@@ -31346,13 +30747,28 @@ struct retro_core_option_v2_definition option_defs_or[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_OR,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_OR,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_OR,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_OR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_OR,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_OR,
         NULL,
         "debug",
         {
@@ -31377,22 +30793,6 @@ struct retro_core_option_v2_definition option_defs_or[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_OR,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_OR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -31671,6 +31071,14 @@ struct retro_core_options_v2 options_or = {
 #define CATEGORY_CONTROLS_INFO_0_PL NULL
 #define CATEGORY_CHIHIRO_LABEL_PL NULL
 #define CATEGORY_CHIHIRO_INFO_0_PL NULL
+#define XEMU_CPU_CORE_LABEL_PL NULL
+#define XEMU_CPU_CORE_INFO_0_PL NULL
+#define OPTION_VAL_RECOMPILER_PL NULL
+#define OPTION_VAL_DIRECT_PL NULL
+#define XEMU_CPU_BOOST_LABEL_PL NULL
+#define XEMU_CPU_BOOST_INFO_0_PL NULL
+#define XEMU_HARD_FPU_LABEL_PL NULL
+#define XEMU_HARD_FPU_INFO_0_PL NULL
 #define XEMU_MEMORY_LABEL_PL NULL
 #define XEMU_MEMORY_INFO_0_PL NULL
 #define OPTION_VAL_64_PL NULL
@@ -31678,6 +31086,7 @@ struct retro_core_options_v2 options_or = {
 #define XEMU_NETWORK_BACKEND_LABEL_PL NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_PL NULL
 #define OPTION_VAL_NAT_PL NULL
+#define OPTION_VAL_UDP_PL NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_PL NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_PL NULL
 #define XEMU_LANGUAGE_LABEL_PL NULL
@@ -31698,6 +31107,12 @@ struct retro_core_options_v2 options_or = {
 #define XEMU_RENDERER_INFO_0_PL NULL
 #define OPTION_VAL_VULKAN_PL NULL
 #define OPTION_VAL_OPENGL_PL NULL
+#define XEMU_VK_FAST_PATHS_LABEL_PL NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_PL NULL
+#define OPTION_VAL_ALL_PL "Wszystkie"
+#define OPTION_VAL_NO_GPL_PL NULL
+#define OPTION_VAL_NO_DYN_PL NULL
+#define OPTION_VAL_NONE_PL "Brak"
 #define XEMU_ASYNC_PIPELINES_LABEL_PL NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_PL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_PL NULL
@@ -31707,7 +31122,7 @@ struct retro_core_options_v2 options_or = {
 #define OPTION_VAL_LETTERBOX_PL NULL
 #define XEMU_ASPECT_RATIO_LABEL_PL "Proporcje rdzenia"
 #define XEMU_ASPECT_RATIO_INFO_0_PL NULL
-#define XEMU_OVERSCAN_CROP_LABEL_PL "Przytnij pionowy overscan"
+#define XEMU_OVERSCAN_CROP_LABEL_PL "Przytnij overscan"
 #define XEMU_OVERSCAN_CROP_INFO_0_PL NULL
 #define XEMU_SURFACE_SCALE_LABEL_PL NULL
 #define XEMU_SURFACE_SCALE_INFO_0_PL NULL
@@ -31737,8 +31152,6 @@ struct retro_core_options_v2 options_or = {
 #define XEMU_AUDIO_THREAD_INFO_0_PL NULL
 #define XEMU_USE_DSP_LABEL_PL NULL
 #define XEMU_USE_DSP_INFO_0_PL NULL
-#define XEMU_DSP_JIT_LABEL_PL NULL
-#define XEMU_DSP_JIT_INFO_0_PL NULL
 #define XEMU_HRTF_LABEL_PL NULL
 #define XEMU_HRTF_INFO_0_PL NULL
 #define XEMU_VP_WORKERS_LABEL_PL NULL
@@ -31759,28 +31172,14 @@ struct retro_core_options_v2 options_or = {
 #define XEMU_PROF_PACING_INFO_0_PL NULL
 #define XEMU_PROF_HDD_LABEL_PL NULL
 #define XEMU_PROF_HDD_INFO_0_PL NULL
-#define XEMU_CPU_BOOST_LABEL_PL NULL
-#define XEMU_CPU_BOOST_INFO_0_PL NULL
-#define XEMU_HARD_FPU_LABEL_PL NULL
-#define XEMU_HARD_FPU_INFO_0_PL NULL
-#define XEMU_VK_FAST_PATHS_LABEL_PL NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_PL NULL
-#define OPTION_VAL_ALL_PL "Wszystkie"
-#define OPTION_VAL_NO_GPL_PL NULL
-#define OPTION_VAL_NO_DYN_PL NULL
-#define OPTION_VAL_NONE_PL "Brak"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_PL NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_PL NULL
-#define OPTION_VAL_OWN_PL NULL
-#define OPTION_VAL_FRONTEND_PL NULL
+#define XEMU_DISPLAY_SYNC_LABEL_PL NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_PL NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_PL NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_PL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_PL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_PL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_PL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PL NULL
 #define XEMU_FOG_CARRY_LABEL_PL NULL
 #define XEMU_FOG_CARRY_INFO_0_PL NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_PL NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_PL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_PL NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_PL NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_PL NULL
@@ -31877,6 +31276,50 @@ struct retro_core_option_v2_category option_cats_pl[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_pl[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_PL,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_PL,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_PL },
+            { "direct",     OPTION_VAL_DIRECT_PL },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_PL,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_PL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_PL,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_PL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_PL,
@@ -31901,6 +31344,7 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_PL },
+            { "udp",      OPTION_VAL_UDP_PL },
             { NULL, NULL },
         },
         "disabled"
@@ -31977,6 +31421,25 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_PL,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_PL,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_PL },
+            { "all",      OPTION_VAL_ALL_PL },
+            { "no_gpl",   OPTION_VAL_NO_GPL_PL },
+            { "no_dyn",   OPTION_VAL_NO_DYN_PL },
+            { "none",     OPTION_VAL_NONE_PL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -32157,26 +31620,6 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_PL,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_PL,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -32322,75 +31765,13 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_PL,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_PL,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_PL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_PL,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_PL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_PL,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_PL,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_PL },
-            { "all",      OPTION_VAL_ALL_PL },
-            { "no_gpl",   OPTION_VAL_NO_GPL_PL },
-            { "no_dyn",   OPTION_VAL_NO_DYN_PL },
-            { "none",     OPTION_VAL_NONE_PL },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_PL,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_PL,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_PL },
-            { "frontend", OPTION_VAL_FRONTEND_PL },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_PL,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_PL,
+        XEMU_DISPLAY_SYNC_INFO_0_PL,
         NULL,
         "debug",
         {
@@ -32400,13 +31781,28 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_PL,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_PL,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_PL,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_PL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_PL,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_PL,
         NULL,
         "debug",
         {
@@ -32431,22 +31827,6 @@ struct retro_core_option_v2_definition option_defs_pl[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_PL,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_PL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -32725,6 +32105,14 @@ struct retro_core_options_v2 options_pl = {
 #define CATEGORY_CONTROLS_INFO_0_PT_BR NULL
 #define CATEGORY_CHIHIRO_LABEL_PT_BR NULL
 #define CATEGORY_CHIHIRO_INFO_0_PT_BR NULL
+#define XEMU_CPU_CORE_LABEL_PT_BR NULL
+#define XEMU_CPU_CORE_INFO_0_PT_BR NULL
+#define OPTION_VAL_RECOMPILER_PT_BR NULL
+#define OPTION_VAL_DIRECT_PT_BR NULL
+#define XEMU_CPU_BOOST_LABEL_PT_BR NULL
+#define XEMU_CPU_BOOST_INFO_0_PT_BR NULL
+#define XEMU_HARD_FPU_LABEL_PT_BR NULL
+#define XEMU_HARD_FPU_INFO_0_PT_BR NULL
 #define XEMU_MEMORY_LABEL_PT_BR NULL
 #define XEMU_MEMORY_INFO_0_PT_BR NULL
 #define OPTION_VAL_64_PT_BR NULL
@@ -32732,6 +32120,7 @@ struct retro_core_options_v2 options_pl = {
 #define XEMU_NETWORK_BACKEND_LABEL_PT_BR NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_PT_BR NULL
 #define OPTION_VAL_NAT_PT_BR NULL
+#define OPTION_VAL_UDP_PT_BR NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_PT_BR NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_PT_BR NULL
 #define XEMU_LANGUAGE_LABEL_PT_BR NULL
@@ -32752,6 +32141,12 @@ struct retro_core_options_v2 options_pl = {
 #define XEMU_RENDERER_INFO_0_PT_BR NULL
 #define OPTION_VAL_VULKAN_PT_BR NULL
 #define OPTION_VAL_OPENGL_PT_BR NULL
+#define XEMU_VK_FAST_PATHS_LABEL_PT_BR NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_PT_BR NULL
+#define OPTION_VAL_ALL_PT_BR "Todas"
+#define OPTION_VAL_NO_GPL_PT_BR NULL
+#define OPTION_VAL_NO_DYN_PT_BR NULL
+#define OPTION_VAL_NONE_PT_BR "Nenhum"
 #define XEMU_ASYNC_PIPELINES_LABEL_PT_BR NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_PT_BR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_PT_BR NULL
@@ -32761,7 +32156,7 @@ struct retro_core_options_v2 options_pl = {
 #define OPTION_VAL_LETTERBOX_PT_BR NULL
 #define XEMU_ASPECT_RATIO_LABEL_PT_BR "Proporção de tela do núcleo"
 #define XEMU_ASPECT_RATIO_INFO_0_PT_BR NULL
-#define XEMU_OVERSCAN_CROP_LABEL_PT_BR "Cortar overscan vertical"
+#define XEMU_OVERSCAN_CROP_LABEL_PT_BR "Cortar overscan"
 #define XEMU_OVERSCAN_CROP_INFO_0_PT_BR NULL
 #define XEMU_SURFACE_SCALE_LABEL_PT_BR NULL
 #define XEMU_SURFACE_SCALE_INFO_0_PT_BR NULL
@@ -32791,8 +32186,6 @@ struct retro_core_options_v2 options_pl = {
 #define XEMU_AUDIO_THREAD_INFO_0_PT_BR NULL
 #define XEMU_USE_DSP_LABEL_PT_BR NULL
 #define XEMU_USE_DSP_INFO_0_PT_BR NULL
-#define XEMU_DSP_JIT_LABEL_PT_BR NULL
-#define XEMU_DSP_JIT_INFO_0_PT_BR NULL
 #define XEMU_HRTF_LABEL_PT_BR NULL
 #define XEMU_HRTF_INFO_0_PT_BR NULL
 #define XEMU_VP_WORKERS_LABEL_PT_BR NULL
@@ -32813,28 +32206,14 @@ struct retro_core_options_v2 options_pl = {
 #define XEMU_PROF_PACING_INFO_0_PT_BR NULL
 #define XEMU_PROF_HDD_LABEL_PT_BR NULL
 #define XEMU_PROF_HDD_INFO_0_PT_BR NULL
-#define XEMU_CPU_BOOST_LABEL_PT_BR NULL
-#define XEMU_CPU_BOOST_INFO_0_PT_BR NULL
-#define XEMU_HARD_FPU_LABEL_PT_BR NULL
-#define XEMU_HARD_FPU_INFO_0_PT_BR NULL
-#define XEMU_VK_FAST_PATHS_LABEL_PT_BR NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_PT_BR NULL
-#define OPTION_VAL_ALL_PT_BR "Todas"
-#define OPTION_VAL_NO_GPL_PT_BR NULL
-#define OPTION_VAL_NO_DYN_PT_BR NULL
-#define OPTION_VAL_NONE_PT_BR "Nenhum"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_PT_BR NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_PT_BR NULL
-#define OPTION_VAL_OWN_PT_BR NULL
-#define OPTION_VAL_FRONTEND_PT_BR NULL
+#define XEMU_DISPLAY_SYNC_LABEL_PT_BR NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_PT_BR NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_PT_BR NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_PT_BR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_PT_BR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_PT_BR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_BR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_BR NULL
 #define XEMU_FOG_CARRY_LABEL_PT_BR NULL
 #define XEMU_FOG_CARRY_INFO_0_PT_BR NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_PT_BR NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_PT_BR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_PT_BR NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_PT_BR NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_PT_BR NULL
@@ -32931,6 +32310,50 @@ struct retro_core_option_v2_category option_cats_pt_br[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_pt_br[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_PT_BR,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_PT_BR,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_PT_BR },
+            { "direct",     OPTION_VAL_DIRECT_PT_BR },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_PT_BR,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_PT_BR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_PT_BR,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_PT_BR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_PT_BR,
@@ -32955,6 +32378,7 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_PT_BR },
+            { "udp",      OPTION_VAL_UDP_PT_BR },
             { NULL, NULL },
         },
         "disabled"
@@ -33031,6 +32455,25 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_PT_BR,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_PT_BR,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_PT_BR },
+            { "all",      OPTION_VAL_ALL_PT_BR },
+            { "no_gpl",   OPTION_VAL_NO_GPL_PT_BR },
+            { "no_dyn",   OPTION_VAL_NO_DYN_PT_BR },
+            { "none",     OPTION_VAL_NONE_PT_BR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -33211,26 +32654,6 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_PT_BR,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_PT_BR,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -33376,75 +32799,13 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_PT_BR,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_PT_BR,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_PT_BR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_PT_BR,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_PT_BR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_PT_BR,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_PT_BR,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_PT_BR },
-            { "all",      OPTION_VAL_ALL_PT_BR },
-            { "no_gpl",   OPTION_VAL_NO_GPL_PT_BR },
-            { "no_dyn",   OPTION_VAL_NO_DYN_PT_BR },
-            { "none",     OPTION_VAL_NONE_PT_BR },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_PT_BR,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_PT_BR,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_PT_BR },
-            { "frontend", OPTION_VAL_FRONTEND_PT_BR },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_PT_BR,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_PT_BR,
+        XEMU_DISPLAY_SYNC_INFO_0_PT_BR,
         NULL,
         "debug",
         {
@@ -33454,13 +32815,28 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_BR,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_PT_BR,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_BR,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_PT_BR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_PT_BR,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_PT_BR,
         NULL,
         "debug",
         {
@@ -33485,22 +32861,6 @@ struct retro_core_option_v2_definition option_defs_pt_br[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_PT_BR,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_PT_BR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -33779,6 +33139,14 @@ struct retro_core_options_v2 options_pt_br = {
 #define CATEGORY_CONTROLS_INFO_0_PT_PT NULL
 #define CATEGORY_CHIHIRO_LABEL_PT_PT NULL
 #define CATEGORY_CHIHIRO_INFO_0_PT_PT NULL
+#define XEMU_CPU_CORE_LABEL_PT_PT NULL
+#define XEMU_CPU_CORE_INFO_0_PT_PT NULL
+#define OPTION_VAL_RECOMPILER_PT_PT NULL
+#define OPTION_VAL_DIRECT_PT_PT NULL
+#define XEMU_CPU_BOOST_LABEL_PT_PT NULL
+#define XEMU_CPU_BOOST_INFO_0_PT_PT NULL
+#define XEMU_HARD_FPU_LABEL_PT_PT NULL
+#define XEMU_HARD_FPU_INFO_0_PT_PT NULL
 #define XEMU_MEMORY_LABEL_PT_PT NULL
 #define XEMU_MEMORY_INFO_0_PT_PT NULL
 #define OPTION_VAL_64_PT_PT NULL
@@ -33786,6 +33154,7 @@ struct retro_core_options_v2 options_pt_br = {
 #define XEMU_NETWORK_BACKEND_LABEL_PT_PT NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_PT_PT NULL
 #define OPTION_VAL_NAT_PT_PT NULL
+#define OPTION_VAL_UDP_PT_PT NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_PT_PT NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_PT_PT NULL
 #define XEMU_LANGUAGE_LABEL_PT_PT NULL
@@ -33806,6 +33175,12 @@ struct retro_core_options_v2 options_pt_br = {
 #define XEMU_RENDERER_INFO_0_PT_PT NULL
 #define OPTION_VAL_VULKAN_PT_PT NULL
 #define OPTION_VAL_OPENGL_PT_PT NULL
+#define XEMU_VK_FAST_PATHS_LABEL_PT_PT NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_PT_PT NULL
+#define OPTION_VAL_ALL_PT_PT NULL
+#define OPTION_VAL_NO_GPL_PT_PT NULL
+#define OPTION_VAL_NO_DYN_PT_PT NULL
+#define OPTION_VAL_NONE_PT_PT "Não partilhar"
 #define XEMU_ASYNC_PIPELINES_LABEL_PT_PT NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_PT_PT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_PT_PT NULL
@@ -33845,8 +33220,6 @@ struct retro_core_options_v2 options_pt_br = {
 #define XEMU_AUDIO_THREAD_INFO_0_PT_PT NULL
 #define XEMU_USE_DSP_LABEL_PT_PT NULL
 #define XEMU_USE_DSP_INFO_0_PT_PT NULL
-#define XEMU_DSP_JIT_LABEL_PT_PT NULL
-#define XEMU_DSP_JIT_INFO_0_PT_PT NULL
 #define XEMU_HRTF_LABEL_PT_PT NULL
 #define XEMU_HRTF_INFO_0_PT_PT NULL
 #define XEMU_VP_WORKERS_LABEL_PT_PT NULL
@@ -33867,28 +33240,14 @@ struct retro_core_options_v2 options_pt_br = {
 #define XEMU_PROF_PACING_INFO_0_PT_PT NULL
 #define XEMU_PROF_HDD_LABEL_PT_PT NULL
 #define XEMU_PROF_HDD_INFO_0_PT_PT NULL
-#define XEMU_CPU_BOOST_LABEL_PT_PT NULL
-#define XEMU_CPU_BOOST_INFO_0_PT_PT NULL
-#define XEMU_HARD_FPU_LABEL_PT_PT NULL
-#define XEMU_HARD_FPU_INFO_0_PT_PT NULL
-#define XEMU_VK_FAST_PATHS_LABEL_PT_PT NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_PT_PT NULL
-#define OPTION_VAL_ALL_PT_PT NULL
-#define OPTION_VAL_NO_GPL_PT_PT NULL
-#define OPTION_VAL_NO_DYN_PT_PT NULL
-#define OPTION_VAL_NONE_PT_PT "Não partilhar"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_PT_PT NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_PT_PT NULL
-#define OPTION_VAL_OWN_PT_PT NULL
-#define OPTION_VAL_FRONTEND_PT_PT NULL
+#define XEMU_DISPLAY_SYNC_LABEL_PT_PT NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_PT_PT NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_PT_PT NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_PT_PT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_PT_PT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_PT_PT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_PT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_PT NULL
 #define XEMU_FOG_CARRY_LABEL_PT_PT NULL
 #define XEMU_FOG_CARRY_INFO_0_PT_PT NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_PT_PT NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_PT_PT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_PT_PT NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_PT_PT NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_PT_PT NULL
@@ -33985,6 +33344,50 @@ struct retro_core_option_v2_category option_cats_pt_pt[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_pt_pt[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_PT_PT,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_PT_PT,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_PT_PT },
+            { "direct",     OPTION_VAL_DIRECT_PT_PT },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_PT_PT,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_PT_PT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_PT_PT,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_PT_PT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_PT_PT,
@@ -34009,6 +33412,7 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_PT_PT },
+            { "udp",      OPTION_VAL_UDP_PT_PT },
             { NULL, NULL },
         },
         "disabled"
@@ -34085,6 +33489,25 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_PT_PT,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_PT_PT,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_PT_PT },
+            { "all",      OPTION_VAL_ALL_PT_PT },
+            { "no_gpl",   OPTION_VAL_NO_GPL_PT_PT },
+            { "no_dyn",   OPTION_VAL_NO_DYN_PT_PT },
+            { "none",     OPTION_VAL_NONE_PT_PT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -34265,26 +33688,6 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_PT_PT,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_PT_PT,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -34430,75 +33833,13 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_PT_PT,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_PT_PT,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_PT_PT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_PT_PT,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_PT_PT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_PT_PT,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_PT_PT,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_PT_PT },
-            { "all",      OPTION_VAL_ALL_PT_PT },
-            { "no_gpl",   OPTION_VAL_NO_GPL_PT_PT },
-            { "no_dyn",   OPTION_VAL_NO_DYN_PT_PT },
-            { "none",     OPTION_VAL_NONE_PT_PT },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_PT_PT,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_PT_PT,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_PT_PT },
-            { "frontend", OPTION_VAL_FRONTEND_PT_PT },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_PT_PT,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_PT_PT,
+        XEMU_DISPLAY_SYNC_INFO_0_PT_PT,
         NULL,
         "debug",
         {
@@ -34508,13 +33849,28 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_PT_PT,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_PT_PT,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_PT_PT,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_PT_PT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_PT_PT,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_PT_PT,
         NULL,
         "debug",
         {
@@ -34539,22 +33895,6 @@ struct retro_core_option_v2_definition option_defs_pt_pt[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_PT_PT,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_PT_PT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -34833,6 +34173,14 @@ struct retro_core_options_v2 options_pt_pt = {
 #define CATEGORY_CONTROLS_INFO_0_RU NULL
 #define CATEGORY_CHIHIRO_LABEL_RU NULL
 #define CATEGORY_CHIHIRO_INFO_0_RU NULL
+#define XEMU_CPU_CORE_LABEL_RU NULL
+#define XEMU_CPU_CORE_INFO_0_RU NULL
+#define OPTION_VAL_RECOMPILER_RU NULL
+#define OPTION_VAL_DIRECT_RU NULL
+#define XEMU_CPU_BOOST_LABEL_RU NULL
+#define XEMU_CPU_BOOST_INFO_0_RU NULL
+#define XEMU_HARD_FPU_LABEL_RU NULL
+#define XEMU_HARD_FPU_INFO_0_RU NULL
 #define XEMU_MEMORY_LABEL_RU NULL
 #define XEMU_MEMORY_INFO_0_RU NULL
 #define OPTION_VAL_64_RU NULL
@@ -34840,6 +34188,7 @@ struct retro_core_options_v2 options_pt_pt = {
 #define XEMU_NETWORK_BACKEND_LABEL_RU NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_RU NULL
 #define OPTION_VAL_NAT_RU NULL
+#define OPTION_VAL_UDP_RU NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_RU NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_RU NULL
 #define XEMU_LANGUAGE_LABEL_RU NULL
@@ -34860,6 +34209,12 @@ struct retro_core_options_v2 options_pt_pt = {
 #define XEMU_RENDERER_INFO_0_RU NULL
 #define OPTION_VAL_VULKAN_RU NULL
 #define OPTION_VAL_OPENGL_RU NULL
+#define XEMU_VK_FAST_PATHS_LABEL_RU NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_RU NULL
+#define OPTION_VAL_ALL_RU "Все"
+#define OPTION_VAL_NO_GPL_RU NULL
+#define OPTION_VAL_NO_DYN_RU NULL
+#define OPTION_VAL_NONE_RU "Нет"
 #define XEMU_ASYNC_PIPELINES_LABEL_RU NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_RU NULL
 #define XEMU_VIDEO_ASPECT_LABEL_RU NULL
@@ -34869,7 +34224,7 @@ struct retro_core_options_v2 options_pt_pt = {
 #define OPTION_VAL_LETTERBOX_RU NULL
 #define XEMU_ASPECT_RATIO_LABEL_RU "Соотношение сторон ядра"
 #define XEMU_ASPECT_RATIO_INFO_0_RU NULL
-#define XEMU_OVERSCAN_CROP_LABEL_RU "Кадрирование по вертикали"
+#define XEMU_OVERSCAN_CROP_LABEL_RU "Кадрирование вылетов развёртки"
 #define XEMU_OVERSCAN_CROP_INFO_0_RU NULL
 #define XEMU_SURFACE_SCALE_LABEL_RU NULL
 #define XEMU_SURFACE_SCALE_INFO_0_RU NULL
@@ -34899,8 +34254,6 @@ struct retro_core_options_v2 options_pt_pt = {
 #define XEMU_AUDIO_THREAD_INFO_0_RU NULL
 #define XEMU_USE_DSP_LABEL_RU NULL
 #define XEMU_USE_DSP_INFO_0_RU NULL
-#define XEMU_DSP_JIT_LABEL_RU NULL
-#define XEMU_DSP_JIT_INFO_0_RU NULL
 #define XEMU_HRTF_LABEL_RU NULL
 #define XEMU_HRTF_INFO_0_RU NULL
 #define XEMU_VP_WORKERS_LABEL_RU NULL
@@ -34921,28 +34274,14 @@ struct retro_core_options_v2 options_pt_pt = {
 #define XEMU_PROF_PACING_INFO_0_RU NULL
 #define XEMU_PROF_HDD_LABEL_RU NULL
 #define XEMU_PROF_HDD_INFO_0_RU NULL
-#define XEMU_CPU_BOOST_LABEL_RU NULL
-#define XEMU_CPU_BOOST_INFO_0_RU NULL
-#define XEMU_HARD_FPU_LABEL_RU NULL
-#define XEMU_HARD_FPU_INFO_0_RU NULL
-#define XEMU_VK_FAST_PATHS_LABEL_RU NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_RU NULL
-#define OPTION_VAL_ALL_RU "Все"
-#define OPTION_VAL_NO_GPL_RU NULL
-#define OPTION_VAL_NO_DYN_RU NULL
-#define OPTION_VAL_NONE_RU "Нет"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_RU NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_RU NULL
-#define OPTION_VAL_OWN_RU NULL
-#define OPTION_VAL_FRONTEND_RU NULL
+#define XEMU_DISPLAY_SYNC_LABEL_RU NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_RU NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_RU NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_RU NULL
 #define XEMU_VK_LOST_REPORT_LABEL_RU NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_RU NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_RU NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_RU NULL
 #define XEMU_FOG_CARRY_LABEL_RU NULL
 #define XEMU_FOG_CARRY_INFO_0_RU NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_RU NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_RU NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_RU NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_RU NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_RU NULL
@@ -35039,6 +34378,50 @@ struct retro_core_option_v2_category option_cats_ru[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_ru[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_RU,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_RU,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_RU },
+            { "direct",     OPTION_VAL_DIRECT_RU },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_RU,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_RU,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_RU,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_RU,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_RU,
@@ -35063,6 +34446,7 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_RU },
+            { "udp",      OPTION_VAL_UDP_RU },
             { NULL, NULL },
         },
         "disabled"
@@ -35139,6 +34523,25 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_RU,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_RU,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_RU },
+            { "all",      OPTION_VAL_ALL_RU },
+            { "no_gpl",   OPTION_VAL_NO_GPL_RU },
+            { "no_dyn",   OPTION_VAL_NO_DYN_RU },
+            { "none",     OPTION_VAL_NONE_RU },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -35319,26 +34722,6 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_RU,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_RU,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -35484,75 +34867,13 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_RU,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_RU,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_RU,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_RU,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_RU,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_RU,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_RU,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_RU },
-            { "all",      OPTION_VAL_ALL_RU },
-            { "no_gpl",   OPTION_VAL_NO_GPL_RU },
-            { "no_dyn",   OPTION_VAL_NO_DYN_RU },
-            { "none",     OPTION_VAL_NONE_RU },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_RU,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_RU,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_RU },
-            { "frontend", OPTION_VAL_FRONTEND_RU },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_RU,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_RU,
+        XEMU_DISPLAY_SYNC_INFO_0_RU,
         NULL,
         "debug",
         {
@@ -35562,13 +34883,28 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_RU,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_RU,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_RU,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_RU,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_RU,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_RU,
         NULL,
         "debug",
         {
@@ -35593,22 +34929,6 @@ struct retro_core_option_v2_definition option_defs_ru[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_RU,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_RU,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -35887,13 +35207,22 @@ struct retro_core_options_v2 options_ru = {
 #define CATEGORY_CONTROLS_INFO_0_SK "Vibrácie a mŕtva zóna páčok, pre každého hráča."
 #define CATEGORY_CHIHIRO_LABEL_SK NULL
 #define CATEGORY_CHIHIRO_INFO_0_SK "Arkádové hry Sega Chihiro: hra zadarmo, mierenie v strieľačkách a spätná väzba v pretekárskych hrách."
+#define XEMU_CPU_CORE_LABEL_SK "Jadro CPU (reštart)"
+#define XEMU_CPU_CORE_INFO_0_SK "Ako sa spúšťa x86 kód hry. „Rekompilátor“ ho prekladá, na každom hostiteľovi. „Priame x86“ (experimentálne) spúšťa kód hry ako vlastné inštrukcie na hostiteľoch x86-64, vrátane pohyblivej rádovej čiarky, s pamäťou hry namapovanou cez MMU hostiteľa, a zvyšok nechá na rekompilátor. Jeho pohyblivá rádová čiarka je vlastná procesoru, akú má rekompilátor pri vypnutom Hard FPU. Vyžaduje Linux alebo Windows 10 1803 či novší; inak sa použije rekompilátor. Po zmene reštartujte RetroArch."
+#define OPTION_VAL_RECOMPILER_SK "Rekompilátor"
+#define OPTION_VAL_DIRECT_SK "Priame x86 (experimentálne)"
+#define XEMU_CPU_BOOST_LABEL_SK "Zrýchlenie CPU (reštart)"
+#define XEMU_CPU_BOOST_INFO_0_SK "Rýchlejšie cesty pre hosťovské CPU a zvukový procesor: natívne SSE a širšia vyrovnávacia pamäť skokov. Ak sa hra správa zle, vypni ho. Prevezme sa pri spustení obsahu."
+#define XEMU_HARD_FPU_LABEL_SK "Hardvérová emulácia FPU (reštart)"
+#define XEMU_HARD_FPU_INFO_0_SK "Na emuláciu x87 použije FPU hostiteľa. Rýchlejšie, ale môže mať drobné nepresnosti. Prevezme sa pri spustení obsahu."
 #define XEMU_MEMORY_LABEL_SK "Systémová pamäť (MB)"
 #define XEMU_MEMORY_INFO_0_SK "Veľkosť systémovej RAM Xboxu. 64 MB je štandard; 128 MB majú vývojárske kity. Sega Chihiro má vždy 128 MB, bez ohľadu na toto nastavenie."
 #define OPTION_VAL_64_SK NULL
 #define OPTION_VAL_128_SK NULL
 #define XEMU_NETWORK_BACKEND_LABEL_SK "Sieťový backend"
-#define XEMU_NETWORK_BACKEND_INFO_0_SK "Zapne podporu siete pre hry Xbox s funkciami LAN/System Link. Backend NAT poskytuje základnú konektivitu."
+#define XEMU_NETWORK_BACKEND_INFO_0_SK NULL
 #define OPTION_VAL_NAT_SK NULL
+#define OPTION_VAL_UDP_SK NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_SK "Preskočiť úvodnú animáciu"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_SK "Preskočí úvodnú animáciu Xboxu."
 #define XEMU_LANGUAGE_LABEL_SK "Jazyk systému"
@@ -35914,6 +35243,12 @@ struct retro_core_options_v2 options_ru = {
 #define XEMU_RENDERER_INFO_0_SK "Renderer, ktorým sa kreslí emulované GPU. Vulkan je predvolený; OpenGL je záloha pre ovládače, kde Vulkan nefunguje správne. Prejaví sa po reštarte RetroArchu. Android vždy používa Vulkan, macOS vždy OpenGL."
 #define OPTION_VAL_VULKAN_SK NULL
 #define OPTION_VAL_OPENGL_SK NULL
+#define XEMU_VK_FAST_PATHS_LABEL_SK "Rýchle cesty Vulkanu (reštart)"
+#define XEMU_VK_FAST_PATHS_INFO_0_SK "Zatiaľ potvrdené len na grafických kartách Nvidia, na AMD nefunguje. Ovplyvňuje rýchlosť kompilácie shaderov vo Vulkane. „Všetko“ je najrýchlejšie, ale niektoré hry môže zhodiť. „Auto“ je Žiadne na grafických kartách AMD a Všetko na ostatných."
+#define OPTION_VAL_ALL_SK "Všetko"
+#define OPTION_VAL_NO_GPL_SK "Bez knižníc pipeline"
+#define OPTION_VAL_NO_DYN_SK "Bez dynamických stavov"
+#define OPTION_VAL_NONE_SK "Žiadne"
 #define XEMU_ASYNC_PIPELINES_LABEL_SK "Asynchrónne pipeline (Vulkan)"
 #define XEMU_ASYNC_PIPELINES_INFO_0_SK "Vykresľovania, ktorých shadery alebo pipeline sa ešte kompilujú, sa preskočia namiesto čakania na ne. Odstráni väčšinu zasekávania pri prvom zobrazení, objekty sa objavia o niečo neskôr. Pri prvom spustení hry môže niečo, čo kreslí len raz, chýbať alebo byť nesprávne; od ďalšieho spustenia sa to, čo už bolo skompilované, použije hneď. Vyžaduje knižnice pipeline z Rýchlych ciest Vulkanu."
 #define XEMU_VIDEO_ASPECT_LABEL_SK "Systémový pomer strán (reštart)"
@@ -35923,8 +35258,8 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_LETTERBOX_SK NULL
 #define XEMU_ASPECT_RATIO_LABEL_SK "Pomer strán jadra"
 #define XEMU_ASPECT_RATIO_INFO_0_SK "Pomer strán obrazu. Odporúča sa ponechať možnosť Automaticky, ktorá sa riadi hrou. Pomer 16:9 použije, ak je konzola nastavená na širokouhlý obraz (v nastavení pomeru strán systému alebo v ponuke konzoly) a hra sa vykresľuje v pomere 16:9, alebo ak je zapnutá širokouhlá úprava (s názvom obsahujúcim Widescreen alebo 16-9). Inak použije 4:3, rovnako ako na konzole Chihiro. Voľba 16:9 roztiahne hru s pomerom 4:3 na širokouhlý obraz."
-#define XEMU_OVERSCAN_CROP_LABEL_SK "Orezať vertikálny overscan"
-#define XEMU_OVERSCAN_CROP_INFO_0_SK NULL
+#define XEMU_OVERSCAN_CROP_LABEL_SK "Orezať overscan"
+#define XEMU_OVERSCAN_CROP_INFO_0_SK "Niektoré hry kreslia obraz s 448 riadkami v rámci 480 riadkov Xboxu, s čiernymi pruhmi hore a dole, niektoré aj užší s pruhmi po stranách. Auto oreže pruhy hier zo zoznamu takých hier v jadre a zvyšok roztiahne na celý snímok so zachovaním pomeru strán."
 #define XEMU_SURFACE_SCALE_LABEL_SK "Mierka interného rozlíšenia (reštart)"
 #define XEMU_SURFACE_SCALE_INFO_0_SK "Škáluje interné rozlíšenie vykresľovania. Vyššie hodnoty zlepšujú kvalitu, ale znižujú výkon."
 #define OPTION_VAL_1_SK NULL
@@ -35953,8 +35288,6 @@ struct retro_core_options_v2 options_ru = {
 #define XEMU_AUDIO_THREAD_INFO_0_SK "Odovzdáva zvuk zvukovému vláknu RetroArchu tak, ako ho APU mixuje, ako ho prehráva samostatný xemu, namiesto dávky na každú snímku: zvuk pokračuje, aj keď sa snímky zastavia, napríklad počas kompilácie shaderov. Verzie RetroArchu spred novembra 2026 s ním spomaľujú menu, keď je Snímková frekvencia ponuky (Frame Throttle) nastavená na Frekvencia displeja; tam ju nastavte na Frekvencia obsahu."
 #define XEMU_USE_DSP_LABEL_SK "Emulácia APU DSP"
 #define XEMU_USE_DSP_INFO_0_SK "Emuluje DSP čipu APU, ktorý prehráva efekty hier, dozvuk a veľkú časť ich hudby: bez neho je zvuk plochý. Prejaví sa hneď."
-#define XEMU_DSP_JIT_LABEL_SK NULL
-#define XEMU_DSP_JIT_INFO_0_SK "Spúšťa programy Emulácie APU DSP ako skompilovaný kód namiesto ich interpretácie: rýchlejšie, ako DSP JIT samostatného xemu. Robí niečo len so zapnutou Emuláciou APU DSP. Prejaví sa hneď."
 #define XEMU_HRTF_LABEL_SK NULL
 #define XEMU_HRTF_INFO_0_SK "Umiestňuje 3D hlasy hier, ktoré ich používajú, pomocou funkcií prenosu vzhľadom na hlavu, ako na konzole, pre slúchadlá a stereo reproduktory."
 #define XEMU_VP_WORKERS_LABEL_SK "Vlákna hlasového procesora (reštart)"
@@ -35970,33 +35303,19 @@ struct retro_core_options_v2 options_ru = {
 #define XEMU_PROF_S2T_LABEL_SK "Profiler: Nezachytené vykresľovacie ciele"
 #define XEMU_PROF_S2T_INFO_0_SK "Vulkan: súbor profilu vypíše textúry, ktoré ležia v pamäti, do ktorej hra vykresľuje, ale nie sú prevzaté z tohto vykresľovacieho cieľa (idú namiesto toho cez RAM, čo je pomalé), každý prípad raz s počtom a s adresou, formátom, veľkosťou a pitchom textúry aj vykresľovacieho cieľa."
 #define XEMU_PROF_SURF_LABEL_SK "Profiler: Sťahovania a nahrávania povrchov"
-#define XEMU_PROF_SURF_INFO_0_SK NULL
+#define XEMU_PROF_SURF_INFO_0_SK "Vulkan: súbor profilu vypíše vykresľovacie ciele načítané späť do RAM a zapísané späť do GPU podľa časti renderera, ktorá o to požiadala, s adresou, veľkosťou a formátom každého vykresľovacieho cieľa. Tiež vyradené vykresľovacie ciele s dôvodom a cieľom, ktorý ich nahradil, a každý 2D blit obrázka (blitter GPU, NV09F): skopírovaný na GPU vo vnútornom rozlíšení, alebo cez CPU pri 1x a prečo."
 #define XEMU_PROF_PACING_LABEL_SK "Profiler: Časovanie snímok"
 #define XEMU_PROF_PACING_INFO_0_SK "So zapnutým profilerom jadro zaznamenáva čas každej snímky, ktorú hra prepne, a každej snímky, ktorú odovzdá RetroArchu, s počtom nových herných snímok, ktoré každá ukázala, kedy začal jej beh a ako dlho čakala na hru a renderer. Súbor profilu dostane histogramy intervalov, najdlhšie intervaly a každú snímku. Načíta sa pri zapnutí profilera."
 #define XEMU_PROF_HDD_LABEL_SK "Profiler: Disk s cache hier"
 #define XEMU_PROF_HDD_INFO_0_SK "Súbor profilu končí tým, čo hra počas behu robila so svojimi cache oddielmi X, Y a Z, v MB pre každý: čítané, čítané tam, kde jej cache obraz nič neobsahuje (nikdy nezapísané, ako keď hra nenájde cache, ktorú predtým zapísala), zapísané a vynulované."
-#define XEMU_CPU_BOOST_LABEL_SK "Zrýchlenie CPU (reštart)"
-#define XEMU_CPU_BOOST_INFO_0_SK "Rýchlejšie cesty pre hosťovské CPU a zvukový procesor: natívne SSE a širšia vyrovnávacia pamäť skokov. Ak sa hra správa zle, vypni ho. Prevezme sa pri spustení obsahu."
-#define XEMU_HARD_FPU_LABEL_SK "Hardvérová emulácia FPU (reštart)"
-#define XEMU_HARD_FPU_INFO_0_SK "Na emuláciu x87 použije FPU hostiteľa. Rýchlejšie, ale môže mať drobné nepresnosti. Prevezme sa pri spustení obsahu."
-#define XEMU_VK_FAST_PATHS_LABEL_SK "Rýchle cesty Vulkanu (reštart)"
-#define XEMU_VK_FAST_PATHS_INFO_0_SK "Zatiaľ potvrdené len na grafických kartách Nvidia, na AMD nefunguje. Ovplyvňuje rýchlosť kompilácie shaderov vo Vulkane. „Všetko“ je najrýchlejšie, ale niektoré hry môže zhodiť. „Auto“ je Žiadne na grafických kartách AMD a Všetko na ostatných."
-#define OPTION_VAL_ALL_SK "Všetko"
-#define OPTION_VAL_NO_GPL_SK "Bez knižníc pipeline"
-#define OPTION_VAL_NO_DYN_SK "Bez dynamických stavov"
-#define OPTION_VAL_NONE_SK "Žiadne"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_SK "Vulkan: Rad renderera (reštart)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_SK "Kam renderer odosiela svoju prácu pre GPU, keď má GPU druhý rad v rodine radov RetroArchu. „Vlastný“ použije tento druhý rad, takže renderer nečaká, kým RetroArch zobrazuje. „RetroArchu“ zdieľa rad RetroArchu, pre nástroje na zachytenie snímky (RenderDoc), ktoré nemusia zvládať dva rady. Prevezme sa pri spustení obsahu."
-#define OPTION_VAL_OWN_SK "Vlastný"
-#define OPTION_VAL_FRONTEND_SK "RetroArchu"
+#define XEMU_DISPLAY_SYNC_LABEL_SK "Zobrazovať medzi príkazmi"
+#define XEMU_DISPLAY_SYNC_INFO_0_SK "Zapnuté: snímka pre RetroArch sa vykreslí hneď, ako si ju RetroArch vyžiada, medzi dvoma príkazmi hry. Vypnuté: čaká, kým renderer prejde zvyšok príkazov, ktoré hra už zaradila, často väčšinu ďalšej snímky, takže hotová snímka sa môže zobraziť neskoro."
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_SK "Vulkan: Vnútorná fronta (reštart)"
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_SK "Vypnuté: keď má GPU druhú frontu v rodine front RetroArchu, renderer na ňu odosiela svoju prácu, takže nečaká, kým RetroArch zobrazuje. Zapnuté: zdieľa vlastnú frontu RetroArchu, pre nástroje, ktoré zachytávajú snímku (RenderDoc) a nemusia zvládať dve fronty. Použije sa pri spustení obsahu."
 #define XEMU_VK_LOST_REPORT_LABEL_SK "Vulkan: Hlásenie o strate zariadenia (reštart)"
 #define XEMU_VK_LOST_REPORT_INFO_0_SK "Keď sa GPU stratí (VK_ERROR_DEVICE_LOST), zapíše system/xemu/xemu_device_lost.txt: volanie, ktoré zlyhalo, posledné odoslania a prácu, ktorú GPU robilo, keď sa stratilo. Renderer na to označuje v pamäti GPU každé vykresľovanie, mazanie, nahrávanie, konverziu a vykresľovací prechod (buffer markery AMD, checkpointy Nvidia) a pridá popis chyby od ovládača, ak ho má. Mierne spomaľuje vykresľovanie. Prevezme sa pri spustení obsahu."
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SK "Preskakovať neaktívne stupne textúr"
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SK "Textúry stupňov, ktoré pixelový shader hry vypol, sa neviažu. Naviazanie takej textúry môže emulátor prinútiť skopírovať textúru, ktorá sa prekrýva s niečím práve vykresleným, späť do pamäte hosťa a čakať na GPU, čo Carve robí takmer pri každom vykresľovaní (z približne 20-30 fps na 50-65 fps bez obmedzenia). Prejaví sa hneď."
-#define XEMU_FOG_CARRY_LABEL_SK NULL
-#define XEMU_FOG_CARRY_INFO_0_SK NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_SK "Kopírovať len vykreslené vrcholy"
-#define XEMU_VK_REMAP_RANGE_INFO_0_SK "Vulkan: atribúty vrcholov, ktoré GPU nedokáže čítať tak, ako sú, sa pri každom vykresľovaní prebalia do buffera. Zapnuté skopíruje a vyhradí miesto len pre vrcholy medzi najnižším a najvyšším indexom vykresľovania; vypnuté pre každý vrchol od prvého, ako doteraz. Driv3r stúpol z približne 22 na 52 fps. Prejaví sa hneď."
+#define XEMU_FOG_CARRY_LABEL_SK "Prenos hmly"
+#define XEMU_FOG_CARRY_INFO_0_SK "Hodnota hmly, ktorú vertex program zanechá, sa prenesie do ďalšieho kreslenia, ako na Xboxe. Potrebuje to len pár hier (farba tieňov v Blade II, hry FIFA a Madden); po každom kreslení spúšťa každý vertex program na CPU a v hrách s mnohými kresleniami (PGR) stojí rýchlosť. Auto ho zapne pre hry, o ktorých je známe, že ho potrebujú, Zapnuté pre každú hru. Prejaví sa hneď."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_SK "Posun o pol pixela"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_SK "Pri Mierke interného rozlíšenia nad 1x sa rohy plochých 2D primitív (UI, ponuky, celoobrazovkové obrázky a prechody), ktoré hra umiestnila na polovicu pixelu, posunú tak, aby ich okraje pokryli tie pixely, ktoré pokrývajú v 1x: žiadne tenké švy, medzery ani zdvojené čiary pri pruhoch, letterboxoch a obrázkoch zarovnaných s obrazovkou. Textúra ostáva, kde je. Zmena skompiluje nové shadery."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_SK "Natívne 2D vzorkovanie"
@@ -36093,6 +35412,50 @@ struct retro_core_option_v2_category option_cats_sk[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_sk[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_SK,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_SK,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_SK },
+            { "direct",     OPTION_VAL_DIRECT_SK },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_SK,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_SK,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_SK,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_SK,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_SK,
@@ -36117,6 +35480,7 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_SK },
+            { "udp",      OPTION_VAL_UDP_SK },
             { NULL, NULL },
         },
         "disabled"
@@ -36193,6 +35557,25 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_SK,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_SK,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_SK },
+            { "all",      OPTION_VAL_ALL_SK },
+            { "no_gpl",   OPTION_VAL_NO_GPL_SK },
+            { "no_dyn",   OPTION_VAL_NO_DYN_SK },
+            { "none",     OPTION_VAL_NONE_SK },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -36373,26 +35756,6 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_SK,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_SK,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -36538,75 +35901,13 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_SK,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_SK,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_SK,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_SK,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_SK,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_SK,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_SK,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_SK },
-            { "all",      OPTION_VAL_ALL_SK },
-            { "no_gpl",   OPTION_VAL_NO_GPL_SK },
-            { "no_dyn",   OPTION_VAL_NO_DYN_SK },
-            { "none",     OPTION_VAL_NONE_SK },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_SK,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_SK,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_SK },
-            { "frontend", OPTION_VAL_FRONTEND_SK },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_SK,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_SK,
+        XEMU_DISPLAY_SYNC_INFO_0_SK,
         NULL,
         "debug",
         {
@@ -36616,13 +35917,28 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_SK,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_SK,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_SK,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_SK,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_SK,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_SK,
         NULL,
         "debug",
         {
@@ -36647,22 +35963,6 @@ struct retro_core_option_v2_definition option_defs_sk[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_SK,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_SK,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -36941,6 +36241,14 @@ struct retro_core_options_v2 options_sk = {
 #define CATEGORY_CONTROLS_INFO_0_SR NULL
 #define CATEGORY_CHIHIRO_LABEL_SR NULL
 #define CATEGORY_CHIHIRO_INFO_0_SR NULL
+#define XEMU_CPU_CORE_LABEL_SR NULL
+#define XEMU_CPU_CORE_INFO_0_SR NULL
+#define OPTION_VAL_RECOMPILER_SR NULL
+#define OPTION_VAL_DIRECT_SR NULL
+#define XEMU_CPU_BOOST_LABEL_SR NULL
+#define XEMU_CPU_BOOST_INFO_0_SR NULL
+#define XEMU_HARD_FPU_LABEL_SR NULL
+#define XEMU_HARD_FPU_INFO_0_SR NULL
 #define XEMU_MEMORY_LABEL_SR NULL
 #define XEMU_MEMORY_INFO_0_SR NULL
 #define OPTION_VAL_64_SR NULL
@@ -36948,6 +36256,7 @@ struct retro_core_options_v2 options_sk = {
 #define XEMU_NETWORK_BACKEND_LABEL_SR NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_SR NULL
 #define OPTION_VAL_NAT_SR NULL
+#define OPTION_VAL_UDP_SR NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_SR NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_SR NULL
 #define XEMU_LANGUAGE_LABEL_SR NULL
@@ -36968,6 +36277,12 @@ struct retro_core_options_v2 options_sk = {
 #define XEMU_RENDERER_INFO_0_SR NULL
 #define OPTION_VAL_VULKAN_SR NULL
 #define OPTION_VAL_OPENGL_SR NULL
+#define XEMU_VK_FAST_PATHS_LABEL_SR NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_SR NULL
+#define OPTION_VAL_ALL_SR NULL
+#define OPTION_VAL_NO_GPL_SR NULL
+#define OPTION_VAL_NO_DYN_SR NULL
+#define OPTION_VAL_NONE_SR NULL
 #define XEMU_ASYNC_PIPELINES_LABEL_SR NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_SR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_SR NULL
@@ -37007,8 +36322,6 @@ struct retro_core_options_v2 options_sk = {
 #define XEMU_AUDIO_THREAD_INFO_0_SR NULL
 #define XEMU_USE_DSP_LABEL_SR NULL
 #define XEMU_USE_DSP_INFO_0_SR NULL
-#define XEMU_DSP_JIT_LABEL_SR NULL
-#define XEMU_DSP_JIT_INFO_0_SR NULL
 #define XEMU_HRTF_LABEL_SR NULL
 #define XEMU_HRTF_INFO_0_SR NULL
 #define XEMU_VP_WORKERS_LABEL_SR NULL
@@ -37029,28 +36342,14 @@ struct retro_core_options_v2 options_sk = {
 #define XEMU_PROF_PACING_INFO_0_SR NULL
 #define XEMU_PROF_HDD_LABEL_SR NULL
 #define XEMU_PROF_HDD_INFO_0_SR NULL
-#define XEMU_CPU_BOOST_LABEL_SR NULL
-#define XEMU_CPU_BOOST_INFO_0_SR NULL
-#define XEMU_HARD_FPU_LABEL_SR NULL
-#define XEMU_HARD_FPU_INFO_0_SR NULL
-#define XEMU_VK_FAST_PATHS_LABEL_SR NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_SR NULL
-#define OPTION_VAL_ALL_SR NULL
-#define OPTION_VAL_NO_GPL_SR NULL
-#define OPTION_VAL_NO_DYN_SR NULL
-#define OPTION_VAL_NONE_SR NULL
-#define XEMU_VK_RENDERER_QUEUE_LABEL_SR NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_SR NULL
-#define OPTION_VAL_OWN_SR NULL
-#define OPTION_VAL_FRONTEND_SR NULL
+#define XEMU_DISPLAY_SYNC_LABEL_SR NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_SR NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_SR NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_SR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_SR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_SR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SR NULL
 #define XEMU_FOG_CARRY_LABEL_SR NULL
 #define XEMU_FOG_CARRY_INFO_0_SR NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_SR NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_SR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_SR NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_SR NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_SR NULL
@@ -37147,6 +36446,50 @@ struct retro_core_option_v2_category option_cats_sr[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_sr[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_SR,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_SR,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_SR },
+            { "direct",     OPTION_VAL_DIRECT_SR },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_SR,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_SR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_SR,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_SR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_SR,
@@ -37171,6 +36514,7 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_SR },
+            { "udp",      OPTION_VAL_UDP_SR },
             { NULL, NULL },
         },
         "disabled"
@@ -37247,6 +36591,25 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_SR,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_SR,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_SR },
+            { "all",      OPTION_VAL_ALL_SR },
+            { "no_gpl",   OPTION_VAL_NO_GPL_SR },
+            { "no_dyn",   OPTION_VAL_NO_DYN_SR },
+            { "none",     OPTION_VAL_NONE_SR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -37427,26 +36790,6 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_SR,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_SR,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -37592,75 +36935,13 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_SR,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_SR,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_SR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_SR,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_SR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_SR,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_SR,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_SR },
-            { "all",      OPTION_VAL_ALL_SR },
-            { "no_gpl",   OPTION_VAL_NO_GPL_SR },
-            { "no_dyn",   OPTION_VAL_NO_DYN_SR },
-            { "none",     OPTION_VAL_NONE_SR },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_SR,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_SR,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_SR },
-            { "frontend", OPTION_VAL_FRONTEND_SR },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_SR,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_SR,
+        XEMU_DISPLAY_SYNC_INFO_0_SR,
         NULL,
         "debug",
         {
@@ -37670,13 +36951,28 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_SR,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_SR,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_SR,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_SR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_SR,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_SR,
         NULL,
         "debug",
         {
@@ -37701,22 +36997,6 @@ struct retro_core_option_v2_definition option_defs_sr[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_SR,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_SR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -37995,13 +37275,22 @@ struct retro_core_options_v2 options_sr = {
 #define CATEGORY_CONTROLS_INFO_0_SV "Vibration och spakarnas dödzon, per spelare."
 #define CATEGORY_CHIHIRO_LABEL_SV NULL
 #define CATEGORY_CHIHIRO_INFO_0_SV "Sega Chihiro-arkadspel: gratisspel, sikte i skjutspel och kraftåterkoppling i racingspel."
+#define XEMU_CPU_CORE_LABEL_SV "CPU-läge (omstart krävs)"
+#define XEMU_CPU_CORE_INFO_0_SV "Så här körs spelets x86-kod. ”Rekompilator” översätter den på alla värdsystem. ”Direkt x86” (experimentellt) kör spelets kod som instruktioner på x86-64-system, inklusive flyttal, med spelets minne mappat genom värdsystemets MMU; resten hanteras av rekompilatorn. Flyttalsberäkningarna görs då av processorn själv, vilket också gäller rekompilatorn när Hård FPU är av. Kräver Linux eller Windows 10 version 1803 eller senare; annars används rekompilatorn. Starta om RetroArch efter ändringen."
+#define OPTION_VAL_RECOMPILER_SV "Rekompilator"
+#define OPTION_VAL_DIRECT_SV "Direkt x86 (experimentellt)"
+#define XEMU_CPU_BOOST_LABEL_SV "CPU-boost (omstart)"
+#define XEMU_CPU_BOOST_INFO_0_SV "Snabbare kodvägar för gästprocessorn och ljudprocessorn: inbyggd SSE och en större hoppcache. Stäng av om ett spel inte fungerar som det ska. Inställningen läses in när innehållet startar."
+#define XEMU_HARD_FPU_LABEL_SV "Maskinvaru-FPU-emulering (omstart)"
+#define XEMU_HARD_FPU_INFO_0_SV "Använd värdens FPU för x87-emulering. Snabbare men kan ge små felaktigheter. Inställningen läses in när innehållet startar."
 #define XEMU_MEMORY_LABEL_SV "Systemminne (MB)"
 #define XEMU_MEMORY_INFO_0_SV "Mängden system-RAM i Xboxen. 64 MB är standard; 128 MB används av felsökningskonsoler. En Sega Chihiro har alltid 128 MB, oavsett vad som står här."
 #define OPTION_VAL_64_SV NULL
 #define OPTION_VAL_128_SV NULL
 #define XEMU_NETWORK_BACKEND_LABEL_SV "Nätverksbakände"
-#define XEMU_NETWORK_BACKEND_INFO_0_SV "Aktivera nätverksstöd för Xbox-spel med LAN- och System Link-funktioner. NAT-bakänden ger grundläggande anslutning."
+#define XEMU_NETWORK_BACKEND_INFO_0_SV "Aktivera nätverksstöd för Xbox-spel med LAN-/System Link-funktioner. NAT-motorn ger grundläggande anslutning, och port 2121 på datorn ger åtkomst till Xbox-gränssnittets FTP-server (anslut i aktivt läge till datorns lokala nätverksadress, till exempel ftp://xbox:xbox@192.168.1.10:2121/). UDP-tunnel aktiverar System Link-flerspelarläge som konfigureras i system/xemu/net.cfg (bind_addr, remote_addr)."
 #define OPTION_VAL_NAT_SV NULL
+#define OPTION_VAL_UDP_SV "UDP-tunnel"
 #define XEMU_SKIP_BOOT_ANIM_LABEL_SV "Hoppa över startanimering"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_SV "Hoppa över Xbox-startanimeringen."
 #define XEMU_LANGUAGE_LABEL_SV "Systemspråk"
@@ -38022,6 +37311,12 @@ struct retro_core_options_v2 options_sr = {
 #define XEMU_RENDERER_INFO_0_SV "Den renderare som används för den emulerade GPU:n. Vulkan är standard; OpenGL används när Vulkan inte fungerar korrekt med grafikdrivrutinen. Ändringen börjar gälla när RetroArch har startats om. Android använder alltid Vulkan och macOS alltid OpenGL."
 #define OPTION_VAL_VULKAN_SV NULL
 #define OPTION_VAL_OPENGL_SV NULL
+#define XEMU_VK_FAST_PATHS_LABEL_SV "Snabba Vulkan-kodvägar (omstart)"
+#define XEMU_VK_FAST_PATHS_INFO_0_SV "Det är för närvarande bara bekräftat att fungera på Nvidia-grafikkort och fungerar inte på AMD. Påverkar hastigheten för shaderkompilering i Vulkan. ”Alla” är snabbast men kan krascha vissa spel. ”Automatiskt” är Ingen på AMD-grafikkort och Alla på övriga."
+#define OPTION_VAL_ALL_SV "Alla"
+#define OPTION_VAL_NO_GPL_SV "Inga pipelinebibliotek"
+#define OPTION_VAL_NO_DYN_SV "Inga dynamiska tillstånd"
+#define OPTION_VAL_NONE_SV "Ingen"
 #define XEMU_ASYNC_PIPELINES_LABEL_SV "Asynkrona pipelines (Vulkan)"
 #define XEMU_ASYNC_PIPELINES_INFO_0_SV "Ritningar vars skuggare eller pipelines fortfarande kompileras hoppas över i stället för att invänta dem. Det minskar de flesta hack vid första körningen, men objekt visas något senare. Vid första spelstarten kan något som bara ritas en gång saknas eller se fel ut; vid nästa start används redan kompilerade delar direkt. Kräver pipelinebiblioteken för Vulkan Fast Paths."
 #define XEMU_VIDEO_ASPECT_LABEL_SV "Systemets bildförhållande (starta om)"
@@ -38031,8 +37326,8 @@ struct retro_core_options_v2 options_sr = {
 #define OPTION_VAL_LETTERBOX_SV "Brevlådeformat"
 #define XEMU_ASPECT_RATIO_LABEL_SV "Kärnspecifikt bildformat"
 #define XEMU_ASPECT_RATIO_INFO_0_SV "Bildformatet. Låt helst Automatiskt vara valt. Då följer inställningen spelet. 16:9 används om konsolen är inställd på bredbild (Systemets bildförhållande eller instrumentpanelen) och spelet renderas i 16:9. Detsamma gäller när en bredbildskorrigering (Widescreen eller 16-9 i namnet) är aktiverad. Annars används 4:3, även på Chihiro. 16:9 sträcker ut ett 4:3-spel till bredbild."
-#define XEMU_OVERSCAN_CROP_LABEL_SV "Beskär vertikal överskanning"
-#define XEMU_OVERSCAN_CROP_INFO_0_SV NULL
+#define XEMU_OVERSCAN_CROP_LABEL_SV "Beskär Overscan"
+#define XEMU_OVERSCAN_CROP_INFO_0_SV "Vissa spel ritar en bild med 448 linjer inom Xbox-konsolens 480 linjer, med svarta fält upptill och nedtill. Några spel har även en smalare bild med fält på sidorna. Auto beskär fälten i spel som finns på kärnans lista och sträcker ut resten till hela bildrutan utan att ändra bildförhållandet."
 #define XEMU_SURFACE_SCALE_LABEL_SV "Intern upplösningsskala (starta om)"
 #define XEMU_SURFACE_SCALE_INFO_0_SV "Skalar den interna renderingsupplösningen. Högre värden förbättrar kvaliteten men minskar prestandan."
 #define OPTION_VAL_1_SV NULL
@@ -38061,8 +37356,6 @@ struct retro_core_options_v2 options_sr = {
 #define XEMU_AUDIO_THREAD_INFO_0_SV "Lämnar ljudet till RetroArchs ljudtråd medan APU:n mixar det, som i den fristående versionen, i stället för en bildrutas ljud per bildruta: ljudet fortsätter medan bildrutorna stannar, till exempel medan shaders kompileras. RetroArch-byggen från före november 2026 gör menyerna långsammare med detta när Menybildfrekvens (Bildrutebegränsning) är Bildskärmsfrekvens; ställ där in den på Innehållsfrekvens."
 #define XEMU_USE_DSP_LABEL_SV "Emulering av APU-DSP"
 #define XEMU_USE_DSP_INFO_0_SV "Emulerar ljudprocessorns digitala signalprocessor, som återger spelens effekter, efterklang och mycket av musiken: utan den låter ljudet platt. Träder i kraft omedelbart."
-#define XEMU_DSP_JIT_LABEL_SV "DSP-JIT"
-#define XEMU_DSP_JIT_INFO_0_SV "Kör programmen för APU-DSP-emulering som kompilerad kod i stället för att tolka dem: snabbare, som den fristående versionens DSP-JIT. Har bara effekt när APU-DSP-emulering är aktiverad. Träder i kraft omedelbart."
 #define XEMU_HRTF_LABEL_SV NULL
 #define XEMU_HRTF_INFO_0_SV "Placerar 3D-röster i spel som använder dem med huvudrelaterade överföringsfunktioner, som på konsolen, för hörlurar och stereohögtalare."
 #define XEMU_VP_WORKERS_LABEL_SV "Trådar för röstprocessor (starta om)"
@@ -38083,28 +37376,14 @@ struct retro_core_options_v2 options_sr = {
 #define XEMU_PROF_PACING_INFO_0_SV "När profileraren är aktiverad registrerar kärnan tidpunkten för varje bildruta som spelet växlar till och varje bildruta som skickas till RetroArch, hur många nya spelbildrutor som visades, när körningen började samt hur länge den väntade på spelet och renderaren. Profilfilen innehåller histogram över intervallen, de längsta intervallen och varje bildruta. Läs av när profileraren startar."
 #define XEMU_PROF_HDD_LABEL_SV "Profilerare: spelcache på disk"
 #define XEMU_PROF_HDD_INFO_0_SV "I slutet av profilfilen anges vad spelet gjorde med cachepartitionerna X, Y och Z under körningen, i MB för varje partition: läst, läst från en cacheavbildning som inte innehåller något (aldrig skrivits till, till exempel när spelet inte hittar tidigare cache), skrivet och nollställt."
-#define XEMU_CPU_BOOST_LABEL_SV "CPU-boost (omstart)"
-#define XEMU_CPU_BOOST_INFO_0_SV "Snabbare kodvägar för gästprocessorn och ljudprocessorn: inbyggd SSE och en större hoppcache. Stäng av om ett spel inte fungerar som det ska. Inställningen läses in när innehållet startar."
-#define XEMU_HARD_FPU_LABEL_SV "Maskinvaru-FPU-emulering (omstart)"
-#define XEMU_HARD_FPU_INFO_0_SV "Använd värdens FPU för x87-emulering. Snabbare men kan ge små felaktigheter. Inställningen läses in när innehållet startar."
-#define XEMU_VK_FAST_PATHS_LABEL_SV "Snabba Vulkan-kodvägar (omstart)"
-#define XEMU_VK_FAST_PATHS_INFO_0_SV "Det är för närvarande bara bekräftat att fungera på Nvidia-grafikkort och fungerar inte på AMD. Påverkar hastigheten för shaderkompilering i Vulkan. ”Alla” är snabbast men kan krascha vissa spel. ”Automatiskt” är Ingen på AMD-grafikkort och Alla på övriga."
-#define OPTION_VAL_ALL_SV "Alla"
-#define OPTION_VAL_NO_GPL_SV "Inga pipelinebibliotek"
-#define OPTION_VAL_NO_DYN_SV "Inga dynamiska tillstånd"
-#define OPTION_VAL_NONE_SV "Ingen"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_SV "Vulkan: renderarkö (starta om)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_SV "Här skickar renderaren sitt GPU-arbete om GPU:n har en andra kö i RetroArchs köfamilj. ”Egen” använder den andra kön, så renderaren behöver inte vänta medan RetroArch visar bilden. ”RetroArchs” delar RetroArchs kö, vilket passar verktyg som fångar en bildruta (RenderDoc) och kanske inte hanterar två köer. Gäller från nästa start av innehållet."
-#define OPTION_VAL_OWN_SV "Egen"
-#define OPTION_VAL_FRONTEND_SV "RetroArchs"
+#define XEMU_DISPLAY_SYNC_LABEL_SV "Visa mellan kommandon"
+#define XEMU_DISPLAY_SYNC_INFO_0_SV "På: RetroArchs bildruta ritas så fort RetroArch begär den, mellan två av spelets kommandon. Av: väntar tills renderaren har hanterat resten av de kommandon som spelet redan har lagt i kö, ofta nästan hela nästa bildruta. Då kan den färdiga bilden visas med fördröjning."
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_SV "Vulkan: intern kö (omstart krävs)"
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_SV "Av: om grafikkortet har en andra kö i RetroArchs köfamilj skickar renderaren sitt arbete dit, så att den inte behöver vänta medan RetroArch visar bilden. På: arbetet delar RetroArchs egen kö. Använd detta med verktyg som fångar bildrutor (RenderDoc) och kanske inte hanterar två köer. Börjar gälla när innehållet startas."
 #define XEMU_VK_LOST_REPORT_LABEL_SV "Vulkan: rapport vid enhetsbortfall (starta om)"
 #define XEMU_VK_LOST_REPORT_INFO_0_SV "När GPU:n förloras (VK_ERROR_DEVICE_LOST) skrivs system/xemu/xemu_device_lost.txt med anropet som misslyckades, de senaste inskickade jobben och GPU-arbetet vid felet. Renderaren märker upp varje ritning, rensning, uppladdning, konvertering och renderingspass i GPU-minnet (AMD-buffertmarkörer, Nvidia-kontrollpunkter) och lägger till drivrutinens felbeskrivning om en sådan finns. Gör renderingen något långsammare. Aktiveras när innehållet startar."
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_SV "Hoppa över inaktiva texturstege"
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_SV "Texturer för steg som spelets pixel-skuggare har stängt av binds inte. En bindning kan få emulatorn att kopiera en textur som överlappar något som just ritats tillbaka till gästminnet och vänta på GPU:n. Carve gör detta vid nästan varje ritning (från cirka 20–30 till 50–65 bilder/s utan bildrutebegränsning). Börjar gälla direkt."
-#define XEMU_FOG_CARRY_LABEL_SV NULL
-#define XEMU_FOG_CARRY_INFO_0_SV NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_SV "Kopiera endast ritade hörn"
-#define XEMU_VK_REMAP_RANGE_INFO_0_SV "Vulkan: vertexattribut som GPU:n inte kan läsa direkt packas om i en buffert för varje ritning. På kopieras endast vertexarna mellan ritningens lägsta och högsta index, med utrymme för dem; av kopieras alla vertexar från början, som tidigare. Driv3r gick från cirka 22 till 52 bilder/s. Börjar gälla direkt."
+#define XEMU_FOG_CARRY_LABEL_SV "Överföring av dimma"
+#define XEMU_FOG_CARRY_INFO_0_SV "Dimvärdet som ett vertexprogram lämnar efter sig förs vidare till nästa ritning, som på Xbox. Bara ett fåtal spel behöver detta (skuggfärgen i Blade II samt FIFA- och Madden-spelen). Varje vertexprogram körs då på processorn efter varje ritning, vilket sänker hastigheten i spel med många ritningar (PGR). Auto aktiverar det för spel som behöver funktionen; På aktiverar det för alla spel. Börjar gälla direkt."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_SV "Halvpixelförskjutning"
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_SV "Om den interna upplösningsskalan är högre än 1x flyttas hörnen på platta 2D-element (gränssnitt, menyer, helskärmsbilder och pass) som spelet placerat på en halv pixel, så att kanterna täcker samma pixlar som vid 1x. Det förhindrar tunna sömmar, glipor och dubbla linjer vid svarta kanter och skärmanpassade bilder. Texturen ligger kvar på samma plats. Om värdet ändras kompileras nya skuggare."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_SV "Ursprunglig 2D-sampling"
@@ -38201,6 +37480,50 @@ struct retro_core_option_v2_category option_cats_sv[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_sv[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_SV,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_SV,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_SV },
+            { "direct",     OPTION_VAL_DIRECT_SV },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_SV,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_SV,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_SV,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_SV,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_SV,
@@ -38225,6 +37548,7 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_SV },
+            { "udp",      OPTION_VAL_UDP_SV },
             { NULL, NULL },
         },
         "disabled"
@@ -38301,6 +37625,25 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_SV,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_SV,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_SV },
+            { "all",      OPTION_VAL_ALL_SV },
+            { "no_gpl",   OPTION_VAL_NO_GPL_SV },
+            { "no_dyn",   OPTION_VAL_NO_DYN_SV },
+            { "none",     OPTION_VAL_NONE_SV },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -38481,26 +37824,6 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_SV,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_SV,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -38646,75 +37969,13 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_SV,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_SV,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_SV,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_SV,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_SV,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_SV,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_SV,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_SV },
-            { "all",      OPTION_VAL_ALL_SV },
-            { "no_gpl",   OPTION_VAL_NO_GPL_SV },
-            { "no_dyn",   OPTION_VAL_NO_DYN_SV },
-            { "none",     OPTION_VAL_NONE_SV },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_SV,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_SV,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_SV },
-            { "frontend", OPTION_VAL_FRONTEND_SV },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_SV,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_SV,
+        XEMU_DISPLAY_SYNC_INFO_0_SV,
         NULL,
         "debug",
         {
@@ -38724,13 +37985,28 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_SV,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_SV,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_SV,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_SV,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_SV,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_SV,
         NULL,
         "debug",
         {
@@ -38755,22 +38031,6 @@ struct retro_core_option_v2_definition option_defs_sv[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_SV,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_SV,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -39049,6 +38309,14 @@ struct retro_core_options_v2 options_sv = {
 #define CATEGORY_CONTROLS_INFO_0_TH NULL
 #define CATEGORY_CHIHIRO_LABEL_TH NULL
 #define CATEGORY_CHIHIRO_INFO_0_TH NULL
+#define XEMU_CPU_CORE_LABEL_TH NULL
+#define XEMU_CPU_CORE_INFO_0_TH NULL
+#define OPTION_VAL_RECOMPILER_TH NULL
+#define OPTION_VAL_DIRECT_TH NULL
+#define XEMU_CPU_BOOST_LABEL_TH NULL
+#define XEMU_CPU_BOOST_INFO_0_TH NULL
+#define XEMU_HARD_FPU_LABEL_TH NULL
+#define XEMU_HARD_FPU_INFO_0_TH NULL
 #define XEMU_MEMORY_LABEL_TH NULL
 #define XEMU_MEMORY_INFO_0_TH NULL
 #define OPTION_VAL_64_TH NULL
@@ -39056,6 +38324,7 @@ struct retro_core_options_v2 options_sv = {
 #define XEMU_NETWORK_BACKEND_LABEL_TH NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_TH NULL
 #define OPTION_VAL_NAT_TH NULL
+#define OPTION_VAL_UDP_TH NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_TH NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_TH NULL
 #define XEMU_LANGUAGE_LABEL_TH NULL
@@ -39076,6 +38345,12 @@ struct retro_core_options_v2 options_sv = {
 #define XEMU_RENDERER_INFO_0_TH NULL
 #define OPTION_VAL_VULKAN_TH NULL
 #define OPTION_VAL_OPENGL_TH NULL
+#define XEMU_VK_FAST_PATHS_LABEL_TH NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_TH NULL
+#define OPTION_VAL_ALL_TH "ทั้งหมด"
+#define OPTION_VAL_NO_GPL_TH NULL
+#define OPTION_VAL_NO_DYN_TH NULL
+#define OPTION_VAL_NONE_TH "ไม่แชร์อินพุต"
 #define XEMU_ASYNC_PIPELINES_LABEL_TH NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_TH NULL
 #define XEMU_VIDEO_ASPECT_LABEL_TH NULL
@@ -39085,7 +38360,7 @@ struct retro_core_options_v2 options_sv = {
 #define OPTION_VAL_LETTERBOX_TH NULL
 #define XEMU_ASPECT_RATIO_LABEL_TH "อัตราส่วนภาพของคอร์"
 #define XEMU_ASPECT_RATIO_INFO_0_TH NULL
-#define XEMU_OVERSCAN_CROP_LABEL_TH "ครอบตัดส่วนที่เกินขอบจอในแนวตั้ง"
+#define XEMU_OVERSCAN_CROP_LABEL_TH "ตัดขอบภาพ"
 #define XEMU_OVERSCAN_CROP_INFO_0_TH NULL
 #define XEMU_SURFACE_SCALE_LABEL_TH NULL
 #define XEMU_SURFACE_SCALE_INFO_0_TH NULL
@@ -39115,8 +38390,6 @@ struct retro_core_options_v2 options_sv = {
 #define XEMU_AUDIO_THREAD_INFO_0_TH NULL
 #define XEMU_USE_DSP_LABEL_TH NULL
 #define XEMU_USE_DSP_INFO_0_TH NULL
-#define XEMU_DSP_JIT_LABEL_TH NULL
-#define XEMU_DSP_JIT_INFO_0_TH NULL
 #define XEMU_HRTF_LABEL_TH NULL
 #define XEMU_HRTF_INFO_0_TH NULL
 #define XEMU_VP_WORKERS_LABEL_TH NULL
@@ -39137,28 +38410,14 @@ struct retro_core_options_v2 options_sv = {
 #define XEMU_PROF_PACING_INFO_0_TH NULL
 #define XEMU_PROF_HDD_LABEL_TH NULL
 #define XEMU_PROF_HDD_INFO_0_TH NULL
-#define XEMU_CPU_BOOST_LABEL_TH NULL
-#define XEMU_CPU_BOOST_INFO_0_TH NULL
-#define XEMU_HARD_FPU_LABEL_TH NULL
-#define XEMU_HARD_FPU_INFO_0_TH NULL
-#define XEMU_VK_FAST_PATHS_LABEL_TH NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_TH NULL
-#define OPTION_VAL_ALL_TH "ทั้งหมด"
-#define OPTION_VAL_NO_GPL_TH NULL
-#define OPTION_VAL_NO_DYN_TH NULL
-#define OPTION_VAL_NONE_TH "ไม่แชร์อินพุต"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_TH NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_TH NULL
-#define OPTION_VAL_OWN_TH NULL
-#define OPTION_VAL_FRONTEND_TH NULL
+#define XEMU_DISPLAY_SYNC_LABEL_TH NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_TH NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_TH NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_TH NULL
 #define XEMU_VK_LOST_REPORT_LABEL_TH NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_TH NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_TH NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TH NULL
 #define XEMU_FOG_CARRY_LABEL_TH NULL
 #define XEMU_FOG_CARRY_INFO_0_TH NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_TH NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_TH NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_TH NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_TH NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_TH NULL
@@ -39255,6 +38514,50 @@ struct retro_core_option_v2_category option_cats_th[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_th[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_TH,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_TH,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_TH },
+            { "direct",     OPTION_VAL_DIRECT_TH },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_TH,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_TH,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_TH,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_TH,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_TH,
@@ -39279,6 +38582,7 @@ struct retro_core_option_v2_definition option_defs_th[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_TH },
+            { "udp",      OPTION_VAL_UDP_TH },
             { NULL, NULL },
         },
         "disabled"
@@ -39355,6 +38659,25 @@ struct retro_core_option_v2_definition option_defs_th[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_TH,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_TH,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_TH },
+            { "all",      OPTION_VAL_ALL_TH },
+            { "no_gpl",   OPTION_VAL_NO_GPL_TH },
+            { "no_dyn",   OPTION_VAL_NO_DYN_TH },
+            { "none",     OPTION_VAL_NONE_TH },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -39535,26 +38858,6 @@ struct retro_core_option_v2_definition option_defs_th[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_TH,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_TH,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -39700,75 +39003,13 @@ struct retro_core_option_v2_definition option_defs_th[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_TH,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_TH,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_TH,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_TH,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_TH,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_TH,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_TH,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_TH },
-            { "all",      OPTION_VAL_ALL_TH },
-            { "no_gpl",   OPTION_VAL_NO_GPL_TH },
-            { "no_dyn",   OPTION_VAL_NO_DYN_TH },
-            { "none",     OPTION_VAL_NONE_TH },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_TH,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_TH,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_TH },
-            { "frontend", OPTION_VAL_FRONTEND_TH },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_TH,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_TH,
+        XEMU_DISPLAY_SYNC_INFO_0_TH,
         NULL,
         "debug",
         {
@@ -39778,13 +39019,28 @@ struct retro_core_option_v2_definition option_defs_th[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_TH,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_TH,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_TH,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_TH,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_TH,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_TH,
         NULL,
         "debug",
         {
@@ -39809,22 +39065,6 @@ struct retro_core_option_v2_definition option_defs_th[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_TH,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_TH,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -40103,6 +39343,14 @@ struct retro_core_options_v2 options_th = {
 #define CATEGORY_CONTROLS_INFO_0_TR NULL
 #define CATEGORY_CHIHIRO_LABEL_TR NULL
 #define CATEGORY_CHIHIRO_INFO_0_TR NULL
+#define XEMU_CPU_CORE_LABEL_TR NULL
+#define XEMU_CPU_CORE_INFO_0_TR NULL
+#define OPTION_VAL_RECOMPILER_TR NULL
+#define OPTION_VAL_DIRECT_TR NULL
+#define XEMU_CPU_BOOST_LABEL_TR NULL
+#define XEMU_CPU_BOOST_INFO_0_TR NULL
+#define XEMU_HARD_FPU_LABEL_TR NULL
+#define XEMU_HARD_FPU_INFO_0_TR NULL
 #define XEMU_MEMORY_LABEL_TR NULL
 #define XEMU_MEMORY_INFO_0_TR NULL
 #define OPTION_VAL_64_TR NULL
@@ -40110,6 +39358,7 @@ struct retro_core_options_v2 options_th = {
 #define XEMU_NETWORK_BACKEND_LABEL_TR NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_TR NULL
 #define OPTION_VAL_NAT_TR NULL
+#define OPTION_VAL_UDP_TR NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_TR NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_TR NULL
 #define XEMU_LANGUAGE_LABEL_TR NULL
@@ -40130,6 +39379,12 @@ struct retro_core_options_v2 options_th = {
 #define XEMU_RENDERER_INFO_0_TR NULL
 #define OPTION_VAL_VULKAN_TR NULL
 #define OPTION_VAL_OPENGL_TR NULL
+#define XEMU_VK_FAST_PATHS_LABEL_TR NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_TR NULL
+#define OPTION_VAL_ALL_TR "Tümü"
+#define OPTION_VAL_NO_GPL_TR NULL
+#define OPTION_VAL_NO_DYN_TR NULL
+#define OPTION_VAL_NONE_TR "Yok"
 #define XEMU_ASYNC_PIPELINES_LABEL_TR NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_TR NULL
 #define XEMU_VIDEO_ASPECT_LABEL_TR NULL
@@ -40139,7 +39394,7 @@ struct retro_core_options_v2 options_th = {
 #define OPTION_VAL_LETTERBOX_TR NULL
 #define XEMU_ASPECT_RATIO_LABEL_TR "Çekirdek En Boy Oranı"
 #define XEMU_ASPECT_RATIO_INFO_0_TR NULL
-#define XEMU_OVERSCAN_CROP_LABEL_TR "Dikey Aşırı Taramayı Kırp"
+#define XEMU_OVERSCAN_CROP_LABEL_TR "Aşırı Taramayı Kırp"
 #define XEMU_OVERSCAN_CROP_INFO_0_TR NULL
 #define XEMU_SURFACE_SCALE_LABEL_TR NULL
 #define XEMU_SURFACE_SCALE_INFO_0_TR NULL
@@ -40169,8 +39424,6 @@ struct retro_core_options_v2 options_th = {
 #define XEMU_AUDIO_THREAD_INFO_0_TR NULL
 #define XEMU_USE_DSP_LABEL_TR NULL
 #define XEMU_USE_DSP_INFO_0_TR NULL
-#define XEMU_DSP_JIT_LABEL_TR NULL
-#define XEMU_DSP_JIT_INFO_0_TR NULL
 #define XEMU_HRTF_LABEL_TR NULL
 #define XEMU_HRTF_INFO_0_TR NULL
 #define XEMU_VP_WORKERS_LABEL_TR NULL
@@ -40191,28 +39444,14 @@ struct retro_core_options_v2 options_th = {
 #define XEMU_PROF_PACING_INFO_0_TR NULL
 #define XEMU_PROF_HDD_LABEL_TR NULL
 #define XEMU_PROF_HDD_INFO_0_TR NULL
-#define XEMU_CPU_BOOST_LABEL_TR NULL
-#define XEMU_CPU_BOOST_INFO_0_TR NULL
-#define XEMU_HARD_FPU_LABEL_TR NULL
-#define XEMU_HARD_FPU_INFO_0_TR NULL
-#define XEMU_VK_FAST_PATHS_LABEL_TR NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_TR NULL
-#define OPTION_VAL_ALL_TR "Tümü"
-#define OPTION_VAL_NO_GPL_TR NULL
-#define OPTION_VAL_NO_DYN_TR NULL
-#define OPTION_VAL_NONE_TR "Yok"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_TR NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_TR NULL
-#define OPTION_VAL_OWN_TR NULL
-#define OPTION_VAL_FRONTEND_TR NULL
+#define XEMU_DISPLAY_SYNC_LABEL_TR NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_TR NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_TR NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_TR NULL
 #define XEMU_VK_LOST_REPORT_LABEL_TR NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_TR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_TR NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TR NULL
 #define XEMU_FOG_CARRY_LABEL_TR NULL
 #define XEMU_FOG_CARRY_INFO_0_TR NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_TR NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_TR NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_TR NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_TR NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_TR NULL
@@ -40309,6 +39548,50 @@ struct retro_core_option_v2_category option_cats_tr[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_tr[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_TR,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_TR,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_TR },
+            { "direct",     OPTION_VAL_DIRECT_TR },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_TR,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_TR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_TR,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_TR,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_TR,
@@ -40333,6 +39616,7 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_TR },
+            { "udp",      OPTION_VAL_UDP_TR },
             { NULL, NULL },
         },
         "disabled"
@@ -40409,6 +39693,25 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_TR,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_TR,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_TR },
+            { "all",      OPTION_VAL_ALL_TR },
+            { "no_gpl",   OPTION_VAL_NO_GPL_TR },
+            { "no_dyn",   OPTION_VAL_NO_DYN_TR },
+            { "none",     OPTION_VAL_NONE_TR },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -40589,26 +39892,6 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_TR,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_TR,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -40754,75 +40037,13 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_TR,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_TR,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_TR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_TR,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_TR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_TR,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_TR,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_TR },
-            { "all",      OPTION_VAL_ALL_TR },
-            { "no_gpl",   OPTION_VAL_NO_GPL_TR },
-            { "no_dyn",   OPTION_VAL_NO_DYN_TR },
-            { "none",     OPTION_VAL_NONE_TR },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_TR,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_TR,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_TR },
-            { "frontend", OPTION_VAL_FRONTEND_TR },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_TR,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_TR,
+        XEMU_DISPLAY_SYNC_INFO_0_TR,
         NULL,
         "debug",
         {
@@ -40832,13 +40053,28 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_TR,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_TR,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_TR,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_TR,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_TR,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_TR,
         NULL,
         "debug",
         {
@@ -40863,22 +40099,6 @@ struct retro_core_option_v2_definition option_defs_tr[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_TR,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_TR,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -41157,6 +40377,14 @@ struct retro_core_options_v2 options_tr = {
 #define CATEGORY_CONTROLS_INFO_0_TT NULL
 #define CATEGORY_CHIHIRO_LABEL_TT NULL
 #define CATEGORY_CHIHIRO_INFO_0_TT NULL
+#define XEMU_CPU_CORE_LABEL_TT NULL
+#define XEMU_CPU_CORE_INFO_0_TT NULL
+#define OPTION_VAL_RECOMPILER_TT NULL
+#define OPTION_VAL_DIRECT_TT NULL
+#define XEMU_CPU_BOOST_LABEL_TT NULL
+#define XEMU_CPU_BOOST_INFO_0_TT NULL
+#define XEMU_HARD_FPU_LABEL_TT NULL
+#define XEMU_HARD_FPU_INFO_0_TT NULL
 #define XEMU_MEMORY_LABEL_TT NULL
 #define XEMU_MEMORY_INFO_0_TT NULL
 #define OPTION_VAL_64_TT NULL
@@ -41164,6 +40392,7 @@ struct retro_core_options_v2 options_tr = {
 #define XEMU_NETWORK_BACKEND_LABEL_TT NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_TT NULL
 #define OPTION_VAL_NAT_TT NULL
+#define OPTION_VAL_UDP_TT NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_TT NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_TT NULL
 #define XEMU_LANGUAGE_LABEL_TT NULL
@@ -41184,6 +40413,12 @@ struct retro_core_options_v2 options_tr = {
 #define XEMU_RENDERER_INFO_0_TT NULL
 #define OPTION_VAL_VULKAN_TT NULL
 #define OPTION_VAL_OPENGL_TT NULL
+#define XEMU_VK_FAST_PATHS_LABEL_TT NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_TT NULL
+#define OPTION_VAL_ALL_TT "Барлык"
+#define OPTION_VAL_NO_GPL_TT NULL
+#define OPTION_VAL_NO_DYN_TT NULL
+#define OPTION_VAL_NONE_TT NULL
 #define XEMU_ASYNC_PIPELINES_LABEL_TT NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_TT NULL
 #define XEMU_VIDEO_ASPECT_LABEL_TT NULL
@@ -41223,8 +40458,6 @@ struct retro_core_options_v2 options_tr = {
 #define XEMU_AUDIO_THREAD_INFO_0_TT NULL
 #define XEMU_USE_DSP_LABEL_TT NULL
 #define XEMU_USE_DSP_INFO_0_TT NULL
-#define XEMU_DSP_JIT_LABEL_TT NULL
-#define XEMU_DSP_JIT_INFO_0_TT NULL
 #define XEMU_HRTF_LABEL_TT NULL
 #define XEMU_HRTF_INFO_0_TT NULL
 #define XEMU_VP_WORKERS_LABEL_TT NULL
@@ -41245,28 +40478,14 @@ struct retro_core_options_v2 options_tr = {
 #define XEMU_PROF_PACING_INFO_0_TT NULL
 #define XEMU_PROF_HDD_LABEL_TT NULL
 #define XEMU_PROF_HDD_INFO_0_TT NULL
-#define XEMU_CPU_BOOST_LABEL_TT NULL
-#define XEMU_CPU_BOOST_INFO_0_TT NULL
-#define XEMU_HARD_FPU_LABEL_TT NULL
-#define XEMU_HARD_FPU_INFO_0_TT NULL
-#define XEMU_VK_FAST_PATHS_LABEL_TT NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_TT NULL
-#define OPTION_VAL_ALL_TT "Барлык"
-#define OPTION_VAL_NO_GPL_TT NULL
-#define OPTION_VAL_NO_DYN_TT NULL
-#define OPTION_VAL_NONE_TT NULL
-#define XEMU_VK_RENDERER_QUEUE_LABEL_TT NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_TT NULL
-#define OPTION_VAL_OWN_TT NULL
-#define OPTION_VAL_FRONTEND_TT NULL
+#define XEMU_DISPLAY_SYNC_LABEL_TT NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_TT NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_TT NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_TT NULL
 #define XEMU_VK_LOST_REPORT_LABEL_TT NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_TT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_TT NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_TT NULL
 #define XEMU_FOG_CARRY_LABEL_TT NULL
 #define XEMU_FOG_CARRY_INFO_0_TT NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_TT NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_TT NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_TT NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_TT NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_TT NULL
@@ -41363,6 +40582,50 @@ struct retro_core_option_v2_category option_cats_tt[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_tt[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_TT,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_TT,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_TT },
+            { "direct",     OPTION_VAL_DIRECT_TT },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_TT,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_TT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_TT,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_TT,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_TT,
@@ -41387,6 +40650,7 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_TT },
+            { "udp",      OPTION_VAL_UDP_TT },
             { NULL, NULL },
         },
         "disabled"
@@ -41463,6 +40727,25 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_TT,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_TT,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_TT },
+            { "all",      OPTION_VAL_ALL_TT },
+            { "no_gpl",   OPTION_VAL_NO_GPL_TT },
+            { "no_dyn",   OPTION_VAL_NO_DYN_TT },
+            { "none",     OPTION_VAL_NONE_TT },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -41643,26 +40926,6 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_TT,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_TT,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -41808,75 +41071,13 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_TT,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_TT,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_TT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_TT,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_TT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_TT,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_TT,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_TT },
-            { "all",      OPTION_VAL_ALL_TT },
-            { "no_gpl",   OPTION_VAL_NO_GPL_TT },
-            { "no_dyn",   OPTION_VAL_NO_DYN_TT },
-            { "none",     OPTION_VAL_NONE_TT },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_TT,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_TT,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_TT },
-            { "frontend", OPTION_VAL_FRONTEND_TT },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_TT,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_TT,
+        XEMU_DISPLAY_SYNC_INFO_0_TT,
         NULL,
         "debug",
         {
@@ -41886,13 +41087,28 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_TT,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_TT,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_TT,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_TT,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_TT,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_TT,
         NULL,
         "debug",
         {
@@ -41917,22 +41133,6 @@ struct retro_core_option_v2_definition option_defs_tt[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_TT,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_TT,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -42211,6 +41411,14 @@ struct retro_core_options_v2 options_tt = {
 #define CATEGORY_CONTROLS_INFO_0_UK NULL
 #define CATEGORY_CHIHIRO_LABEL_UK NULL
 #define CATEGORY_CHIHIRO_INFO_0_UK NULL
+#define XEMU_CPU_CORE_LABEL_UK NULL
+#define XEMU_CPU_CORE_INFO_0_UK NULL
+#define OPTION_VAL_RECOMPILER_UK NULL
+#define OPTION_VAL_DIRECT_UK NULL
+#define XEMU_CPU_BOOST_LABEL_UK NULL
+#define XEMU_CPU_BOOST_INFO_0_UK NULL
+#define XEMU_HARD_FPU_LABEL_UK NULL
+#define XEMU_HARD_FPU_INFO_0_UK NULL
 #define XEMU_MEMORY_LABEL_UK NULL
 #define XEMU_MEMORY_INFO_0_UK NULL
 #define OPTION_VAL_64_UK "64 МБ"
@@ -42218,6 +41426,7 @@ struct retro_core_options_v2 options_tt = {
 #define XEMU_NETWORK_BACKEND_LABEL_UK NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_UK NULL
 #define OPTION_VAL_NAT_UK NULL
+#define OPTION_VAL_UDP_UK NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_UK NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_UK NULL
 #define XEMU_LANGUAGE_LABEL_UK NULL
@@ -42238,6 +41447,12 @@ struct retro_core_options_v2 options_tt = {
 #define XEMU_RENDERER_INFO_0_UK NULL
 #define OPTION_VAL_VULKAN_UK NULL
 #define OPTION_VAL_OPENGL_UK NULL
+#define XEMU_VK_FAST_PATHS_LABEL_UK NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_UK NULL
+#define OPTION_VAL_ALL_UK "Усі"
+#define OPTION_VAL_NO_GPL_UK NULL
+#define OPTION_VAL_NO_DYN_UK NULL
+#define OPTION_VAL_NONE_UK "Немає"
 #define XEMU_ASYNC_PIPELINES_LABEL_UK NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_UK NULL
 #define XEMU_VIDEO_ASPECT_LABEL_UK NULL
@@ -42247,7 +41462,7 @@ struct retro_core_options_v2 options_tt = {
 #define OPTION_VAL_LETTERBOX_UK NULL
 #define XEMU_ASPECT_RATIO_LABEL_UK "Співвідношення сторін ядра"
 #define XEMU_ASPECT_RATIO_INFO_0_UK NULL
-#define XEMU_OVERSCAN_CROP_LABEL_UK "Обрізати вертикальний обхід"
+#define XEMU_OVERSCAN_CROP_LABEL_UK "Обрізати змію"
 #define XEMU_OVERSCAN_CROP_INFO_0_UK NULL
 #define XEMU_SURFACE_SCALE_LABEL_UK NULL
 #define XEMU_SURFACE_SCALE_INFO_0_UK NULL
@@ -42277,8 +41492,6 @@ struct retro_core_options_v2 options_tt = {
 #define XEMU_AUDIO_THREAD_INFO_0_UK NULL
 #define XEMU_USE_DSP_LABEL_UK NULL
 #define XEMU_USE_DSP_INFO_0_UK NULL
-#define XEMU_DSP_JIT_LABEL_UK NULL
-#define XEMU_DSP_JIT_INFO_0_UK NULL
 #define XEMU_HRTF_LABEL_UK NULL
 #define XEMU_HRTF_INFO_0_UK NULL
 #define XEMU_VP_WORKERS_LABEL_UK NULL
@@ -42299,28 +41512,14 @@ struct retro_core_options_v2 options_tt = {
 #define XEMU_PROF_PACING_INFO_0_UK NULL
 #define XEMU_PROF_HDD_LABEL_UK NULL
 #define XEMU_PROF_HDD_INFO_0_UK NULL
-#define XEMU_CPU_BOOST_LABEL_UK NULL
-#define XEMU_CPU_BOOST_INFO_0_UK NULL
-#define XEMU_HARD_FPU_LABEL_UK NULL
-#define XEMU_HARD_FPU_INFO_0_UK NULL
-#define XEMU_VK_FAST_PATHS_LABEL_UK NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_UK NULL
-#define OPTION_VAL_ALL_UK "Усі"
-#define OPTION_VAL_NO_GPL_UK NULL
-#define OPTION_VAL_NO_DYN_UK NULL
-#define OPTION_VAL_NONE_UK "Немає"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_UK NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_UK NULL
-#define OPTION_VAL_OWN_UK NULL
-#define OPTION_VAL_FRONTEND_UK NULL
+#define XEMU_DISPLAY_SYNC_LABEL_UK NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_UK NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_UK NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_UK NULL
 #define XEMU_VK_LOST_REPORT_LABEL_UK NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_UK NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_UK NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_UK NULL
 #define XEMU_FOG_CARRY_LABEL_UK NULL
 #define XEMU_FOG_CARRY_INFO_0_UK NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_UK NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_UK NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_UK NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_UK NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_UK NULL
@@ -42417,6 +41616,50 @@ struct retro_core_option_v2_category option_cats_uk[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_uk[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_UK,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_UK,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_UK },
+            { "direct",     OPTION_VAL_DIRECT_UK },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_UK,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_UK,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_UK,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_UK,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_UK,
@@ -42441,6 +41684,7 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_UK },
+            { "udp",      OPTION_VAL_UDP_UK },
             { NULL, NULL },
         },
         "disabled"
@@ -42517,6 +41761,25 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_UK,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_UK,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_UK },
+            { "all",      OPTION_VAL_ALL_UK },
+            { "no_gpl",   OPTION_VAL_NO_GPL_UK },
+            { "no_dyn",   OPTION_VAL_NO_DYN_UK },
+            { "none",     OPTION_VAL_NONE_UK },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -42697,26 +41960,6 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_UK,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_UK,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -42862,75 +42105,13 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_UK,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_UK,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_UK,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_UK,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_UK,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_UK,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_UK,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_UK },
-            { "all",      OPTION_VAL_ALL_UK },
-            { "no_gpl",   OPTION_VAL_NO_GPL_UK },
-            { "no_dyn",   OPTION_VAL_NO_DYN_UK },
-            { "none",     OPTION_VAL_NONE_UK },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_UK,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_UK,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_UK },
-            { "frontend", OPTION_VAL_FRONTEND_UK },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_UK,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_UK,
+        XEMU_DISPLAY_SYNC_INFO_0_UK,
         NULL,
         "debug",
         {
@@ -42940,13 +42121,28 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_UK,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_UK,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_UK,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_UK,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_UK,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_UK,
         NULL,
         "debug",
         {
@@ -42971,22 +42167,6 @@ struct retro_core_option_v2_definition option_defs_uk[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_UK,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_UK,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -43265,6 +42445,14 @@ struct retro_core_options_v2 options_uk = {
 #define CATEGORY_CONTROLS_INFO_0_VAL NULL
 #define CATEGORY_CHIHIRO_LABEL_VAL NULL
 #define CATEGORY_CHIHIRO_INFO_0_VAL NULL
+#define XEMU_CPU_CORE_LABEL_VAL NULL
+#define XEMU_CPU_CORE_INFO_0_VAL NULL
+#define OPTION_VAL_RECOMPILER_VAL NULL
+#define OPTION_VAL_DIRECT_VAL NULL
+#define XEMU_CPU_BOOST_LABEL_VAL NULL
+#define XEMU_CPU_BOOST_INFO_0_VAL NULL
+#define XEMU_HARD_FPU_LABEL_VAL NULL
+#define XEMU_HARD_FPU_INFO_0_VAL NULL
 #define XEMU_MEMORY_LABEL_VAL NULL
 #define XEMU_MEMORY_INFO_0_VAL NULL
 #define OPTION_VAL_64_VAL NULL
@@ -43272,6 +42460,7 @@ struct retro_core_options_v2 options_uk = {
 #define XEMU_NETWORK_BACKEND_LABEL_VAL NULL
 #define XEMU_NETWORK_BACKEND_INFO_0_VAL NULL
 #define OPTION_VAL_NAT_VAL NULL
+#define OPTION_VAL_UDP_VAL NULL
 #define XEMU_SKIP_BOOT_ANIM_LABEL_VAL NULL
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_VAL NULL
 #define XEMU_LANGUAGE_LABEL_VAL NULL
@@ -43292,6 +42481,12 @@ struct retro_core_options_v2 options_uk = {
 #define XEMU_RENDERER_INFO_0_VAL NULL
 #define OPTION_VAL_VULKAN_VAL NULL
 #define OPTION_VAL_OPENGL_VAL NULL
+#define XEMU_VK_FAST_PATHS_LABEL_VAL NULL
+#define XEMU_VK_FAST_PATHS_INFO_0_VAL NULL
+#define OPTION_VAL_ALL_VAL NULL
+#define OPTION_VAL_NO_GPL_VAL NULL
+#define OPTION_VAL_NO_DYN_VAL NULL
+#define OPTION_VAL_NONE_VAL "Cap"
 #define XEMU_ASYNC_PIPELINES_LABEL_VAL NULL
 #define XEMU_ASYNC_PIPELINES_INFO_0_VAL NULL
 #define XEMU_VIDEO_ASPECT_LABEL_VAL NULL
@@ -43331,8 +42526,6 @@ struct retro_core_options_v2 options_uk = {
 #define XEMU_AUDIO_THREAD_INFO_0_VAL NULL
 #define XEMU_USE_DSP_LABEL_VAL NULL
 #define XEMU_USE_DSP_INFO_0_VAL NULL
-#define XEMU_DSP_JIT_LABEL_VAL NULL
-#define XEMU_DSP_JIT_INFO_0_VAL NULL
 #define XEMU_HRTF_LABEL_VAL NULL
 #define XEMU_HRTF_INFO_0_VAL NULL
 #define XEMU_VP_WORKERS_LABEL_VAL NULL
@@ -43353,28 +42546,14 @@ struct retro_core_options_v2 options_uk = {
 #define XEMU_PROF_PACING_INFO_0_VAL NULL
 #define XEMU_PROF_HDD_LABEL_VAL NULL
 #define XEMU_PROF_HDD_INFO_0_VAL NULL
-#define XEMU_CPU_BOOST_LABEL_VAL NULL
-#define XEMU_CPU_BOOST_INFO_0_VAL NULL
-#define XEMU_HARD_FPU_LABEL_VAL NULL
-#define XEMU_HARD_FPU_INFO_0_VAL NULL
-#define XEMU_VK_FAST_PATHS_LABEL_VAL NULL
-#define XEMU_VK_FAST_PATHS_INFO_0_VAL NULL
-#define OPTION_VAL_ALL_VAL NULL
-#define OPTION_VAL_NO_GPL_VAL NULL
-#define OPTION_VAL_NO_DYN_VAL NULL
-#define OPTION_VAL_NONE_VAL "Cap"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_VAL NULL
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_VAL NULL
-#define OPTION_VAL_OWN_VAL NULL
-#define OPTION_VAL_FRONTEND_VAL NULL
+#define XEMU_DISPLAY_SYNC_LABEL_VAL NULL
+#define XEMU_DISPLAY_SYNC_INFO_0_VAL NULL
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_VAL NULL
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_VAL NULL
 #define XEMU_VK_LOST_REPORT_LABEL_VAL NULL
 #define XEMU_VK_LOST_REPORT_INFO_0_VAL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_VAL NULL
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_VAL NULL
 #define XEMU_FOG_CARRY_LABEL_VAL NULL
 #define XEMU_FOG_CARRY_INFO_0_VAL NULL
-#define XEMU_VK_REMAP_RANGE_LABEL_VAL NULL
-#define XEMU_VK_REMAP_RANGE_INFO_0_VAL NULL
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_VAL NULL
 #define XEMU_HALF_PIXEL_OFFSET_INFO_0_VAL NULL
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_VAL NULL
@@ -43471,6 +42650,50 @@ struct retro_core_option_v2_category option_cats_val[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_val[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_VAL,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_VAL,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_VAL },
+            { "direct",     OPTION_VAL_DIRECT_VAL },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_VAL,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_VAL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_VAL,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_VAL,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_VAL,
@@ -43495,6 +42718,7 @@ struct retro_core_option_v2_definition option_defs_val[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_VAL },
+            { "udp",      OPTION_VAL_UDP_VAL },
             { NULL, NULL },
         },
         "disabled"
@@ -43571,6 +42795,25 @@ struct retro_core_option_v2_definition option_defs_val[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_VAL,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_VAL,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_VAL },
+            { "all",      OPTION_VAL_ALL_VAL },
+            { "no_gpl",   OPTION_VAL_NO_GPL_VAL },
+            { "no_dyn",   OPTION_VAL_NO_DYN_VAL },
+            { "none",     OPTION_VAL_NONE_VAL },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -43751,26 +42994,6 @@ struct retro_core_option_v2_definition option_defs_val[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_VAL,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_VAL,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -43916,75 +43139,13 @@ struct retro_core_option_v2_definition option_defs_val[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_VAL,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_VAL,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_VAL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_VAL,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_VAL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_VAL,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_VAL,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_VAL },
-            { "all",      OPTION_VAL_ALL_VAL },
-            { "no_gpl",   OPTION_VAL_NO_GPL_VAL },
-            { "no_dyn",   OPTION_VAL_NO_DYN_VAL },
-            { "none",     OPTION_VAL_NONE_VAL },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_VAL,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_VAL,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_VAL },
-            { "frontend", OPTION_VAL_FRONTEND_VAL },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_VAL,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_VAL,
+        XEMU_DISPLAY_SYNC_INFO_0_VAL,
         NULL,
         "debug",
         {
@@ -43994,13 +43155,28 @@ struct retro_core_option_v2_definition option_defs_val[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_VAL,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_VAL,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_VAL,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_VAL,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_VAL,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_VAL,
         NULL,
         "debug",
         {
@@ -44025,22 +43201,6 @@ struct retro_core_option_v2_definition option_defs_val[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_VAL,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_VAL,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */
@@ -44319,13 +43479,22 @@ struct retro_core_options_v2 options_val = {
 #define CATEGORY_CONTROLS_INFO_0_VN "Độ rung và vùng chết của cần analog, áp dụng riêng cho từng người chơi."
 #define CATEGORY_CHIHIRO_LABEL_VN NULL
 #define CATEGORY_CHIHIRO_INFO_0_VN "Các trò chơi thùng máy Sega Chihiro: chơi miễn phí, ngắm bắn trong các trò chơi bắn súng và phản hồi lực trong các trò chơi đua xe."
+#define XEMU_CPU_CORE_LABEL_VN "Bộ xử lý mã lệnh trung tâm (Cần khởi động lại)"
+#define XEMU_CPU_CORE_INFO_0_VN "Cách mã lệnh x86 của trò chơi được thực thi. \"Trình biên dịch lại\" chuyển đổi mã lệnh để chạy trên mọi bộ xử lý của máy chủ. \"Thực thi x86 trực tiếp\" (đang thử nghiệm) chạy mã lệnh của trò chơi trực tiếp dưới dạng lệnh của chính bộ xử lý trên các máy chủ x86-64, bao gồm cả phép tính dấu phẩy động, đồng thời ánh xạ bộ nhớ của trò chơi thông qua bộ quản lý bộ nhớ của máy chủ và giao phần còn lại cho trình biên dịch lại. Phép tính dấu phẩy động trong chế độ này sử dụng bộ xử lý thực tế, tương tự như chế độ trình biên dịch lại khi tắt bộ xử lý dấu phẩy động phần cứng. Yêu cầu Linux hoặc Windows 10 phiên bản 1803 trở lên; nếu không đáp ứng, hệ thống sẽ sử dụng trình biên dịch lại. Khởi động lại RetroArch sau khi thay đổi thiết lập này."
+#define OPTION_VAL_RECOMPILER_VN "Trình biên dịch lại"
+#define OPTION_VAL_DIRECT_VN "Thực thi x86 trực tiếp (Đang thử nghiệm)"
+#define XEMU_CPU_BOOST_LABEL_VN "Tăng tốc CPU (Cần khởi động lại)"
+#define XEMU_CPU_BOOST_INFO_0_VN "Sử dụng các phương thức xử lý nhanh hơn cho CPU và bộ xử lý âm thanh của máy được mô phỏng: tập lệnh SSE gốc và bộ nhớ đệm lệnh nhảy mở rộng. Tắt tùy chọn này nếu trò chơi hoạt động không bình thường. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
+#define XEMU_HARD_FPU_LABEL_VN "Mô phỏng bộ xử lý dấu phẩy động bằng phần cứng (Cần khởi động lại)"
+#define XEMU_HARD_FPU_INFO_0_VN "Sử dụng bộ xử lý dấu phẩy động của máy chủ để mô phỏng tập lệnh x87. Tốc độ xử lý nhanh hơn nhưng có thể xảy ra sai lệch nhỏ về độ chính xác. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
 #define XEMU_MEMORY_LABEL_VN "Bộ nhớ hệ thống (MB)"
 #define XEMU_MEMORY_INFO_0_VN "Dung lượng bộ nhớ RAM hệ thống của Xbox. 64 MB là tiêu chuẩn; 128 MB được sử dụng trên các bộ máy phát triển. Sega Chihiro luôn có 128 MB, bất kể thiết lập này là gì."
 #define OPTION_VAL_64_VN NULL
 #define OPTION_VAL_128_VN NULL
 #define XEMU_NETWORK_BACKEND_LABEL_VN "Nền tảng mạng"
-#define XEMU_NETWORK_BACKEND_INFO_0_VN "Bật hỗ trợ mạng cho các trò chơi Xbox có tính năng mạng nội bộ hoặc liên kết hệ thống. Nền tảng NAT cung cấp khả năng kết nối cơ bản."
+#define XEMU_NETWORK_BACKEND_INFO_0_VN "Bật hỗ trợ mạng cho các trò chơi Xbox có tính năng mạng nội bộ và liên kết hệ thống. Bộ xử lý NAT cung cấp khả năng kết nối cơ bản, đồng thời cổng 2121 trên máy tính này cho phép truy cập máy chủ FTP của giao diện Xbox (kết nối đến địa chỉ mạng nội bộ của máy tính này ở chế độ chủ động, ví dụ: ftp://xbox:xbox@192.168.1.10:2121/). Kết nối UDP ảo cho phép chơi nhiều người qua liên kết hệ thống, được cấu hình thông qua tệp system/xemu/net.cfg (bind_addr, remote_addr)."
 #define OPTION_VAL_NAT_VN NULL
+#define OPTION_VAL_UDP_VN "Kết nối UDP ảo"
 #define XEMU_SKIP_BOOT_ANIM_LABEL_VN "Bỏ qua hoạt ảnh khởi động"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_VN "Bỏ qua hoạt ảnh khởi động của Xbox."
 #define XEMU_LANGUAGE_LABEL_VN "Ngôn ngữ hệ thống"
@@ -44343,9 +43512,15 @@ struct retro_core_options_v2 options_val = {
 #define XEMU_HDD_TRIM_LABEL_VN "Dọn ổ cứng khi đóng"
 #define XEMU_HDD_TRIM_INFO_0_VN "Khi nội dung được đóng, xóa sạch các phân vùng bộ nhớ đệm X, Y và Z của ảnh ổ cứng dùng chung (xbox_hdd.qcow2), sau đó ghi lại ảnh ổ cứng mà không chứa dung lượng trống chưa sử dụng để thu nhỏ kích thước tập tin. Các trò chơi lưu bộ nhớ đệm trong những ảnh riêng của chúng (system/xemu/cache) và không còn sử dụng các phân vùng đó nữa; thao tác này không ảnh hưởng đến chúng: bộ nhớ đệm của một trò chơi được xóa bằng cách xóa tập tin tương ứng tại đó. Các dữ liệu lưu trong ổ E: và F: vẫn được giữ nguyên. Trong quá trình thực hiện, cần tạm thời có dung lượng trống ít nhất bằng dung lượng dữ liệu của ảnh ổ cứng. Bỏ qua thao tác này nếu ảnh ổ cứng đang chứa trạng thái lưu. Hoàn tất khi nội dung được đóng, không phải khi nội dung được khởi chạy lần tiếp theo."
 #define XEMU_RENDERER_LABEL_VN "Giao diện lập trình đồ họa (cần khởi động lại)"
-#define XEMU_RENDERER_INFO_0_VN "Bộ Dựng hình được dùng để vẽ hình ảnh từ bộ xử lý đồ họa mô phỏng. Vulkan là lựa chọn mặc định; OpenGL là phương án thay thế cho các trình điều khiển gặp lỗi với Vulkan. Thiết lập có hiệu lực sau khi khởi động lại RetroArch. Trên Android luôn sử dụng Vulkan, trên macOS luôn sử dụng OpenGL."
+#define XEMU_RENDERER_INFO_0_VN "Bộ Dựng hình được dùng để vẽ hình ảnh từ bộ xử lý đồ họa mô phỏng. Vulkan là lựa chọn mặc định; OpenGL là phương án thay thế cho các Driver gặp lỗi với Vulkan. Thiết lập có hiệu lực sau khi khởi động lại RetroArch. Trên Android luôn sử dụng Vulkan, trên macOS luôn sử dụng OpenGL."
 #define OPTION_VAL_VULKAN_VN NULL
 #define OPTION_VAL_OPENGL_VN NULL
+#define XEMU_VK_FAST_PATHS_LABEL_VN "Các phương thức tăng tốc Vulkan (cần khởi động lại)"
+#define XEMU_VK_FAST_PATHS_INFO_0_VN "Hiện chỉ được xác nhận hoạt động trên card đồ họa Nvidia, không hoạt động đúng trên AMD. Ảnh hưởng đến tốc độ biên dịch bộ đổ bóng trên Vulkan. \"Tất cả\" cho tốc độ nhanh nhất nhưng có thể khiến một số trò chơi bị lỗi. \"Tự động\" sẽ chọn Không có trên card đồ họa AMD và Tất cả trên các card đồ họa khác."
+#define OPTION_VAL_ALL_VN "Tất cả"
+#define OPTION_VAL_NO_GPL_VN "Không dùng thư viện quy trình xử lý"
+#define OPTION_VAL_NO_DYN_VN "Không dùng trạng thái động"
+#define OPTION_VAL_NONE_VN "Không"
 #define XEMU_ASYNC_PIPELINES_LABEL_VN "Quy trình xử lý bất đồng bộ (Vulkan)"
 #define XEMU_ASYNC_PIPELINES_INFO_0_VN "Các lệnh vẽ có bộ đổ bóng hoặc quy trình xử lý vẫn đang được biên dịch sẽ bị bỏ qua thay vì phải chờ quá trình biên dịch hoàn tất. Giúp loại bỏ phần lớn hiện tượng giật hình khi mới sử dụng lần đầu, nhưng một số đối tượng sẽ xuất hiện muộn hơn một chút. Trong lần khởi chạy trò chơi đầu tiên, những đối tượng chỉ được vẽ một lần có thể không xuất hiện hoặc hiển thị sai; từ lần khởi chạy tiếp theo, các thành phần đã được biên dịch trước đó sẽ được sử dụng ngay lập tức. Yêu cầu có các thư viện quy trình xử lý của chế độ tăng tốc Vulkan."
 #define XEMU_VIDEO_ASPECT_LABEL_VN "Tỷ lệ khung hình của hệ máy (cần khởi động lại)"
@@ -44355,7 +43530,7 @@ struct retro_core_options_v2 options_val = {
 #define OPTION_VAL_LETTERBOX_VN "Viền đen"
 #define XEMU_ASPECT_RATIO_LABEL_VN "Tỷ lệ khung hình của trình giả lập"
 #define XEMU_ASPECT_RATIO_INFO_0_VN "Tỷ lệ khung hình hiển thị của hình ảnh. Tốt nhất nên để Tự động để tự điều chỉnh theo trò chơi: 16:9 khi máy chơi game được thiết lập ở chế độ màn hình rộng (Tỷ lệ khung hình hệ thống hoặc trong bảng điều khiển) và trò chơi xuất hình ảnh theo tỷ lệ 16:9, hoặc khi bản vá màn hình rộng (có tên chứa Widescreen hoặc 16-9) được bật; nếu không sẽ là 4:3, kể cả trên máy Chihiro. Tỷ lệ 16:9 sẽ kéo giãn hình ảnh trò chơi 4:3 để hiển thị trên màn hình rộng."
-#define XEMU_OVERSCAN_CROP_LABEL_VN "Cắt phần Dư Khung hình Dọc"
+#define XEMU_OVERSCAN_CROP_LABEL_VN "Cắt vùng dư màn hình"
 #define XEMU_OVERSCAN_CROP_INFO_0_VN "Một số trò chơi hiển thị hình ảnh có 448 dòng trong tổng số 480 dòng của Xbox, với các dải đen ở phía trên và phía dưới. Một số trò chơi còn sử dụng vùng hiển thị hẹp hơn, có thêm các dải đen ở hai bên. Chế độ tự động sẽ cắt bỏ các dải đen của những trò chơi nằm trong danh sách hỗ trợ của Trình giả lập, sau đó phóng to phần hình ảnh còn lại để lấp đầy toàn bộ khung hình mà vẫn giữ nguyên tỷ lệ khung hình."
 #define XEMU_SURFACE_SCALE_LABEL_VN "Tỷ lệ độ phân giải nội bộ (cần khởi động lại)"
 #define XEMU_SURFACE_SCALE_INFO_0_VN "Điều chỉnh độ phân giải Dựng hình nội bộ. Giá trị cao hơn cải thiện chất lượng hình ảnh nhưng làm giảm hiệu năng."
@@ -44385,8 +43560,6 @@ struct retro_core_options_v2 options_val = {
 #define XEMU_AUDIO_THREAD_INFO_0_VN "Chuyển âm thanh sang luồng âm thanh của RetroArch ngay khi bộ xử lý âm thanh của máy chơi game trộn âm thanh xong, để chương trình độc lập phát âm thanh thay vì chờ đủ dữ liệu của một khung hình ở mỗi khung hình: âm thanh vẫn tiếp tục phát khi khung hình bị đình trệ, chẳng hạn trong lúc biên dịch bộ đổ bóng. Các bản RetroArch được xây dựng trước tháng 11 năm 2026 sẽ khiến Menu chạy chậm khi sử dụng thiết lập này và Tốc độ khung hình Menu (Giới hạn tốc độ khung hình) được đặt thành Tốc độ hiển thị; trong trường hợp đó, hãy đặt thành Tốc độ nội dung."
 #define XEMU_USE_DSP_LABEL_VN "Mô phỏng bộ xử lý tín hiệu số của APU"
 #define XEMU_USE_DSP_INFO_0_VN "Mô phỏng bộ xử lý tín hiệu số của APU, bộ phận xử lý hiệu ứng âm thanh, tiếng vang và phần lớn nhạc trong trò chơi: nếu không có nó, âm thanh sẽ trở nên đơn điệu. Có hiệu lực ngay lập tức."
-#define XEMU_DSP_JIT_LABEL_VN "Biên dịch tức thời bộ xử lý tín hiệu số"
-#define XEMU_DSP_JIT_INFO_0_VN "Chạy các chương trình của bộ xử lý tín hiệu số APU dưới dạng mã đã biên dịch thay vì thông dịch: giúp tăng tốc độ, tương tự như chế độ biên dịch tức thời bộ xử lý tín hiệu số của bản độc lập. Chỉ có tác dụng khi tính năng mô phỏng bộ xử lý tín hiệu số của APU được bật. Có hiệu lực ngay lập tức."
 #define XEMU_HRTF_LABEL_VN "Mô phỏng âm thanh theo đặc tính truyền âm của đầu người"
 #define XEMU_HRTF_INFO_0_VN "Định vị âm thanh ba chiều của trò chơi có hỗ trợ bằng cách sử dụng hàm truyền đạt liên quan đến đầu người, giống như trên máy chơi game gốc, dành cho tai nghe và loa âm thanh nổi."
 #define XEMU_VP_WORKERS_LABEL_VN "Số luồng xử lý giọng nói (khởi động lại)"
@@ -44407,32 +43580,18 @@ struct retro_core_options_v2 options_val = {
 #define XEMU_PROF_PACING_INFO_0_VN "Khi bật công cụ phân tích hiệu năng, trình giả lập ghi lại thời gian của từng khung hình mà trò chơi chuyển đổi và từng khung hình được gửi đến RetroArch, cùng với số khung hình mới của trò chơi được hiển thị trong mỗi lần, thời điểm quá trình chạy bắt đầu và khoảng thời gian chờ trò chơi cũng như bộ Dựng hình. Tệp phân tích hiệu năng sẽ lưu biểu đồ phân bố thời gian của các khoảng chờ, những khoảng chờ dài nhất và dữ liệu của từng khung hình. Đọc dữ liệu khi công cụ phân tích hiệu năng được bật."
 #define XEMU_PROF_HDD_LABEL_VN "Trình phân tích: Bộ nhớ đệm trò chơi trên ổ đĩa"
 #define XEMU_PROF_HDD_INFO_0_VN "Tập tin cấu hình ghi lại thống kê về những gì trò chơi đã thực hiện với các phân vùng bộ nhớ đệm X, Y và Z trong suốt quá trình chạy, đơn vị MB cho từng phân vùng: dữ liệu đã đọc, dữ liệu được đọc khi ảnh bộ nhớ đệm không chứa gì (chưa từng được ghi, chẳng hạn khi trò chơi không tìm thấy dữ liệu bộ nhớ đệm đã lưu trước đó), dữ liệu đã ghi và dữ liệu đã xóa về không."
-#define XEMU_CPU_BOOST_LABEL_VN "Tăng tốc CPU (Cần khởi động lại)"
-#define XEMU_CPU_BOOST_INFO_0_VN "Sử dụng các phương thức xử lý nhanh hơn cho CPU và bộ xử lý âm thanh của máy được mô phỏng: tập lệnh SSE gốc và bộ nhớ đệm lệnh nhảy mở rộng. Tắt tùy chọn này nếu trò chơi hoạt động không bình thường. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
-#define XEMU_HARD_FPU_LABEL_VN "Mô phỏng bộ xử lý dấu phẩy động bằng phần cứng (Cần khởi động lại)"
-#define XEMU_HARD_FPU_INFO_0_VN "Sử dụng bộ xử lý dấu phẩy động của máy chủ để mô phỏng tập lệnh x87. Tốc độ xử lý nhanh hơn nhưng có thể xảy ra sai lệch nhỏ về độ chính xác. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
-#define XEMU_VK_FAST_PATHS_LABEL_VN "Các phương thức tăng tốc Vulkan (cần khởi động lại)"
-#define XEMU_VK_FAST_PATHS_INFO_0_VN "Hiện chỉ được xác nhận hoạt động trên card đồ họa Nvidia, không hoạt động đúng trên AMD. Ảnh hưởng đến tốc độ biên dịch bộ đổ bóng trên Vulkan. \"Tất cả\" cho tốc độ nhanh nhất nhưng có thể khiến một số trò chơi bị lỗi. \"Tự động\" sẽ chọn Không có trên card đồ họa AMD và Tất cả trên các card đồ họa khác."
-#define OPTION_VAL_ALL_VN "Tất cả"
-#define OPTION_VAL_NO_GPL_VN "Không dùng thư viện quy trình xử lý"
-#define OPTION_VAL_NO_DYN_VN "Không dùng trạng thái động"
-#define OPTION_VAL_NONE_VN "Không"
-#define XEMU_VK_RENDERER_QUEUE_LABEL_VN "Vulkan: Hàng đợi bộ Dựng hình (Khởi động lại)"
-#define XEMU_VK_RENDERER_QUEUE_INFO_0_VN "Nơi bộ Dựng hình gửi các tác vụ xử lý đồ họa đến GPU khi GPU có hàng đợi thứ hai trong nhóm hàng đợi của RetroArch. \"Riêng\" sử dụng hàng đợi thứ hai đó, nhờ vậy bộ Dựng hình không phải chờ trong khi RetroArch xuất hình ảnh ra màn hình. \"Của RetroArch\" dùng chung hàng đợi của RetroArch, dành cho các công cụ ghi lại khung hình (RenderDoc) có thể không xử lý được hai hàng đợi cùng lúc. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
-#define OPTION_VAL_OWN_VN "Riêng"
-#define OPTION_VAL_FRONTEND_VN "Của RetroArch"
+#define XEMU_DISPLAY_SYNC_LABEL_VN "Hiển thị giữa các lệnh"
+#define XEMU_DISPLAY_SYNC_INFO_0_VN "Bật: khung hình được vẽ cho RetroArch ngay khi RetroArch yêu cầu, xen giữa hai lệnh của trò chơi. Tắt: hệ thống chờ cho đến khi bộ kết xuất xử lý xong các lệnh còn lại mà trò chơi đã đưa vào hàng đợi, thường là phần lớn lệnh của khung hình tiếp theo, khiến khung hình đã hoàn tất có thể được hiển thị muộn."
+#define XEMU_VK_INTERNAL_QUEUE_LABEL_VN "Vulkan: Hàng đợi nội bộ (Cần khởi động lại)"
+#define XEMU_VK_INTERNAL_QUEUE_INFO_0_VN "Tắt: khi GPU có hàng đợi thứ hai trong nhóm hàng đợi của RetroArch, bộ kết xuất sẽ gửi các tác vụ đến hàng đợi đó, nhờ vậy không phải chờ trong khi RetroArch xuất hình ảnh lên màn hình. Bật: sử dụng chung hàng đợi của RetroArch, dành cho các công cụ ghi lại khung hình (RenderDoc) có thể không xử lý được hai hàng đợi cùng lúc. Thiết lập được áp dụng khi nội dung khởi chạy."
 #define XEMU_VK_LOST_REPORT_LABEL_VN "Vulkan: Báo cáo lỗi mất kết nối thiết bị (Khởi động lại)"
-#define XEMU_VK_LOST_REPORT_INFO_0_VN "Khi GPU bị mất kết nối (VK_ERROR_DEVICE_LOST), ghi tệp system/xemu/xemu_device_lost.txt: lệnh gọi bị lỗi, những lần gửi tác vụ gần nhất và các tác vụ GPU đang xử lý tại thời điểm xảy ra lỗi. Bộ Dựng hình đánh dấu từng lệnh vẽ, xóa, tải dữ liệu lên, chuyển đổi và lượt Dựng hình trong bộ nhớ GPU để phục vụ việc này (dấu đánh dấu bộ đệm của AMD, điểm kiểm tra của Nvidia), đồng thời bổ sung mô tả lỗi của trình điều khiển nếu có. Làm giảm nhẹ tốc độ Dựng hình. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
-#define XEMU_SKIP_INACTIVE_STAGES_LABEL_VN "Bỏ qua các giai đoạn họa tiết không hoạt động"
-#define XEMU_SKIP_INACTIVE_STAGES_INFO_0_VN "Các họa tiết của các màn chơi mà bộ đổ bóng pixel của trò chơi đã tắt sẽ không được liên kết. Việc liên kết một họa tiết có thể khiến trình giả lập sao chép một họa tiết chồng lên thứ gì đó vừa được hiển thị trở lại bộ nhớ khách và chờ GPU, điều mà Carve thực hiện gần như mỗi lần vẽ (từ khoảng 20-30 khung hình/giây đến 50-65 khung hình/giây không giới hạn). Hiệu lực có ngay lập tức."
+#define XEMU_VK_LOST_REPORT_INFO_0_VN "Khi GPU bị mất kết nối (VK_ERROR_DEVICE_LOST), ghi tệp system/xemu/xemu_device_lost.txt: lệnh gọi bị lỗi, những lần gửi tác vụ gần nhất và các tác vụ GPU đang xử lý tại thời điểm xảy ra lỗi. Bộ Dựng hình đánh dấu từng lệnh vẽ, xóa, tải dữ liệu lên, chuyển đổi và lượt Dựng hình trong bộ nhớ GPU để phục vụ việc này (dấu đánh dấu bộ đệm của AMD, điểm kiểm tra của Nvidia), đồng thời bổ sung mô tả lỗi của Driver nếu có. Làm giảm nhẹ tốc độ Dựng hình. Thiết lập được áp dụng khi nội dung bắt đầu chạy."
 #define XEMU_FOG_CARRY_LABEL_VN "Giữ lại giá trị sương mù"
 #define XEMU_FOG_CARRY_INFO_0_VN "Giá trị sương mù mà chương trình xử lý đỉnh để lại sẽ được giữ lại cho lần vẽ tiếp theo, giống như trên Xbox. Chỉ một số ít trò chơi cần chức năng này (màu bóng đổ trong Blade II, các trò chơi FIFA và Madden); chức năng này chạy chương trình xử lý đỉnh trên bộ xử lý trung tâm sau mỗi lần vẽ và làm giảm tốc độ trong các trò chơi có nhiều lần vẽ (PGR). Tự động sẽ bật chức năng này cho những trò chơi đã biết là cần sử dụng, Bật sẽ áp dụng cho tất cả trò chơi. Có hiệu lực ngay lập tức."
-#define XEMU_VK_REMAP_RANGE_LABEL_VN "Chỉ sao chép các đỉnh được vẽ"
-#define XEMU_VK_REMAP_RANGE_INFO_0_VN "Vulkan: Các thuộc tính đỉnh mà GPU không thể đọc trực tiếp sẽ được sắp xếp lại vào một vùng đệm cho mỗi lần vẽ. Khi bật, chỉ các đỉnh nằm giữa chỉ số nhỏ nhất và lớn nhất của lần vẽ mới được sao chép và cấp dung lượng; khi tắt, mọi đỉnh kể từ đỉnh đầu tiên đều được sao chép như trước đây. Driv3r tăng tốc độ từ khoảng 22 lên 52 khung hình/giây. Có hiệu lực ngay lập tức."
 #define XEMU_HALF_PIXEL_OFFSET_LABEL_VN "Độ lệch nửa điểm ảnh"
-#define XEMU_HALF_PIXEL_OFFSET_INFO_0_VN "Khi tỷ lệ độ phân giải nội bộ lớn hơn 1x, các góc của những hình khối 2D phẳng (giao diện, trình đơn, hình ảnh toàn màn hình và các lớp xử lý hình ảnh) mà trò chơi đặt lệch nửa điểm ảnh sẽ được dịch chuyển để các cạnh bao phủ đúng những điểm ảnh như ở mức 1x: tránh xuất hiện đường nối mảnh, khe hở hoặc đường kẻ chồng đôi tại các thanh viền, dải đen và hình ảnh căn theo màn hình. họa tiết vẫn giữ nguyên vị trí. Thay đổi thiết lập này sẽ biên dịch lại bộ đổ bóng."
+#define XEMU_HALF_PIXEL_OFFSET_INFO_0_VN "Khi tỷ lệ độ phân giải nội bộ lớn hơn 1x, các góc của những hình khối 2D phẳng (giao diện, Menu, hình ảnh toàn màn hình và các lớp xử lý hình ảnh) mà trò chơi đặt lệch nửa điểm ảnh sẽ được dịch chuyển để các cạnh bao phủ đúng những điểm ảnh như ở mức 1x: tránh xuất hiện đường nối mảnh, Vị trí hở hoặc đường kẻ chồng đôi tại các thanh viền, dải đen và hình ảnh căn theo màn hình. họa tiết vẫn giữ nguyên vị trí. Thay đổi thiết lập này sẽ biên dịch lại bộ đổ bóng."
 #define XEMU_NATIVE_2D_SAMPLING_LABEL_VN "Lấy mẫu 2D nguyên bản"
-#define XEMU_NATIVE_2D_SAMPLING_INFO_0_VN "Khi tỷ lệ độ phân giải nội bộ lớn hơn 1x, các thao tác vẽ hình 2D phẳng không xoay (giao diện, trình đơn, văn bản, hình ảnh toàn màn hình) sẽ đọc họa tiết tại tâm của điểm ảnh gốc ở mức 1x, nhờ đó hiển thị đúng các điểm ảnh họa tiết như khi chạy ở mức 1x: tránh tình trạng chữ bị lệch nửa điểm ảnh hoặc hình ảnh từ các vùng lân cận trong bảng họa tiết tràn vào mép. Các vùng hình ảnh do chính trò chơi tạo ra và những hiệu ứng hòa trộn cộng thêm (ánh sáng chói, nguồn sáng) vẫn được đọc theo yêu cầu của trò chơi. Thay đổi thiết lập này sẽ biên dịch lại bộ đổ bóng."
+#define XEMU_NATIVE_2D_SAMPLING_INFO_0_VN "Khi tỷ lệ độ phân giải nội bộ lớn hơn 1x, các thao tác vẽ hình 2D phẳng không xoay (giao diện, Menu, văn bản, hình ảnh toàn màn hình) sẽ đọc họa tiết tại tâm của điểm ảnh gốc ở mức 1x, nhờ đó hiển thị đúng các điểm ảnh họa tiết như khi chạy ở mức 1x: tránh tình trạng chữ bị lệch nửa điểm ảnh hoặc hình ảnh từ các vùng lân cận trong bảng họa tiết tràn vào mép. Các vùng hình ảnh do chính trò chơi tạo ra và những hiệu ứng hòa trộn cộng thêm (ánh sáng chói, nguồn sáng) vẫn được đọc theo yêu cầu của trò chơi. Thay đổi thiết lập này sẽ biên dịch lại bộ đổ bóng."
 #define XEMU_RUMBLE_P1_LABEL_VN "Độ rung (người chơi 1)"
 #define XEMU_RUMBLE_P1_INFO_0_VN "Tay cầm của người chơi 1 rung theo phản hồi từ các trò chơi Xbox và phản hồi lực trong một trò đua xe Chihiro. Tắt để vô hiệu hóa cả hai loại rung."
 #define XEMU_RUMBLE_P2_LABEL_VN "Độ rung (người chơi 2)"
@@ -44525,6 +43684,50 @@ struct retro_core_option_v2_category option_cats_vn[] = {
     { NULL, NULL, NULL },
 };
 struct retro_core_option_v2_definition option_defs_vn[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        XEMU_CPU_CORE_LABEL_VN,
+        NULL,
+        XEMU_CPU_CORE_INFO_0_VN,
+        NULL,
+        "system",
+        {
+            { "recompiler", OPTION_VAL_RECOMPILER_VN },
+            { "direct",     OPTION_VAL_DIRECT_VN },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        XEMU_CPU_BOOST_LABEL_VN,
+        NULL,
+        XEMU_CPU_BOOST_INFO_0_VN,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        XEMU_HARD_FPU_LABEL_VN,
+        NULL,
+        XEMU_HARD_FPU_INFO_0_VN,
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         XEMU_MEMORY_LABEL_VN,
@@ -44549,6 +43752,7 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
         {
             { "disabled", "Disabled" },
             { "nat",      OPTION_VAL_NAT_VN },
+            { "udp",      OPTION_VAL_UDP_VN },
             { NULL, NULL },
         },
         "disabled"
@@ -44625,6 +43829,25 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
             { NULL, NULL },
         },
         "vulkan"
+    },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        XEMU_VK_FAST_PATHS_LABEL_VN,
+        NULL,
+        XEMU_VK_FAST_PATHS_INFO_0_VN,
+        NULL,
+        "video",
+        {
+            { "auto",     OPTION_VAL_AUTO_VN },
+            { "all",      OPTION_VAL_ALL_VN },
+            { "no_gpl",   OPTION_VAL_NO_GPL_VN },
+            { "no_dyn",   OPTION_VAL_NO_DYN_VN },
+            { "none",     OPTION_VAL_NONE_VN },
+            { NULL, NULL },
+        },
+        "auto"
     },
     {
         "xemu_async_pipelines",
@@ -44805,26 +44028,6 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
             { "enabled",  "Enabled" },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        XEMU_DSP_JIT_LABEL_VN,
-        NULL,
-        XEMU_DSP_JIT_INFO_0_VN,
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
         "enabled"
     },
     {
@@ -44970,75 +44173,13 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
         },
         "disabled"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        XEMU_CPU_BOOST_LABEL_VN,
+        "xemu_display_sync",
+        XEMU_DISPLAY_SYNC_LABEL_VN,
         NULL,
-        XEMU_CPU_BOOST_INFO_0_VN,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    {
-        "xemu_hard_fpu",
-        XEMU_HARD_FPU_LABEL_VN,
-        NULL,
-        XEMU_HARD_FPU_INFO_0_VN,
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        XEMU_VK_FAST_PATHS_LABEL_VN,
-        NULL,
-        XEMU_VK_FAST_PATHS_INFO_0_VN,
-        NULL,
-        "debug",
-        {
-            { "auto",     OPTION_VAL_AUTO_VN },
-            { "all",      OPTION_VAL_ALL_VN },
-            { "no_gpl",   OPTION_VAL_NO_GPL_VN },
-            { "no_dyn",   OPTION_VAL_NO_DYN_VN },
-            { "none",     OPTION_VAL_NONE_VN },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
-     * and the renderer submits many times a frame */
-    {
-        "xemu_vk_renderer_queue",
-        XEMU_VK_RENDERER_QUEUE_LABEL_VN,
-        NULL,
-        XEMU_VK_RENDERER_QUEUE_INFO_0_VN,
-        NULL,
-        "debug",
-        {
-            { "own",      OPTION_VAL_OWN_VN },
-            { "frontend", OPTION_VAL_FRONTEND_VN },
-            { NULL, NULL },
-        },
-        "own"
-    },
-    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
-    {
-        "xemu_vk_lost_report",
-        XEMU_VK_LOST_REPORT_LABEL_VN,
-        NULL,
-        XEMU_VK_LOST_REPORT_INFO_0_VN,
+        XEMU_DISPLAY_SYNC_INFO_0_VN,
         NULL,
         "debug",
         {
@@ -45048,13 +44189,28 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
+    /* Off by default: the frontend holds its queue's lock while it presents,
+     * and the renderer submits many times a frame */
     {
-        "xemu_skip_inactive_stages",
-        XEMU_SKIP_INACTIVE_STAGES_LABEL_VN,
+        "xemu_vk_internal_queue",
+        XEMU_VK_INTERNAL_QUEUE_LABEL_VN,
         NULL,
-        XEMU_SKIP_INACTIVE_STAGES_INFO_0_VN,
+        XEMU_VK_INTERNAL_QUEUE_INFO_0_VN,
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
+    {
+        "xemu_vk_lost_report",
+        XEMU_VK_LOST_REPORT_LABEL_VN,
+        NULL,
+        XEMU_VK_LOST_REPORT_INFO_0_VN,
         NULL,
         "debug",
         {
@@ -45079,22 +44235,6 @@ struct retro_core_option_v2_definition option_defs_vn[] = {
             { NULL, NULL },
         },
         "auto"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        XEMU_VK_REMAP_RANGE_LABEL_VN,
-        NULL,
-        XEMU_VK_REMAP_RANGE_INFO_0_VN,
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */

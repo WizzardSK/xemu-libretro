@@ -2315,6 +2315,7 @@ DEF_METHOD_INC(NV097, SET_TRANSFORM_PROGRAM)
     pg->program_data[program_load][slot%4] = parameter;
     pg->program_data_dirty = true;
     pg->vsh_carry_cache_dirty = true;
+    pg->vsh_carry_scan_gen++;
 
     if (slot % 4 == 3) {
         PG_SET_MASK(NV_PGRAPH_CHEOPS_OFFSET,

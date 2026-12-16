@@ -22,6 +22,7 @@
 #include "hw/xbox/nv2a/nv2a_int.h"
 #include "nv2a_vsh_emulator.h"
 #include "nv2a_vsh_disassembler.h"
+#include "hw/xbox/nv2a/pgraph/vsh_regs.h"
 
 void pgraph_update_inline_value(VertexAttribute *attr, const uint8_t *data)
 {
@@ -171,6 +172,44 @@ void pgraph_vsh_carryover_reset(PGRAPHState *pg)
     pg->vsh_carry_fog[3] = 1.0f;
     pgraph_vsh_carryover_invalidate_cache(pg);
     pg->vsh_carry_cache_dirty = false;
+    pg->vsh_carry_scan_gen++;
+    pg->vsh_carry_reader_seen = false;
+}
+
+/* Frames a writer of oFog is still run on the CPU after the last draw that
+ * read the carried value */
+#define VSH_CARRY_READER_FRAMES 2
+
+/* Whether the program at program_start writes oFog, from its words (as the
+ * GLSL translation decides it), without parsing it */
+static bool vsh_carryover_writes_fog(PGRAPHState *pg, uint32_t program_start)
+{
+    /* stored as generation + 1, so the zeroed table holds nothing */
+    if (pg->vsh_carry_scanned_gen[program_start] ==
+        pg->vsh_carry_scan_gen + 1) {
+        return pg->vsh_carry_writes_fog[program_start];
+    }
+    bool writes = false;
+    for (uint32_t i = program_start; i < NV2A_MAX_TRANSFORM_PROGRAM_LENGTH;
+         i++) {
+        const uint32_t *token = pg->program_data[i];
+        if (vsh_get_field(token, FLD_OUT_O_MASK) &&
+            vsh_get_field(token, FLD_OUT_ORB) == OUTPUT_O &&
+            (vsh_get_field(token, FLD_OUT_ADDRESS) & 0xF) == 5 /* oFog */) {
+            bool mac = vsh_get_field(token, FLD_OUT_MUX) == OMUX_MAC;
+            if (mac ? vsh_get_field(token, FLD_MAC) != MAC_NOP :
+                      vsh_get_field(token, FLD_ILU) != ILU_NOP) {
+                writes = true;
+                break;
+            }
+        }
+        if (vsh_get_field(token, FLD_FINAL)) {
+            break;
+        }
+    }
+    pg->vsh_carry_writes_fog[program_start] = writes;
+    pg->vsh_carry_scanned_gen[program_start] = pg->vsh_carry_scan_gen + 1;
+    return writes;
 }
 
 void pgraph_vsh_carryover_update(PGRAPHState *pg)
@@ -185,11 +224,6 @@ void pgraph_vsh_carryover_update(PGRAPHState *pg)
         return;
     }
 
-    if (pg->vsh_carry_cache_dirty) {
-        pgraph_vsh_carryover_invalidate_cache(pg);
-        pg->vsh_carry_cache_dirty = false;
-    }
-
     bool is_vertex_program = GET_MASK(pgraph_reg_r(pg, NV_PGRAPH_CSV0_D),
                                       NV_PGRAPH_CSV0_D_MODE) == 2;
     if (!is_vertex_program) {
@@ -200,6 +234,34 @@ void pgraph_vsh_carryover_update(PGRAPHState *pg)
                                       NV_PGRAPH_CSV0_C_CHEOPS_PROGRAM_START);
     if (program_start >= NV2A_MAX_TRANSFORM_PROGRAM_LENGTH) {
         return;
+    }
+
+    /*
+     * Only a draw whose program leaves oFog alone shows the carried value,
+     * and only with fog on. Running such a program on the CPU changes
+     * nothing; running one that writes oFog is needed only when such a draw
+     * may follow, so writers run only for a few frames after one was seen.
+     * The first reader after a stretch without any gets the value of before
+     * that stretch, until the next frame.
+     */
+    bool fog = pgraph_reg_r(pg, NV_PGRAPH_CONTROL_3) &
+               NV_PGRAPH_CONTROL_3_FOGENABLE;
+    if (!vsh_carryover_writes_fog(pg, program_start)) {
+        if (fog) {
+            pg->vsh_carry_reader_frame = pg->frame_time;
+            pg->vsh_carry_reader_seen = true;
+        }
+        return;
+    }
+    if (!pg->vsh_carry_reader_seen ||
+        pg->frame_time - pg->vsh_carry_reader_frame >
+            VSH_CARRY_READER_FRAMES) {
+        return;
+    }
+
+    if (pg->vsh_carry_cache_dirty) {
+        pgraph_vsh_carryover_invalidate_cache(pg);
+        pg->vsh_carry_cache_dirty = false;
     }
 
     if (!pg->vsh_carry_cached_programs[program_start]) {

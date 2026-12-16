@@ -261,6 +261,16 @@ typedef struct PGRAPHState {
     float vsh_carry_fog[4];
     bool vsh_carry_cache_dirty;
     Nv2aVshProgram *vsh_carry_cached_programs[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    /* Whether the program at each start writes oFog, scanned from its words
+     * and valid while its generation is vsh_carry_scan_gen (bumped by any
+     * program upload) */
+    uint32_t vsh_carry_scan_gen;
+    uint32_t vsh_carry_scanned_gen[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    bool vsh_carry_writes_fog[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    /* The frame (frame_time) of the last draw that reads the carried fog;
+     * vsh_carry_reader_seen false until there was one */
+    int vsh_carry_reader_frame;
+    bool vsh_carry_reader_seen;
 
     uint32_t vsh_constants[NV2A_VERTEXSHADER_CONSTANTS][4];
     bool vsh_constants_dirty[NV2A_VERTEXSHADER_CONSTANTS];

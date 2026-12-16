@@ -594,7 +594,7 @@ static const bool opt_cache_shaders = true;
 static const bool opt_dsp_jit = true;
 static bool opt_hrtf = true;
 static int  opt_vp_workers = 0;
-static int  opt_network_backend = 0; /* 0=disabled, 1=nat */
+static int  opt_network_backend = 0; /* 0=disabled, 1=nat, 2=udp */
 
 /* ========================================================================= */
 /* Forward declarations                                                      */
@@ -2115,8 +2115,9 @@ static void update_variables(void)
     var.key = "xemu_network_backend";
     var.value = NULL;
     if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
-        if (!strcmp(var.value, "nat")) opt_network_backend = 1;
-        else                           opt_network_backend = 0;
+        if (!strcmp(var.value, "nat"))      opt_network_backend = 1;
+        else if (!strcmp(var.value, "udp")) opt_network_backend = 2;
+        else                                opt_network_backend = 0;
     }
 
     var.key = "xemu_hard_fpu";
@@ -2325,10 +2326,12 @@ static void update_variables(void)
         opt_audio_thread = !strcmp(var.value, "enabled");
     }
 
+    const char *net_str = "disabled";
+    if (opt_network_backend == 1) net_str = "nat";
+    else if (opt_network_backend == 2) net_str = "udp";
     LRLOG_INFO("[xemu] Options: memory=%dMB, scale=%d, avpack=%d, cache=%d, network=%s\n",
                opt_memory_mb, opt_surface_scale,
-               opt_avpack, opt_cache_shaders,
-               opt_network_backend == 1 ? "nat" : "disabled");
+               opt_avpack, opt_cache_shaders, net_str);
 
     /* Apply runtime-safe options */
     if (emu_initialized) {
@@ -2453,9 +2456,60 @@ static void populate_config(const char *dvd_path)
     g_config.sys.avpack = opt_avpack;
 
     /* Set network configuration */
-    g_config.net.enable = (opt_network_backend == 1);
+    g_config.net.enable = (opt_network_backend > 0);
     if (opt_network_backend == 1) {
         g_config.net.backend = CONFIG_NET_BACKEND_NAT;
+    } else if (opt_network_backend == 2) {
+        char bind_addr[256] = "0.0.0.0:9368";
+        char remote_addr[256] = "1.2.3.4:9368";
+        if (system_dir[0]) {
+            char cfg_path[4096];
+            snprintf(cfg_path, sizeof(cfg_path), "%s/xemu/net.cfg", system_dir);
+            FILE *fp = fopen(cfg_path, "r");
+            if (fp) {
+                char line[512];
+                while (fgets(line, sizeof(line), fp)) {
+                    char *p = line;
+                    while (*p == ' ' || *p == '\t') p++;
+                    if (*p == '#' || *p == ';' || *p == '\n' || *p == '\r' || *p == '\0') continue;
+                    char *eq = strchr(p, '=');
+                    if (!eq) continue;
+                    *eq = '\0';
+                    char *val = eq + 1;
+                    while (*val == ' ' || *val == '\t') val++;
+                    char *end = val + strlen(val);
+                    while (end > val && (end[-1] == '\n' || end[-1] == '\r' || end[-1] == ' ' || end[-1] == '\t')) {
+                        *--end = '\0';
+                    }
+                    char *kend = eq;
+                    while (kend > p && (kend[-1] == ' ' || kend[-1] == '\t')) {
+                        *--kend = '\0';
+                    }
+                    if (!strcmp(p, "bind_addr") && *val) {
+                        snprintf(bind_addr, sizeof(bind_addr), "%s", val);
+                    } else if (!strcmp(p, "remote_addr") && *val) {
+                        snprintf(remote_addr, sizeof(remote_addr), "%s", val);
+                    }
+                }
+                fclose(fp);
+            } else {
+                char dir_path[4096];
+                snprintf(dir_path, sizeof(dir_path), "%s/xemu", system_dir);
+                g_mkdir_with_parents(dir_path, 0755);
+                fp = fopen(cfg_path, "w");
+                if (fp) {
+                    fprintf(fp, "# xemu libretro UDP Tunnel configuration\n"
+                                "bind_addr=0.0.0.0:9368\n"
+                                "remote_addr=1.2.3.4:9368\n");
+                    fclose(fp);
+                }
+            }
+        }
+        g_config.net.backend = CONFIG_NET_BACKEND_UDP;
+        xemu_settings_set_string(&g_config.net.udp.bind_addr, bind_addr);
+        xemu_settings_set_string(&g_config.net.udp.remote_addr, remote_addr);
+        LRLOG_INFO("[xemu] UDP Tunnel: bind=%s remote=%s\n",
+                   g_config.net.udp.bind_addr, g_config.net.udp.remote_addr);
     }
     /* The NAT's host forwards (xemu-net.c), standalone's net.nat.forward_ports:
      * only the FTP one, always with NAT, without an option (NNshi) */

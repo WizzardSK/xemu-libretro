@@ -90,7 +90,9 @@ jobs:
         run: |
           export NDK_ROOT=$ANDROID_NDK_LATEST_HOME ANDROID_ABI=${{ matrix.abi }} API_LEVEL=29
           export NUMPROC=$(nproc)
-          bash .ci/libretro-android.sh
+          # Without the runner's NDK variables, which the buildbot's image lacks
+          env -u ANDROID_NDK -u ANDROID_NDK_ROOT -u ANDROID_NDK_HOME \
+            -u ANDROID_NDK_LATEST_HOME bash .ci/libretro-android.sh
 
       - uses: actions/upload-artifact@v4
         with:

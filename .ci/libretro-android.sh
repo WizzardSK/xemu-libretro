@@ -20,6 +20,9 @@ NUMPROC=${NUMPROC:-$(nproc)}
 API_LEVEL=${API_LEVEL:-29}
 NDK_ROOT=${NDK_ROOT:-${ANDROID_NDK_HOME:-}}
 [ -d "$NDK_ROOT" ]
+# CMake, which builds glslang for QEMU's meson, finds the NDK only through
+# these: the buildbot's image does not set them, GitHub's runners do
+export ANDROID_NDK_ROOT=$NDK_ROOT ANDROID_NDK=$NDK_ROOT
 git config --global --add safe.directory '*' || true
 
 case "$ANDROID_ABI" in

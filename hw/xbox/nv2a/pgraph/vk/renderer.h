@@ -300,6 +300,10 @@ typedef struct TextureBinding {
      * normalized depth) instead of unpacking an X8_Y24 copy
      * (PshState.zeta_direct; NNshi: Splinter Cell's shadow depth at 4x) */
     bool zeta_direct;
+    /* a depth buffer read through a colour format: packed by a draw
+     * (pgraph_vk_zeta_pack_to_texture) at its last conversion, else copied
+     * through buffers (the profile's zeta-tex lines) */
+    bool zeta_packed;
     VkImageCreateInfo image_ci; /* creation parameters (image pool key) */
 } TextureBinding;
 

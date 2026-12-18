@@ -715,6 +715,7 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
                                            texture->current_layout, pw, ph)) {
             texture->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
             texture->draw_time = surface->draw_time;
+            texture->zeta_packed = true;
             return;
         }
     }
@@ -915,6 +916,23 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
     pgraph_vk_end_nondraw_commands(pg, cmd);
 
     texture->draw_time = surface->draw_time;
+    texture->zeta_packed = false;
+}
+
+/* The profile's zeta-tex line of a depth buffer bound as a texture, with
+ * how its texture is made: sampled in place (zeta_direct), packed by a draw
+ * or copied through buffers (its last conversion) */
+static void zeta_tex_note_bind(SurfaceBinding *surface,
+                               const TextureShape *state,
+                               const TextureBinding *snode)
+{
+    if (!surface || surface->color) {
+        return;
+    }
+    nv2a_zeta_tex_note(surface->vram_addr, surface->width, surface->height,
+                       surface->shape.zeta_format, state->color_format,
+                       surface->scale,
+                       snode->zeta_direct ? 0 : snode->zeta_packed ? 1 : 2);
 }
 
 /* Compatible render surfaces are sampled in place, not copied per bind:
@@ -2283,11 +2301,6 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     }
     const bool zeta_scaled = surface_to_texture && !surface->color &&
                              key.scale > 1;
-    if (surface_to_texture && !surface->color) {
-        nv2a_zeta_tex_note(surface->vram_addr, surface->width,
-                           surface->height, surface->shape.zeta_format,
-                           state.color_format, surface->scale);
-    }
 
     uint64_t key_hash = fast_hash((void*)&key, sizeof(key));
     LruNode *node = lru_lookup(&r->texture_cache, key_hash, &key);
@@ -2401,6 +2414,8 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
         resolve_unit_sampler(pg, texture_idx, &state, filter, address,
                              border_color_pack32, max_anisotropy);
+        zeta_tex_note_bind(surface_to_texture ? surface : NULL, &state,
+                           snode);
 
         NV2A_VK_DGROUP_END();
         return;
@@ -2548,6 +2563,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
     resolve_unit_sampler(pg, texture_idx, &state, filter, address,
                          border_color_pack32, max_anisotropy);
+    zeta_tex_note_bind(surface_to_texture ? surface : NULL, &state, snode);
 
     NV2A_VK_DGROUP_END();
 }

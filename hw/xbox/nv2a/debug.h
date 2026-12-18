@@ -199,9 +199,10 @@ void nv2a_surf_cpu_note(uint32_t addr, unsigned w, unsigned h, bool color,
  * Upscaling Threshold */
 void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color);
 /* With the missed render targets list on: a depth buffer sampled as a
- * texture */
+ * texture, and how (0: sampled in place, 1: packed by a draw, 2: copied
+ * through buffers) */
 void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
-                        unsigned tex_fmt, unsigned scale);
+                        unsigned tex_fmt, unsigned scale, unsigned how);
 /* With the surface list on: a render target built on the GPU from older
  * targets over its memory (Vulkan handoff): the new target, one source, the
  * source's place in it (guest pixels), the part copied, the source's order

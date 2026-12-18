@@ -337,14 +337,14 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color)
  * read as and their scale */
 typedef struct ZetaTex {
     uint32_t addr;
-    unsigned w, h, zfmt, tex_fmt, scale;
+    unsigned w, h, zfmt, tex_fmt, scale, how;
     uint64_t count;
 } ZetaTex;
 static ZetaTex zeta_tex[64];
 static int zeta_tex_n;
 
 void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
-                        unsigned tex_fmt, unsigned scale)
+                        unsigned tex_fmt, unsigned scale, unsigned how)
 {
     if (!qatomic_read(&nv2a_prof_s2t_on)) {
         return;
@@ -354,7 +354,7 @@ void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
     for (int i = 0; i < zeta_tex_n; i++) {
         ZetaTex *e = &zeta_tex[i];
         if (e->addr == addr && e->w == w && e->h == h && e->zfmt == zfmt &&
-            e->tex_fmt == tex_fmt && e->scale == scale) {
+            e->tex_fmt == tex_fmt && e->scale == scale && e->how == how) {
             e->count++;
             qemu_mutex_unlock(&s2t_miss_lock);
             return;
@@ -362,7 +362,7 @@ void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
     }
     if (zeta_tex_n < (int)ARRAY_SIZE(zeta_tex)) {
         zeta_tex[zeta_tex_n++] = (ZetaTex){ addr, w, h, zfmt, tex_fmt, scale,
-                                            1 };
+                                            how, 1 };
     }
     qemu_mutex_unlock(&s2t_miss_lock);
 }
@@ -595,15 +595,20 @@ void nv2a_s2t_miss_dump(FILE *f)
                 e->sw, e->sh, e->spitch, e->sbpp);
     }
     if (qatomic_read(&nv2a_prof_s2t_on)) {
+        static const char *const zeta_how[] = {
+            "sampled in place", "packed by a draw",
+            "copied through buffers and a compute pass",
+        };
         fprintf(f, "# depth buffers sampled as textures (count of texture "
-                   "binds over the run; address, size, depth format, texture "
-                   "format, target scale)%s\n",
+                   "binds over the run; how; address, size, depth format, "
+                   "texture format, target scale)%s\n",
                 zeta_tex_n ? "" : ": none");
         for (int i = 0; i < zeta_tex_n; i++) {
             ZetaTex *e = &zeta_tex[i];
-            fprintf(f, "zeta-tex %" PRIu64 " %08x %ux%u zeta %02x as fmt %02x "
-                       "scale %u\n", e->count, e->addr, e->w, e->h, e->zfmt,
-                    e->tex_fmt, e->scale);
+            fprintf(f, "zeta-tex %" PRIu64 " %s: %08x %ux%u zeta %02x as fmt "
+                       "%02x scale %u\n", e->count,
+                    e->how < ARRAY_SIZE(zeta_how) ? zeta_how[e->how] : "?",
+                    e->addr, e->w, e->h, e->zfmt, e->tex_fmt, e->scale);
         }
     }
     if (qatomic_read(&nv2a_prof_surf_on) && !surf_site_n) {

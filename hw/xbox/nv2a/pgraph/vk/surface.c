@@ -1553,6 +1553,9 @@ static void surface_kind_switch(PGRAPHState *pg, SurfaceBinding *src,
         pgraph_vk_trash_push(r, &e1);
     }
     dst->draw_time = src->draw_time;
+    /* its pipeline's static vertex input leaves the dynamic one undefined */
+    r->vi_last.valid = false;
+    r->dyn_last.valid = false;
 }
 
 /* A depth buffer read as a texture through a colour format (A8R8G8B8 or
@@ -1684,6 +1687,11 @@ bool pgraph_vk_zeta_pack_to_texture(PGRAPHState *pg, SurfaceBinding *src,
     pgraph_vk_trash_push(r, &e0);
     pgraph_vk_trash_push(r, &e1);
     pgraph_vk_trash_push(r, &e2);
+    /* Its pipeline takes the vertex input statically, which leaves the
+     * dynamic vertex input undefined (by the spec): the next draw sets it
+     * again, as after a clear */
+    r->vi_last.valid = false;
+    r->dyn_last.valid = false;
     return true;
 }
 

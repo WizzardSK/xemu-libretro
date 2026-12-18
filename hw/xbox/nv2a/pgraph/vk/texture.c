@@ -2469,8 +2469,12 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
          /* a 16-bit one read as a Y16 depth texture: the same value as
           * its R16 copy, normalized (NNshi: Fable's 768x768 shadow depth,
           * copied at 4x each time it was bound) */
-         (state.color_format ==
-              NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_Y16_FIXED &&
+         ((state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_Y16_FIXED ||
+           /* or its swizzled kind: the copy takes the image as it is too
+            * (NNshi: Breakdown's 512x512 ones) */
+           state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_SZ_DEPTH_Y16_FIXED) &&
           surface->host_fmt.vk_format == VK_FORMAT_D16_UNORM));
 
     VkImageCreateInfo image_create_info = {

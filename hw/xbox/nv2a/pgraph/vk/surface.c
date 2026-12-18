@@ -1996,6 +1996,26 @@ static bool remap_bytes_inside(const SurfaceBinding *a,
            a->vram_addr + a->size <= b->vram_addr + b->size;
 }
 
+/* Whether the range lies wholly inside one live surface that surface_put will
+ * evict as dead: RAM there was never written back, so an upload from it is as
+ * dead as one over a recorded discard (Splinter Cell makes a colour target
+ * over its shadow depth every frame). */
+static bool inside_dead_surface(NV2AState *d, SurfaceBinding const *target)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+    SurfaceBinding *s;
+
+    QTAILQ_FOREACH (s, &r->surfaces, entry) {
+        /* a clean one left RAM as its content: that upload is not dead */
+        if (s->draw_dirty && s->vram_addr <= target->vram_addr &&
+            s->vram_addr + s->size >= target->vram_addr + target->size &&
+            pgraph_writeback_dead(d, s->vram_addr, s->size, s->cpu_reads)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void invalidate_overlapping_surfaces(NV2AState *d,
                                             SurfaceBinding const *surface)
 {
@@ -3766,8 +3786,9 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
                 target.upload_pending = true;
             }
             if (!hn && !settled && !reclaimed && target.upload_pending &&
-                pgraph_writeback_discarded(&d->pgraph, target.vram_addr,
-                                           target.size)) {
+                (pgraph_writeback_discarded(&d->pgraph, target.vram_addr,
+                                            target.size) ||
+                 inside_dead_surface(d, &target))) {
                 if (memory_region_test_and_clear_dirty(d->vram,
                                                        target.vram_addr,
                                                        target.size,

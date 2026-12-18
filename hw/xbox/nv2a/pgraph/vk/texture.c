@@ -2459,13 +2459,19 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         surface != r->zeta_binding && !s2t_parked && !zeta_y16 &&
         state.width == surface->width && state.height == surface->height &&
         state.dimensionality == 2 && !state.cubemap && state.levels <= 1 &&
-        (state.color_format ==
-             NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FIXED ||
-         state.color_format ==
-             NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FLOAT) &&
         !surface->shape.z_format &&
-        (surface->host_fmt.vk_format == VK_FORMAT_D24_UNORM_S8_UINT ||
-         surface->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT);
+        (((state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FIXED ||
+           state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FLOAT) &&
+          (surface->host_fmt.vk_format == VK_FORMAT_D24_UNORM_S8_UINT ||
+           surface->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT)) ||
+         /* a 16-bit one read as a Y16 depth texture: the same value as
+          * its R16 copy, normalized (NNshi: Fable's 768x768 shadow depth,
+          * copied at 4x each time it was bound) */
+         (state.color_format ==
+              NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_Y16_FIXED &&
+          surface->host_fmt.vk_format == VK_FORMAT_D16_UNORM));
 
     VkImageCreateInfo image_create_info = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,

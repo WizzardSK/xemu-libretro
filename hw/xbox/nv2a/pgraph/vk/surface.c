@@ -1065,6 +1065,10 @@ static bool surface_kind_switch_ok(PGRAPHVkState *r, const SurfaceBinding *old,
  * the compute shaders' conversions. The stencil cannot be written from a
  * fragment shader without VK_EXT_shader_stencil_export: color to depth
  * clears it, as OpenGL loses it. */
+/* The depth back to its 24 bits: round(), not + 0.5. Past 2^23 a float has
+ * no halves, so + 0.5 rounded odd depths up by one and the far plane (1.0)
+ * to 2^24, which wraps to 0 once shifted by 8 (NNshi: Midtown Madness 3's
+ * sky, masked by a stencil drawn from the depth read as Y16). */
 static const char *kind_frag_glsl(int idx)
 {
     switch (idx) {
@@ -1079,7 +1083,7 @@ static const char *kind_frag_glsl(int idx)
                "    ivec2 p = ivec2(gl_FragCoord.xy);\n"
                "    float z = texelFetch(depth_tex, p, 0).r;\n"
                "    uint d = depth_float ? uint(int(z * float(0xffffff)))\n"
-               "                         : uint(z * 16777215.0 + 0.5);\n"
+               "                         : min(uint(round(z * 16777215.0)), 0xffffffu);\n"
                "    uint s = texelFetch(stencil_tex, p, 0).r & 0xffu;\n"
                "    out_color = vec4(float((d >> 8) & 0xffu),\n"
                "                     float(d & 0xffu),\n"
@@ -1111,7 +1115,7 @@ static const char *kind_frag_glsl(int idx)
                "    ivec2 p = ivec2(q.x >> 1, q.y);\n"
                "    float z = texelFetch(depth_tex, p, 0).r;\n"
                "    uint d = depth_float ? uint(int(z * float(0xffffff)))\n"
-               "                         : uint(z * 16777215.0 + 0.5);\n"
+               "                         : min(uint(round(z * 16777215.0)), 0xffffffu);\n"
                "    uint s = texelFetch(stencil_tex, p, 0).r & 0xffu;\n"
                "    uint v = (d << 8) | s;\n"
                "    uint h = (q.x & 1) != 0 ? (v >> 16) : (v & 0xffffu);\n"

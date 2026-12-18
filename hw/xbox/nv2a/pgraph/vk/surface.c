@@ -1096,6 +1096,28 @@ static const char *kind_frag_glsl(int idx)
                "    uint d = (uint(c.a) << 16) | (uint(c.r) << 8) | uint(c.g);\n"
                "    gl_FragDepth = float(d) / 16777215.0;\n"
                "}\n";
+    case 3:
+        /* a depth buffer read as Y16, two texels per depth pixel: the low
+         * then the high half of depth << 8 | stencil, as R8G8 (texture.c,
+         * zeta_y16_view) */
+        return "#version 450\n"
+               "layout(set = 0, binding = 0) uniform sampler2D depth_tex;\n"
+               "layout(set = 0, binding = 1) uniform usampler2D stencil_tex;\n"
+               "layout(constant_id = 0) const bool depth_float = false;\n"
+               "layout(location = 0) out vec4 out_color;\n"
+               "void main()\n"
+               "{\n"
+               "    ivec2 q = ivec2(gl_FragCoord.xy);\n"
+               "    ivec2 p = ivec2(q.x >> 1, q.y);\n"
+               "    float z = texelFetch(depth_tex, p, 0).r;\n"
+               "    uint d = depth_float ? uint(int(z * float(0xffffff)))\n"
+               "                         : uint(z * 16777215.0 + 0.5);\n"
+               "    uint s = texelFetch(stencil_tex, p, 0).r & 0xffu;\n"
+               "    uint v = (d << 8) | s;\n"
+               "    uint h = (q.x & 1) != 0 ? (v >> 16) : (v & 0xffffu);\n"
+               "    out_color = vec4(float(h & 0xffu), float(h >> 8),\n"
+               "                     0.0, 0.0) / 255.0;\n"
+               "}\n";
     default:
         return "#version 450\n"
                "layout(set = 0, binding = 0) uniform sampler2D color_tex;\n"
@@ -1185,10 +1207,11 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
     }
     kind_init_common(r);
 
-    static const VkFormat formats[3] = { VK_FORMAT_B8G8R8A8_UNORM,
+    static const VkFormat formats[4] = { VK_FORMAT_B8G8R8A8_UNORM,
                                          VK_FORMAT_D24_UNORM_S8_UINT,
-                                         VK_FORMAT_D32_SFLOAT_S8_UINT };
-    bool depth = idx > 0;
+                                         VK_FORMAT_D32_SFLOAT_S8_UINT,
+                                         VK_FORMAT_R8G8_UNORM };
+    bool depth = idx == 1 || idx == 2;
     VkImageLayout layout = depth ?
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL :
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -1257,7 +1280,7 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
         r, VK_SHADER_STAGE_FRAGMENT_BIT, kind_frag_glsl(idx));
     /* color from a float depth (D32S8): the compute packing's conversion */
     VkBool32 depth_float =
-        idx == 0 && r->kind.zeta_float;
+        (idx == 0 || idx == 3) && r->kind.zeta_float;
     VkSpecializationMapEntry spec_entry = { 0, 0, sizeof(VkBool32) };
     VkSpecializationInfo spec = { 1, &spec_entry, sizeof(VkBool32),
                                   &depth_float };
@@ -1273,7 +1296,7 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
             .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
             .module = frag->module,
             .pName = "main",
-            .pSpecializationInfo = idx == 0 ? &spec : NULL,
+            .pSpecializationInfo = (idx == 0 || idx == 3) ? &spec : NULL,
         },
     };
     VkPipelineVertexInputStateCreateInfo vi = {
@@ -1343,7 +1366,7 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
 
 static void kind_finalize(PGRAPHVkState *r)
 {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < ARRAY_SIZE(r->kind.pipeline); i++) {
         if (r->kind.pipeline[i]) {
             vkDestroyPipeline(r->device, r->kind.pipeline[i], NULL);
             vkDestroyRenderPass(r->device, r->kind.render_pass[i], NULL);
@@ -1526,6 +1549,138 @@ static void surface_kind_switch(PGRAPHState *pg, SurfaceBinding *src,
         pgraph_vk_trash_push(r, &e1);
     }
     dst->draw_time = src->draw_time;
+}
+
+/* A depth buffer read as a texture through a colour format (A8R8G8B8 or
+ * Y16: its raw bits, which no view of a depth image gives), packed straight
+ * into the texture's image by one draw at the internal resolution: no copy
+ * into a buffer, compute packing and copy back (NNshi: Midtown Madness 3 and
+ * Midnight Club 3, about 20 % of their GPU time at 4x). The packing is the
+ * kind switch's and the compute path's. False when it cannot: the caller
+ * copies. The image must be a colour attachment. */
+bool pgraph_vk_zeta_pack_to_texture(PGRAPHState *pg, SurfaceBinding *src,
+                                    VkImage dst_image, VkFormat dst_format,
+                                    VkImageLayout dst_layout, unsigned int w,
+                                    unsigned int h)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    int idx = dst_format == VK_FORMAT_B8G8R8A8_UNORM ? 0 :
+              dst_format == VK_FORMAT_R8G8_UNORM     ? 3 :
+                                                       -1;
+    if (idx < 0 || src->color || !src->image ||
+        !(src->host_fmt.aspect & VK_IMAGE_ASPECT_STENCIL_BIT)) {
+        return false;
+    }
+    static int sampled = -1;
+    if (sampled < 0) {
+        sampled = kind_sampled_ok(r, src->host_fmt.vk_format);
+    }
+    if (!sampled) {
+        return false;
+    }
+
+    if (r->kind.pipeline_layout && pgraph_vk_kind_needs_finish(r)) {
+        pgraph_vk_finish(pg, VK_FINISH_REASON_NEED_BUFFER_SPACE);
+    }
+    r->kind.zeta_float = src->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT;
+    kind_init_pipeline(r, idx);
+
+    VkImageView v0 = kind_aspect_view(r, src, VK_IMAGE_ASPECT_DEPTH_BIT);
+    VkImageView v1 = kind_aspect_view(r, src, VK_IMAGE_ASPECT_STENCIL_BIT);
+    VkImageViewCreateInfo dci = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        .image = dst_image,
+        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+        .format = dst_format,
+        .subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        .subresourceRange.levelCount = 1,
+        .subresourceRange.layerCount = 1,
+    };
+    VkImageView dv;
+    VK_CHECK(vkCreateImageView(r->device, &dci, NULL, &dv));
+
+    VkDescriptorSet set = r->kind.sets[r->kind.set_index++];
+    VkDescriptorImageInfo ii[2] = {
+        { r->kind.sampler, v0, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+        { r->kind.sampler, v1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+    };
+    VkWriteDescriptorSet wr[2];
+    for (int i = 0; i < 2; i++) {
+        wr[i] = (VkWriteDescriptorSet){
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = set,
+            .dstBinding = i,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = &ii[i],
+        };
+    }
+    vkUpdateDescriptorSets(r->device, 2, wr, 0, NULL);
+
+    VkFramebufferCreateInfo fci = {
+        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+        .renderPass = r->kind.render_pass[idx],
+        .attachmentCount = 1,
+        .pAttachments = &dv,
+        .width = w,
+        .height = h,
+        .layers = 1,
+    };
+    VkFramebuffer fb;
+    VK_CHECK(vkCreateFramebuffer(r->device, &fci, NULL, &fb));
+
+    VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
+    pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
+
+    bool src_in_place = src->in_shader_read;
+    if (!src_in_place) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, src->image, src->host_fmt.vk_format,
+            pgraph_vk_surface_base_layout(src),
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
+    pgraph_vk_transition_image_layout(pg, cmd, dst_image, dst_format, dst_layout,
+                                      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    VkRenderPassBeginInfo rbi = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass = r->kind.render_pass[idx],
+        .framebuffer = fb,
+        .renderArea.extent = { w, h },
+    };
+    vkCmdBeginRenderPass(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      r->kind.pipeline[idx]);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            r->kind.pipeline_layout, 0, 1, &set, 0, NULL);
+    VkViewport viewport = { 0, 0, w, h, 0.0f, 1.0f };
+    VkRect2D scissor = { { 0, 0 }, { w, h } };
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdEndRenderPass(cmd);
+
+    pgraph_vk_transition_image_layout(pg, cmd, dst_image, dst_format,
+                                      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    if (!src_in_place) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, src->image, src->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            pgraph_vk_surface_base_layout(src));
+    }
+    pgraph_vk_end_debug_marker(r, cmd);
+    pgraph_vk_end_nondraw_commands(pg, cmd);
+
+    struct XemuVkTrashEntry e = { .framebuffer = fb };
+    struct XemuVkTrashEntry e0 = { .image_view = v0 };
+    struct XemuVkTrashEntry e1 = { .image_view = v1 };
+    struct XemuVkTrashEntry e2 = { .image_view = dv };
+    pgraph_vk_trash_push(r, &e);
+    pgraph_vk_trash_push(r, &e0);
+    pgraph_vk_trash_push(r, &e1);
+    pgraph_vk_trash_push(r, &e2);
+    return true;
 }
 
 /* NV09F BLEND_AND between two B8G8R8A8 colour targets at the same scale:

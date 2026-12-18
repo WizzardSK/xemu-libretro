@@ -701,6 +701,23 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
 
     unsigned int scaled_width = surface->width * surface->scale,
                  scaled_height = surface->height * surface->scale;
+
+    /* Read through a colour format (A8R8G8B8, Y16): one draw packs the
+     * depth straight into the texture, no buffers in between (NNshi: MM3,
+     * MC3). The texture was made a colour attachment for it. */
+    if (texture->image_ci.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) {
+        unsigned int pw = zeta_y16_view(surface, state) ? scaled_width * 2 :
+                                                          scaled_width;
+        pw = MIN(pw, texture->image_ci.extent.width);
+        unsigned int ph = MIN(scaled_height, texture->image_ci.extent.height);
+        if (pgraph_vk_zeta_pack_to_texture(pg, surface, texture->image,
+                                           vkf.vk_format,
+                                           texture->current_layout, pw, ph)) {
+            texture->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            texture->draw_time = surface->draw_time;
+            return;
+        }
+    }
     /* Before the recording below: growing settles everything. */
     pgraph_vk_buffer_ensure_capacity(pg, BUFFER_COMPUTE_DST,
                                      (VkDeviceSize)scaled_width *
@@ -2460,6 +2477,13 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         image_create_info.extent.height *= key.scale;
     }
 
+    /* a depth buffer read through a colour format is packed into the
+     * texture by a draw (pgraph_vk_zeta_pack_to_texture) */
+    if (surface_to_texture && !surface->color && !s2t_borrow_zeta &&
+        (vkf.vk_format == VK_FORMAT_B8G8R8A8_UNORM ||
+         vkf.vk_format == VK_FORMAT_R8G8_UNORM)) {
+        image_create_info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    }
     snode->zeta_direct = s2t_borrow_zeta;
     if (s2t_borrow || s2t_borrow_zeta) {
         snode->image = surface->image;

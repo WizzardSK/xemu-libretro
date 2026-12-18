@@ -655,8 +655,8 @@ typedef struct PGRAPHVkState {
      * 0 color B8G8R8A8, 1 depth D24S8, 2 depth D32S8, made on first use;
      * the descriptor sets rotate, reset when every submission settled. */
     struct {
-        VkRenderPass render_pass[3];
-        VkPipeline pipeline[3];
+        VkRenderPass render_pass[4];
+        VkPipeline pipeline[4];
         VkPipelineLayout pipeline_layout;
         VkDescriptorSetLayout set_layout;
         VkDescriptorPool pool;
@@ -935,6 +935,10 @@ void pgraph_vk_finalize_surfaces(PGRAPHState *pg);
 void pgraph_vk_surface_flush(NV2AState *d);
 void pgraph_vk_process_pending_downloads(NV2AState *d);
 void pgraph_vk_surface_download_if_dirty(NV2AState *d, SurfaceBinding *surface);
+bool pgraph_vk_zeta_pack_to_texture(PGRAPHState *pg, SurfaceBinding *src,
+                                    VkImage dst_image, VkFormat dst_format,
+                                    VkImageLayout dst_layout, unsigned int w,
+                                    unsigned int h);
 SurfaceBinding *pgraph_vk_surface_get_within(NV2AState *d, hwaddr addr);
 void pgraph_vk_wait_for_surface_download(SurfaceBinding *e);
 void pgraph_vk_download_dirty_surfaces(NV2AState *d);

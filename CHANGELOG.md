@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: a depth buffer the game reads as a colour texture (A8R8G8B8 or Y16, its raw bits) is packed into the texture by one draw at the internal resolution, instead of a copy into a buffer, a compute pass and a copy back (NNshi: Midtown Madness 3 and Midnight Club 3, whose depth textures took about 20 % of their GPU time at 4x).
 - Vulkan: a 24-bit depth buffer the game samples as a shadow map (X8_Y24) is read in place, at the internal resolution, through a view on its depth aspect, with a float border colour: no copy through two buffers and a packing pass each time it is sampled (NNshi: Splinter Cell's 1024x512 shadow depth, 4096x2048 at 4x; OutRun 2's GPU use from 44 % to 33 %). Not the bound depth buffer, which is still copied, and not a float Z buffer. Shaders sampling one are new (the shader cache builds them again).
 - Vulkan: a colour target that lies wholly inside a dirty surface about to be evicted as dead is not uploaded (Splinter Cell, about 11 % at 4x).
 - Network Backend NAT: port 2121 on the host reaches the FTP server of the Xbox dashboard on port 21, as standalone's net.nat.forward_ports can; the core forwarded no ports before. FTP clients connect to the host's LAN address in active mode, as at 127.0.0.1 the server's connection back for the data goes to the Xbox itself (NNshi).

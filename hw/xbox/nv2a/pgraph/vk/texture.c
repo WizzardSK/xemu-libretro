@@ -2496,7 +2496,8 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * texture by a draw (pgraph_vk_zeta_pack_to_texture) */
     if (surface_to_texture && !surface->color && !s2t_borrow_zeta &&
         (vkf.vk_format == VK_FORMAT_B8G8R8A8_UNORM ||
-         vkf.vk_format == VK_FORMAT_R8G8_UNORM)) {
+         vkf.vk_format == VK_FORMAT_R8G8_UNORM ||
+         vkf.vk_format == VK_FORMAT_R8G8B8A8_UNORM)) {
         image_create_info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     }
     snode->zeta_direct = s2t_borrow_zeta;

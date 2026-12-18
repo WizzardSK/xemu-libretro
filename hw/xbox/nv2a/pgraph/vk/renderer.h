@@ -659,8 +659,8 @@ typedef struct PGRAPHVkState {
      * 0 color B8G8R8A8, 1 depth D24S8, 2 depth D32S8, made on first use;
      * the descriptor sets rotate, reset when every submission settled. */
     struct {
-        VkRenderPass render_pass[4];
-        VkPipeline pipeline[4];
+        VkRenderPass render_pass[5];
+        VkPipeline pipeline[5];
         VkPipelineLayout pipeline_layout;
         VkDescriptorSetLayout set_layout;
         VkDescriptorPool pool;

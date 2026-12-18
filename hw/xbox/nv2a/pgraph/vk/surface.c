@@ -1100,6 +1100,26 @@ static const char *kind_frag_glsl(int idx)
                "    uint d = (uint(c.a) << 16) | (uint(c.r) << 8) | uint(c.g);\n"
                "    gl_FragDepth = float(d) / 16777215.0;\n"
                "}\n";
+    case 4:
+        /* a depth buffer read as A8B8G8R8 or B8G8R8A8 (an R8G8B8A8 image,
+         * the view's swizzle picks the order): depth << 8 | stencil as the
+         * bytes lie in memory, stencil first */
+        return "#version 450\n"
+               "layout(set = 0, binding = 0) uniform sampler2D depth_tex;\n"
+               "layout(set = 0, binding = 1) uniform usampler2D stencil_tex;\n"
+               "layout(constant_id = 0) const bool depth_float = false;\n"
+               "layout(location = 0) out vec4 out_color;\n"
+               "void main()\n"
+               "{\n"
+               "    ivec2 p = ivec2(gl_FragCoord.xy);\n"
+               "    float z = texelFetch(depth_tex, p, 0).r;\n"
+               "    uint d = depth_float ? uint(int(z * float(0xffffff)))\n"
+               "                         : min(uint(round(z * 16777215.0)), 0xffffffu);\n"
+               "    uint s = texelFetch(stencil_tex, p, 0).r & 0xffu;\n"
+               "    out_color = vec4(float(s), float(d & 0xffu),\n"
+               "                     float((d >> 8) & 0xffu),\n"
+               "                     float((d >> 16) & 0xffu)) / 255.0;\n"
+               "}\n";
     case 3:
         /* a depth buffer read as Y16, two texels per depth pixel: the low
          * then the high half of depth << 8 | stencil, as R8G8 (texture.c,
@@ -1211,10 +1231,11 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
     }
     kind_init_common(r);
 
-    static const VkFormat formats[4] = { VK_FORMAT_B8G8R8A8_UNORM,
+    static const VkFormat formats[5] = { VK_FORMAT_B8G8R8A8_UNORM,
                                          VK_FORMAT_D24_UNORM_S8_UINT,
                                          VK_FORMAT_D32_SFLOAT_S8_UINT,
-                                         VK_FORMAT_R8G8_UNORM };
+                                         VK_FORMAT_R8G8_UNORM,
+                                         VK_FORMAT_R8G8B8A8_UNORM };
     bool depth = idx == 1 || idx == 2;
     VkImageLayout layout = depth ?
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL :
@@ -1284,7 +1305,7 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
         r, VK_SHADER_STAGE_FRAGMENT_BIT, kind_frag_glsl(idx));
     /* color from a float depth (D32S8): the compute packing's conversion */
     VkBool32 depth_float =
-        (idx == 0 || idx == 3) && r->kind.zeta_float;
+        (idx == 0 || idx == 3 || idx == 4) && r->kind.zeta_float;
     VkSpecializationMapEntry spec_entry = { 0, 0, sizeof(VkBool32) };
     VkSpecializationInfo spec = { 1, &spec_entry, sizeof(VkBool32),
                                   &depth_float };
@@ -1300,7 +1321,7 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
             .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
             .module = frag->module,
             .pName = "main",
-            .pSpecializationInfo = (idx == 0 || idx == 3) ? &spec : NULL,
+            .pSpecializationInfo = (idx == 0 || idx == 3 || idx == 4) ? &spec : NULL,
         },
     };
     VkPipelineVertexInputStateCreateInfo vi = {
@@ -1573,6 +1594,7 @@ bool pgraph_vk_zeta_pack_to_texture(PGRAPHState *pg, SurfaceBinding *src,
     PGRAPHVkState *r = pg->vk_renderer_state;
     int idx = dst_format == VK_FORMAT_B8G8R8A8_UNORM ? 0 :
               dst_format == VK_FORMAT_R8G8_UNORM     ? 3 :
+              dst_format == VK_FORMAT_R8G8B8A8_UNORM ? 4 :
                                                        -1;
     if (idx < 0 || src->color || !src->image ||
         !(src->host_fmt.aspect & VK_IMAGE_ASPECT_STENCIL_BIT)) {

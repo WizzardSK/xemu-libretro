@@ -379,6 +379,7 @@ typedef struct PGRAPHState {
      * internal resolution read as a Y16 image twice its width (vk/texture.c,
      * zeta_y16_view) */
     uint8_t tex_units_y16;
+    uint8_t tex_units_zdirect; /* units sampling a depth buffer in place (vk) */
     /* Vulkan: the configured internal resolution, and the size up to which
      * a render target (its larger side) is drawn at 1x instead (0 = off) */
     unsigned int surface_scale_base;

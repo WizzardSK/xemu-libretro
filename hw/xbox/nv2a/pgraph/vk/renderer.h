@@ -295,6 +295,11 @@ typedef struct TextureBinding {
      * (NNshi: MM3's post-processing pass reads one half of each depth
      * pixel) */
     bool zeta_y16;
+    /* ... borrowed from a 24-bit fixed-point depth buffer: image_view is a
+     * view on its depth aspect, which the shader samples as a float (the
+     * normalized depth) instead of unpacking an X8_Y24 copy
+     * (PshState.zeta_direct; NNshi: Splinter Cell's shadow depth at 4x) */
+    bool zeta_direct;
     VkImageCreateInfo image_ci; /* creation parameters (image pool key) */
 } TextureBinding;
 
@@ -442,6 +447,9 @@ typedef struct VkSamplerCacheKey {
     uint8_t dimensionality;
     uint8_t levels;
     uint8_t min_mip, max_mip;
+    /* the format of a depth buffer's view sampled in place (zeta_direct),
+     * else 0: its border colour is a float, not the X8_Y24 copy's integer */
+    uint32_t view_format;
 } VkSamplerCacheKey;
 
 /* initial size; the table doubles when three quarters full */

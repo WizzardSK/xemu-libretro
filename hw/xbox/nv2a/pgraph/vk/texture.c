@@ -913,7 +913,8 @@ static void s2t_borrow_sync(PGRAPHState *pg, SurfaceBinding *surface)
     VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
     pgraph_vk_transition_image_layout(
         pg, cmd, surface->image, surface->host_fmt.vk_format,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        surface->color ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL :
+                         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     pgraph_vk_end_nondraw_commands(pg, cmd);
     surface->in_shader_read = true;
@@ -1499,7 +1500,10 @@ static void create_texture_view(PGRAPHVkState *r, TextureBinding *snode,
             VK_IMAGE_VIEW_TYPE_CUBE :
             dimensionality_to_vk_image_view_type[state->dimensionality],
         .format = snode->image_ci.format,
-        .subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        /* a depth buffer sampled in place: its depth aspect */
+        .subresourceRange.aspectMask = snode->zeta_direct ?
+                                           VK_IMAGE_ASPECT_DEPTH_BIT :
+                                           VK_IMAGE_ASPECT_COLOR_BIT,
         .subresourceRange.baseMipLevel = 0,
         .subresourceRange.levelCount = snode->image_ci.mipLevels,
         .subresourceRange.baseArrayLayer = 0,
@@ -1731,12 +1735,14 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
                                           const TextureShape *state,
                                           uint32_t filter, uint32_t address,
                                           uint32_t border_color_pack32,
-                                          uint32_t max_anisotropy);
+                                          uint32_t max_anisotropy,
+                                          VkFormat view_format);
 
 static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
                                    uint32_t filter, uint32_t address,
                                    uint32_t border_color_pack32,
-                                   uint32_t max_anisotropy)
+                                   uint32_t max_anisotropy,
+                                   VkFormat view_format)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
@@ -1753,6 +1759,7 @@ static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
     k.levels = state->levels;
     k.min_mip = state->min_mipmap_level;
     k.max_mip = state->max_mipmap_level;
+    k.view_format = view_format;
     /* Room for one more below three quarters: grown (doubled, every entry
      * moved to its slot in the new table) before the probe, so the probe
      * always ends at the key or at a free slot. A full table used to hand
@@ -1790,7 +1797,7 @@ static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
             r->sampler_cache[s].key = k;
             r->sampler_cache[s].sampler = create_sampler_for_state(
                 pg, state, filter, address, border_color_pack32,
-                max_anisotropy);
+                max_anisotropy, view_format);
             r->sampler_cache_n++;
             return r->sampler_cache[s].sampler;
         }
@@ -1849,8 +1856,10 @@ static void resolve_unit_sampler(PGRAPHState *pg, int texture_idx,
 
     /* Sampler state (filter, address, border, anisotropy) stays out of the
      * image key, as on GL: one image serves every sampler it is read with. */
+    const TextureBinding *b = r->texture_bindings[texture_idx];
     r->texture_unit_sampler[texture_idx] = sampler_cache_get(
-        pg, state, filter, address, border_color_pack32, max_anisotropy);
+        pg, state, filter, address, border_color_pack32, max_anisotropy,
+        b && b->zeta_direct ? b->image_ci.format : 0);
 }
 
 /* Every input comes from the shape and the four sampler registers. */
@@ -1858,7 +1867,8 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
                                           const TextureShape *state_in,
                                           uint32_t filter, uint32_t address,
                                           uint32_t border_color_pack32,
-                                          uint32_t max_anisotropy)
+                                          uint32_t max_anisotropy,
+                                          VkFormat view_format)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
     const TextureShape state = *state_in;
@@ -1872,7 +1882,12 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
     VkSamplerCustomBorderColorCreateInfoEXT custom_border_color_create_info;
     VkBorderColor vk_border_color;
 
-    bool is_integer_type = vkf.vk_format == VK_FORMAT_R32_UINT;
+    /* A depth buffer sampled in place (view_format): a float border, the
+     * value the X8_Y24 copy's integer one gave once normalized (its red,
+     * the depth), on the view's format. An integer border on that view is
+     * undefined: OutRun 2 put shadows on the road and the buildings beyond
+     * its shadow map (NNshi's RenderDoc capture). */
+    bool is_integer_type = vkf.vk_format == VK_FORMAT_R32_UINT && !view_format;
 
     if (r->custom_border_color_extension_enabled) {
         vk_border_color = is_integer_type ? VK_BORDER_COLOR_INT_CUSTOM_EXT :
@@ -1881,7 +1896,7 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
             (VkSamplerCustomBorderColorCreateInfoEXT){
                 .sType =
                     VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT,
-                .format = vkf.vk_format,
+                .format = view_format ? view_format : vkf.vk_format,
                 .pNext = sampler_next_struct
             };
         if (is_integer_type) {
@@ -1901,6 +1916,9 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
         // FIXME: Handle custom color in shader
         if (is_integer_type) {
             vk_border_color = VK_BORDER_COLOR_INT_TRANSPARENT_BLACK;
+        } else if (view_format) {
+            /* the copy's integer transparent black: depth 0 */
+            vk_border_color = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
         } else if (border_color_pack32 == 0x00000000) {
             vk_border_color = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
         } else if (border_color_pack32 == 0xff000000) {
@@ -2263,7 +2281,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * live surface here, not bound as the color target; else rebuilt. */
     if (binding_found && snode->s2t_borrowed &&
         (!surface_to_texture || snode->image != surface->image ||
-         surface == r->color_binding)) {
+         surface == r->color_binding || surface == r->zeta_binding)) {
         texture_cache_release_node_resources(r, snode);
         binding_found = false;
     }
@@ -2398,6 +2416,24 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         state.dimensionality == 2 && !state.cubemap &&
         kelvin_color_format_vk_map[state.color_format].vk_format ==
             surface->host_fmt.vk_format;
+    /* A 24-bit fixed-point depth buffer read as an X8_Y24 shadow map: the
+     * shader samples its depth aspect in place (zeta_direct) instead of
+     * the copy through two buffers and a packing pass, at the internal
+     * resolution as it is (NNshi: Splinter Cell's 1024x512 shadow depth, at
+     * 4x 4096x2048, copied each time it was sampled). Not the bound depth
+     * buffer (feedback), not a float Z buffer, whose copy converts it. */
+    bool s2t_borrow_zeta =
+        surface_to_texture && !surface->color &&
+        surface != r->zeta_binding && !s2t_parked && !zeta_y16 &&
+        state.width == surface->width && state.height == surface->height &&
+        state.dimensionality == 2 && !state.cubemap && state.levels <= 1 &&
+        (state.color_format ==
+             NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FIXED ||
+         state.color_format ==
+             NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FLOAT) &&
+        !surface->shape.z_format &&
+        (surface->host_fmt.vk_format == VK_FORMAT_D24_UNORM_S8_UINT ||
+         surface->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT);
 
     VkImageCreateInfo image_create_info = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -2424,11 +2460,15 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         image_create_info.extent.height *= key.scale;
     }
 
-    if (s2t_borrow) {
+    snode->zeta_direct = s2t_borrow_zeta;
+    if (s2t_borrow || s2t_borrow_zeta) {
         snode->image = surface->image;
         snode->allocation = VK_NULL_HANDLE;
         snode->s2t_borrowed = true;
         snode->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        if (s2t_borrow_zeta) {
+            image_create_info.format = surface->host_fmt.vk_format;
+        }
     } else {
         VmaAllocationCreateInfo alloc_create_info = {
             .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
@@ -2444,15 +2484,16 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     snode->image_ci = image_create_info;
     create_texture_view(r, snode, &vkf);
 
-    snode->sampler = create_sampler_for_state(pg, &state, filter, address,
-                                              border_color_pack32,
-                                              max_anisotropy);
+    snode->sampler = create_sampler_for_state(
+        pg, &state, filter, address, border_color_pack32, max_anisotropy,
+        snode->zeta_direct ? snode->image_ci.format : 0);
 
     set_texture_label(pg, snode);
 
     r->texture_bindings[texture_idx] = snode;
     snode->from_surface = surface_to_texture_cube || s2t_borrow ||
-                          surface_to_texture || surface_to_texture_mips;
+                          s2t_borrow_zeta || surface_to_texture ||
+                          surface_to_texture_mips;
     snode->zeta_scaled = zeta_scaled;
     snode->zeta_y16 = zeta_y16;
 
@@ -2471,7 +2512,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         if (mip_srcs[0]) {
             copy_mips_to_texture(pg, mip_srcs, snode, mips_time);
         }
-    } else if (s2t_borrow) {
+    } else if (s2t_borrow || s2t_borrow_zeta) {
         s2t_borrow_sync(pg, surface);
         snode->draw_time = surface->draw_time;
     } else if (surface_to_texture) {

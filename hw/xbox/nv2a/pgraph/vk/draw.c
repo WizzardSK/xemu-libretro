@@ -2525,6 +2525,7 @@ static bool create_pipeline_skippable(PGRAPHState *pg)
     pg->tex_units_rt = 0;
     pg->tex_units_zeta = 0;
     pg->tex_units_y16 = 0;
+    pg->tex_units_zdirect = 0;
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
         if (!pgraph_is_texture_enabled(pg, i) || !r->texture_bindings[i]) {
             continue;
@@ -2538,6 +2539,9 @@ static bool create_pipeline_skippable(PGRAPHState *pg)
         }
         if (r->texture_bindings[i]->from_surface) {
             pg->tex_units_rt |= 1 << i;
+        }
+        if (r->texture_bindings[i]->zeta_direct) {
+            pg->tex_units_zdirect |= 1 << i;
         }
     }
     if (!pgraph_vk_bind_shaders(pg)) {

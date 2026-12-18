@@ -88,6 +88,11 @@ typedef struct PshState {
      * as a 16-bit image twice its width (Midtown Madness 3): read through
      * y16Tex. In the struct's padding, so other shaders keep their seeds. */
     uint8_t zeta_y16;
+    /* bit n: unit n is a 24-bit depth buffer sampled in place through a
+     * view on its depth aspect (Vulkan): sampler2D, the depth already
+     * normalized, instead of the X8_Y24 copy's usampler2D. In the padding
+     * too, so other shaders keep their seeds. */
+    uint8_t zeta_direct;
 
     unsigned int surface_zeta_format;
     enum PshDepthFormat depth_format;

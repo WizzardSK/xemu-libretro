@@ -275,6 +275,7 @@ void pgraph_glsl_set_psh_state(PGRAPHState *pg, PshState *state)
      * read through zpickTex (shaders.c compares the high ones) */
     state->zeta_pick = (pg->tex_units_zeta & 0xf) << 4;
     state->zeta_y16 = pg->tex_units_y16 & 0xf;
+    state->zeta_direct = pg->tex_units_zdirect & 0xf;
     state->window_clip_exclusive = pgraph_reg_r(pg, NV_PGRAPH_SETUPRASTER) &
                                    NV_PGRAPH_SETUPRASTER_WINDOWCLIPTYPE;
     state->combiner_control = pgraph_reg_r(pg, NV_PGRAPH_COMBINECTL);
@@ -938,7 +939,8 @@ static const char *get_sampler_type(struct PixelShader *ps, enum PS_TEXTUREMODES
 
     case PS_TEXTUREMODES_PROJECT2D:
         if (dim == 2) {
-            if (state->tex_x8y24[i] && ps->opts.vulkan) {
+            if (state->tex_x8y24[i] && ps->opts.vulkan &&
+                !(state->zeta_direct & (1 << i))) {
                 return "usampler2D";
             }
             if (state->tex_cubemap[i]) {
@@ -966,7 +968,8 @@ static const char *get_sampler_type(struct PixelShader *ps, enum PS_TEXTUREMODES
 
     case PS_TEXTUREMODES_PROJECT3D:
     case PS_TEXTUREMODES_DOT_STR_3D:
-        if (state->tex_x8y24[i] && ps->opts.vulkan) {
+        if (state->tex_x8y24[i] && ps->opts.vulkan &&
+            !(state->zeta_direct & (1 << i))) {
             return "usampler2D";
         }
         if (state->shadow_map[i]) {
@@ -1025,7 +1028,11 @@ static void psh_append_shadowmap(const struct PixelShader *ps, int i, bool compa
 
     const char *comparison = shadow_comparison_map[ps->state->shadow_depth_func];
 
-    bool extract_msb_24b = ps->state->tex_x8y24[i] && ps->opts.vulkan;
+    /* the X8_Y24 copy holds the depth in its top 24 bits; a depth buffer
+     * sampled in place (zeta_direct) gives it normalized, as the copy's
+     * >> 8 / 0xFFFFFF does, its view's swizzle the same (R, 1, 0, 0) */
+    bool extract_msb_24b = ps->state->tex_x8y24[i] && ps->opts.vulkan &&
+                           !(ps->state->zeta_direct & (1 << i));
 
     mstring_append_fmt(
         vars, "%svec4 t%d_depth%s = textureProj(texSamp%d, %s(pT%d.xyw));\n",
@@ -1036,6 +1043,12 @@ static void psh_append_shadowmap(const struct PixelShader *ps, int i, bool compa
         mstring_append_fmt(vars,
                            "vec4 t%d_depth = vec4(float(t%d_depth_raw.x >> 8) "
                            "/ 0xFFFFFF, 1.0, 0.0, 0.0);\n",
+                           i, i);
+    } else if (ps->state->tex_x8y24[i] && ps->opts.vulkan) {
+        /* in place: 24 bits (y) as the copy says, also for a border texel,
+         * which the view's swizzle may leave as the border colour is */
+        mstring_append_fmt(vars,
+                           "t%d_depth = vec4(t%d_depth.x, 1.0, 0.0, 0.0);\n",
                            i, i);
     }
 

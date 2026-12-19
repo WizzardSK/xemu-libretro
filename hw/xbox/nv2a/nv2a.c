@@ -555,6 +555,9 @@ static void nv2a_vm_state_change(void *opaque, bool running, RunState state)
 static int nv2a_post_save(void *opaque)
 {
     NV2AState *d = opaque;
+    /* The sizes are for a load of this snapshot (pgraph.h, saved_target):
+     * left set, the running game's next targets would take them too. */
+    d->pgraph.saved_target_count = 0;
     nv2a_unlock_fifo(d);
     return 0;
 }

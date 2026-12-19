@@ -1656,6 +1656,19 @@ static void voice_process(MCPXAPUState *d,
                 d, v, NV_PAVS_VOICE_TAR_FCA + (ch % channels) * 4,
                 NV_PAVS_VOICE_TAR_FCA_FC1);
             float q_f = q / (1.0 * 0x8000);
+            /* This state variable filter is stable only while f * q < 2 and
+             * f^2 + 2 f q < 4; outside it runs away to infinity and NaN.
+             * The setting 007 Nightfire and From Russia with Love give their
+             * 2D voices (FC 0, Q FFFFh: f about 1, q about 2) is outside,
+             * and the hardware, in fixed point, plays it without trouble
+             * (here: clicks, then silence). q is kept to at most 1 / f, where
+             * the poles stay off the negative axis: that setting then passes the
+             * voice flat instead of boosting it towards Nyquist, and
+             * settings with f * q up to 1 are unchanged. */
+            float f_max = fmaxf(fc_f, f_from);
+            if (f_max > 0.0f && q_f * f_max > 1.0f) {
+                q_f = 1.0f / f_max;
+            }
             sv_filter *filter = &d->vp.filters[v].svf[ch];
             setup_svf(filter, fc_f, q_f, F_LP);
             for (int i = 0; i < NUM_SAMPLES_PER_FRAME; i++) {

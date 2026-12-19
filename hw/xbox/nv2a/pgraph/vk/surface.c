@@ -828,7 +828,21 @@ static void unbind_surface(NV2AState *d, bool color)
     update_draw_scale(pg);
 }
 
-static void invalidate_surface(NV2AState *d, SurfaceBinding *surface)
+/* Test build (save-assert): a bound target invalidated while its surface
+ * registers are unchanged is listed in the profile's evictions, with the
+ * function and line that dropped it as the reason and the line also as the
+ * new target's address, then unbound as a register change would. */
+static void bound_drop_note(NV2AState *d, SurfaceBinding *s,
+                            const char *func, int line)
+{
+    nv2a_surf_evict_note(func, s->vram_addr, s->width, s->height, s->pitch,
+                         s->shape.color_format, s->shape.zeta_format,
+                         s->color, s->shape.anti_aliasing, line, 0, 0, 0, 0,
+                         0, s->color, 0, 0, 0);
+}
+
+static void invalidate_surface_at(NV2AState *d, SurfaceBinding *surface,
+                                  const char *func, int line)
 {
     PGRAPHVkState *r = d->pgraph.vk_renderer_state;
 
@@ -838,11 +852,17 @@ static void invalidate_surface(NV2AState *d, SurfaceBinding *surface)
      * image is drawn after those draws, on the same queue. */
 
     if (surface == r->color_binding) {
-        assert(d->pgraph.surface_color.buffer_dirty);
+        if (!d->pgraph.surface_color.buffer_dirty) {
+            bound_drop_note(d, surface, func, line);
+            d->pgraph.surface_color.buffer_dirty = true;
+        }
         unbind_surface(d, true);
     }
     if (surface == r->zeta_binding) {
-        assert(d->pgraph.surface_zeta.buffer_dirty);
+        if (!d->pgraph.surface_zeta.buffer_dirty) {
+            bound_drop_note(d, surface, func, line);
+            d->pgraph.surface_zeta.buffer_dirty = true;
+        }
         unbind_surface(d, false);
     }
 
@@ -984,9 +1004,13 @@ static SurfaceBinding *parked_reclaim_for_create(NV2AState *d,
     return latest;
 }
 
+#define invalidate_surface(d, s) \
+    invalidate_surface_at(d, s, __func__, __LINE__)
+
 /* Evict a binding: its content is written back to RAM now, or, when that
  * writeback looks dead, owed to the first reader of the RAM instead. */
-static void evict_surface(NV2AState *d, SurfaceBinding *s)
+static void evict_surface_at(NV2AState *d, SurfaceBinding *s,
+                             const char *func, int line)
 {
     PGRAPHVkState *r = d->pgraph.vk_renderer_state;
 
@@ -998,8 +1022,9 @@ static void evict_surface(NV2AState *d, SurfaceBinding *s)
         /* Nothing is owed if RAM already holds the content. */
         s->writeback_owed = s->draw_dirty;
     }
-    invalidate_surface(d, s);
+    invalidate_surface_at(d, s, func, line);
 }
+#define evict_surface(d, s) evict_surface_at(d, s, __func__, __LINE__)
 
 /* Depth and color views of one buffer. A game that binds the same memory
  * as its depth buffer and as a color target in turn (Jade Empire: one

@@ -232,12 +232,14 @@ typedef struct PGRAPHState {
      * unknown, tracked as state like texture_matrix_enable. */
     bool two_side_light_en;
 
-    /* The color targets' sizes at the last save (render thread), and on a
-     * load those of the snapshot: a target is sized by the clip of the
-     * draw that creates it, so after a load the first draw, often clipped
-     * to the picture inside a letterboxed frame, would create a smaller
-     * target than the game had (LotR: 608x464 instead of 640x480). A
-     * target recreated at the same place takes its saved size once. */
+    /* The color targets' sizes for the save being written (render thread,
+     * cleared once it is written), and on a load those of the snapshot: a
+     * target is sized by the clip of the draw that creates it, so after a
+     * load the first draw, often clipped to the picture inside a
+     * letterboxed frame, would create a smaller target than the game had
+     * (LotR: 608x464 instead of 640x480). A target recreated at the same
+     * place takes its saved size once, unless that size would reach over
+     * the depth buffer. */
 #define PGRAPH_SAVED_TARGETS 16
     PGRAPHSavedTarget saved_target[PGRAPH_SAVED_TARGETS];
     uint32_t saved_target_count;

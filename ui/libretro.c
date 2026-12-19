@@ -38,6 +38,7 @@
 #include <zlib.h>
 #include "ui/libretro-widescreen-titles.h"
 #include "ui/libretro-overscan-titles.h"
+#include "ui/libretro-fog-carry-titles.h"
 #include "ui/libretro-xdb-titles.h"
 #include "ui/libretro-osd.h"
 #include "xemu-xbe.h"
@@ -60,6 +61,7 @@
 #include "libretro_core_options.h"
 #include "xemu-settings.h"
 #include "xemu-version.h"
+#include "target/i386/direct/xd.h"
 
 /* ========================================================================= */
 /* Libretro callback storage                                                 */
@@ -341,17 +343,32 @@ static void pace_dump(const char *path)
     const uint32_t nh = pace_host_n;
     pace_hist(f, "flip", pace_flip_us, nf);
     pace_hist(f, "host", pace_host_us, nh);
-    unsigned int by_new[4] = { 0 }, judder = 0;
+    /* how many host frames each guest frame stayed on screen: a 20 fps
+     * game evenly paced is all 3, a doubled or cut frame shows as a 4 or
+     * a 2 next to it; a guest frame replaced in the same host frame as it
+     * came was never shown (0). The first and the last shown frame are
+     * left out, the run cuts them (NNshi) */
+    unsigned int on_screen[7] = { 0 };
+    uint32_t shown = 0;
+    bool started = false;
     for (uint32_t i = 0; i < nh; i++) {
-        by_new[MIN(pace_host_new[i], 3)]++;
-        /* a host frame with nothing new next to one with two or more */
-        if (i && ((pace_host_new[i] == 0 && pace_host_new[i - 1] >= 2) ||
-                  (pace_host_new[i] >= 2 && pace_host_new[i - 1] == 0))) {
-            judder++;
+        const unsigned int nw = pace_host_new[i];
+        if (nw == 0) {
+            shown++;
+            continue;
         }
+        if (started) {
+            on_screen[MIN(shown, 6)]++;
+        }
+        if (nw > 1) {
+            on_screen[0] += nw - 1;
+        }
+        started = true;
+        shown = 1;
     }
-    fprintf(f, "# host frames by new guest frames shown: 0: %u, 1: %u, 2: %u, 3+: %u; "
-            "0 next to 2+: %u\n", by_new[0], by_new[1], by_new[2], by_new[3], judder);
+    fprintf(f, "# guest frames by host frames on screen: 0: %u, 1: %u, 2: %u, 3: %u, "
+            "4: %u, 5: %u, 6+: %u\n", on_screen[0], on_screen[1], on_screen[2],
+            on_screen[3], on_screen[4], on_screen[5], on_screen[6]);
     /* every frame, for plotting: us since the profiler came on */
     fprintf(f, "# every guest flip: flip <us>\n");
     for (uint32_t i = 0; i < nf; i++) {
@@ -547,7 +564,7 @@ static bool opt_chihiro_freeplay = true;
 static bool opt_vk_gpl = false, opt_vk_dynamic = true;
 /* Debug > Vulkan: Device Lost Report, taken when the device is made */
 static bool opt_vk_lost_report;
-/* Debug > Vulkan: Renderer Queue: RetroArch's instead of one of its own */
+/* Debug > Vulkan: Internal Queue: RetroArch's queue instead of one of its own */
 static bool opt_vk_frontend_queue;
 /* Vulkan Fast Paths Auto: decided by the GPU's vendor when the device is
  * made (above) */
@@ -561,7 +578,7 @@ extern bool libretro_chihiro_steering_log;
 extern float libretro_chihiro_steering_inner;
 extern int libretro_chihiro_steering_power;
 static bool update_option_display(void);
-static bool opt_use_dsp = false;
+static bool opt_use_dsp = true;
 static int  opt_surface_scale = 1;
 /* AV pack: always HDTV, no longer an option - some games hang at the
  * Xbox logo with others (VGA, NNshi; xemu#2465) */
@@ -569,15 +586,15 @@ static int  opt_avpack = CONFIG_SYS_AVPACK_HDTV;
 /* OpenGL's shader cache, always on, as Vulkan's is (NNshi): turning it off
  * only made the next start compile everything again */
 static const bool opt_cache_shaders = true;
-/* audio.use_dsp off as standalone for now (savestates with it on can come
- * back with corrupted sound, NNshi), audio.use_dsp_jit on; both switch while
- * a game runs (gp_ep.c follows g_config each frame). audio.hrtf and
+/* audio.use_dsp on (NNshi), audio.use_dsp_jit always on (no longer an
+ * option, NNshi); use_dsp switches while a game runs (gp_ep.c follows
+ * g_config each frame). audio.hrtf and
  * audio.vp.num_workers as standalone's defaults, HRTF taken as the audio
  * runs, the threads when the voice processor starts */
-static bool opt_dsp_jit = true;
+static const bool opt_dsp_jit = true;
 static bool opt_hrtf = true;
 static int  opt_vp_workers = 0;
-static int  opt_network_backend = 0; /* 0=disabled, 1=nat */
+static int  opt_network_backend = 0; /* 0=disabled, 1=nat, 2=udp */
 
 /* ========================================================================= */
 /* Forward declarations                                                      */
@@ -695,6 +712,8 @@ static void blit_nv2a_texture(GLuint tex, unsigned width, unsigned height, uintp
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_STENCIL_TEST);
     glDisable(GL_BLEND);
+    /* a game's logic op would apply to this blit and to RetroArch's drawing */
+    glDisable(GL_COLOR_LOGIC_OP);
     glDisable(GL_CULL_FACE);
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -708,7 +727,7 @@ static void blit_nv2a_texture(GLuint tex, unsigned width, unsigned height, uintp
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glUniform1i(blit_tex_loc, 0);
-    /* Crop Vertical Overscan: the same lines off the top and the bottom,
+    /* Crop Overscan: the same lines off the top and the bottom,
      * columns off the left and the right */
     const int ox = qatomic_read(&xemu_libretro_overscan_crop_x);
     const int oy = qatomic_read(&xemu_libretro_overscan_crop_y);
@@ -1229,7 +1248,7 @@ static bool xemu_vk_create_device(struct retro_vulkan_context *context,
     /* A queue of its own for the renderer where the family has a second
      * one: it submits many times a frame, and the frontend holds its queue's
      * lock while it presents */
-    /* Debug > Vulkan: Renderer Queue can put it on the frontend's queue
+    /* Debug > Vulkan: Internal Queue can put it on the frontend's queue
      * (RenderDoc lost the device right after frames handed over from a
      * queue of the renderer's own, NNshi) */
     const bool own_queue = family_queues >= 2 && !opt_vk_frontend_queue;
@@ -1683,9 +1702,10 @@ static void get_option_string(const char *key, char *buf, size_t buf_sz)
  * (wants_widescreen) */
 static int opt_aspect = 0; /* 0 auto, 1 4:3, 2 16:9 */
 static bool opt_overscan_crop = true; /* Auto */
-/* What Crop Vertical Overscan takes off each side of the frame handed to the
+/* What Crop Overscan takes off each side of the frame handed to the
  * frontend, (n << 16) | of (pgraph/vk/libretro_shared.h) */
 int xemu_libretro_overscan_crop_x;
+bool xemu_libretro_display_sync = false;
 int xemu_libretro_overscan_crop_y;
 /* Upscaling Threshold: render targets up to this size drawn at 1x (Vulkan,
  * pgraph_vk_reload_surface_scale_factor) */
@@ -1693,12 +1713,15 @@ unsigned int xemu_libretro_scale_threshold;
 /* Half-Pixel Offset (pgraph/glsl/geom.c, vsh.c) */
 int xemu_libretro_half_pixel;
 int xemu_libretro_async_pipelines;
-/* Skip Inactive Texture Stages (pgraph/pgraph.h, xemu#3193) */
-int xemu_libretro_skip_inactive_stages;
-/* Copy Only Drawn Vertices (pgraph/vk/draw.c) */
+/* Textures of stages the pixel shader switched off are not bound
+ * (pgraph/pgraph.h, xemu#3193; Carve), and only the drawn vertices are
+ * repacked (pgraph/vk/draw.c; Driv3r): always on, no longer options (NNshi) */
+int xemu_libretro_skip_inactive_stages = 1;
 int xemu_libretro_remap_range = 1;
-/* Fog Carryover (pgraph/vertex.c), off by default */
+/* Fog Carryover (pgraph/vertex.c): on, or Auto (the default) for the titles
+ * on libretro-fog-carry-titles.h only (update_fog_carry) */
 int xemu_libretro_fog_carry;
+static bool opt_fog_carry_on;
 /* Native 2D Sampling (pgraph/glsl/psh.c) */
 int xemu_libretro_native_2d;
 /* Texture Filtering: Nearest Neighbor (Vulkan, texture.c) */
@@ -1832,7 +1855,26 @@ static const LibretroOverscanTitle *title_overscan(uint32_t title_id)
                    sizeof(libretro_overscan_titles[0]), compare_title_id);
 }
 
-/* Crop Vertical Overscan: a smaller picture in the frame (448 lines in 480,
+/* Fog Carryover: On for every title, or Auto, on for the titles that need
+ * it (libretro-fog-carry-titles.h) and off for the rest, as it costs speed
+ * in games with many draws (NNshi) */
+static void update_fog_carry(void)
+{
+    uint32_t id = qatomic_read(&guest_title_id);
+    int on = opt_fog_carry_on ||
+             bsearch(&id, libretro_fog_carry_titles,
+                     ARRAY_SIZE(libretro_fog_carry_titles),
+                     sizeof(libretro_fog_carry_titles[0]),
+                     compare_title_id) != NULL;
+
+    if (qatomic_read(&xemu_libretro_fog_carry) != on) {
+        qatomic_set(&xemu_libretro_fog_carry, on);
+        LRLOG_INFO("[xemu] Fog Carryover: %s (title %08X)\n",
+                   on ? "on" : "off", id);
+    }
+}
+
+/* Crop Overscan: a smaller picture in the frame (448 lines in 480,
  * some also narrower) loses its bars; Auto for the titles on the list, each
  * with its own rule (NNshi) */
 static void update_overscan_crop(void)
@@ -1846,7 +1888,7 @@ static void update_overscan_crop(void)
         qatomic_read(&xemu_libretro_overscan_crop_y) != y) {
         qatomic_set(&xemu_libretro_overscan_crop_x, x);
         qatomic_set(&xemu_libretro_overscan_crop_y, y);
-        LRLOG_INFO("[xemu] Crop Vertical Overscan: %d of %d columns at the "
+        LRLOG_INFO("[xemu] Crop Overscan: %d of %d columns at the "
                    "left and the right, %d of %d lines at the top and the "
                    "bottom\n", t ? t->x : 0, t ? t->width : 0,
                    t ? t->y : 0, t ? t->height : 0);
@@ -2148,8 +2190,9 @@ static void update_variables(void)
     var.key = "xemu_network_backend";
     var.value = NULL;
     if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
-        if (!strcmp(var.value, "nat")) opt_network_backend = 1;
-        else                           opt_network_backend = 0;
+        if (!strcmp(var.value, "nat"))      opt_network_backend = 1;
+        else if (!strcmp(var.value, "udp")) opt_network_backend = 2;
+        else                                opt_network_backend = 0;
     }
 
     var.key = "xemu_hard_fpu";
@@ -2170,8 +2213,8 @@ static void update_variables(void)
         if (opt_surface_scale > 10) opt_surface_scale = 10;
     }
 
-    /* APU DSP Emulation and DSP JIT: the APU's frame loop (gp_ep.c) picks
-     * a change up on its next frame, so they apply while a game runs */
+    /* APU DSP Emulation: the APU's frame loop (gp_ep.c) picks a change up
+     * on its next frame, so it applies while a game runs */
     var.key = "xemu_use_dsp";
     var.value = NULL;
     if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
@@ -2187,34 +2230,28 @@ static void update_variables(void)
         qatomic_set(&xemu_min_anisotropy, aniso == 2 || aniso == 4 || aniso == 8 || aniso == 16 ? aniso : 1);
     }
 
-    /* Debug > Skip Inactive Texture Stages: read as textures are bound;
-     * switching it marks every stage for rebinding at the game's next
-     * shader stage program (pgraph.c), so it applies while a game runs */
-    /* Debug > Copy Only Drawn Vertices: read at each draw */
-    var.key = "xemu_vk_remap_range";
-    var.value = NULL;
-    qatomic_set(&xemu_libretro_remap_range,
-                !(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                  var.value && !strcmp(var.value, "disabled")));
-
-    /* Debug > Fog Carryover: read at each draw */
+    /* Debug > Fog Carryover: On, or Auto for the listed titles; applied by
+     * update_fog_carry, read at each draw */
     var.key = "xemu_fog_carry";
     var.value = NULL;
-    qatomic_set(&xemu_libretro_fog_carry,
-                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                var.value && !strcmp(var.value, "enabled"));
-
-    var.key = "xemu_skip_inactive_stages";
-    var.value = NULL;
-    qatomic_set(&xemu_libretro_skip_inactive_stages,
-                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                var.value && !strcmp(var.value, "enabled"));
+    opt_fog_carry_on =
+        environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+        var.value && !strcmp(var.value, "enabled");
 
     var.key = "xemu_cpu_boost";
     var.value = NULL;
     if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
         opt_cpu_boost = !strcmp(var.value, "enabled");
     }
+
+#if XD_AVAILABLE
+    /* CPU Core (Restart): read before the machine is made, as its RAM is
+     * allocated for the core chosen */
+    var.key = "xemu_cpu_core";
+    var.value = NULL;
+    xd_request(!(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                 var.value && !strcmp(var.value, "recompiler")));
+#endif
 
     var.key = "xemu_chihiro_freeplay";
     var.value = NULL;
@@ -2262,11 +2299,17 @@ static void update_variables(void)
                          environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
                          var.value && !strcmp(var.value, "enabled");
 
-    var.key = "xemu_vk_renderer_queue";
+    var.key = "xemu_display_sync";
+    var.value = NULL;
+    qatomic_set(&xemu_libretro_display_sync,
+                environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                var.value && !strcmp(var.value, "enabled"));
+
+    var.key = "xemu_vk_internal_queue";
     var.value = NULL;
     opt_vk_frontend_queue = environ_cb &&
                             environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
-                            var.value && !strcmp(var.value, "frontend");
+                            var.value && !strcmp(var.value, "enabled");
 
     var.key = "xemu_chihiro_gun_aim";
     var.value = NULL;
@@ -2316,11 +2359,6 @@ static void update_variables(void)
     g_config.chihiro.settings.force_feedback = opt_chihiro_ffb > 0;
     g_config.chihiro.settings.ffb_strength = opt_chihiro_ffb;
 
-    var.key = "xemu_dsp_jit";
-    var.value = NULL;
-    if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
-        opt_dsp_jit = !strcmp(var.value, "enabled");
-    }
     g_config.audio.use_dsp_jit = opt_dsp_jit;
 
     var.key = "xemu_hrtf";
@@ -2363,10 +2401,12 @@ static void update_variables(void)
         opt_audio_thread = !strcmp(var.value, "enabled");
     }
 
+    const char *net_str = "disabled";
+    if (opt_network_backend == 1) net_str = "nat";
+    else if (opt_network_backend == 2) net_str = "udp";
     LRLOG_INFO("[xemu] Options: memory=%dMB, scale=%d, avpack=%d, cache=%d, network=%s\n",
                opt_memory_mb, opt_surface_scale,
-               opt_avpack, opt_cache_shaders,
-               opt_network_backend == 1 ? "nat" : "disabled");
+               opt_avpack, opt_cache_shaders, net_str);
 
     /* Apply runtime-safe options */
     if (emu_initialized) {
@@ -2396,15 +2436,16 @@ static void populate_config(const char *dvd_path)
         xemu_settings_set_string(&g_config.sys.files.eeprom_path, opt_eeprom_path);
     }
 
-    /* Chihiro files live in system/xemu/Chihiro/. The media board flash and
+    /* Chihiro ROMs live in system/xemu/chihiro/bios/, the Chihiro's own data
+     * (cards, saves, snapshots, EEPROM) in system/xemu/chihiro/. The media board flash and
      * the EEPROMs are found next to the BIOS by their MAME names; only the
      * optional network firmware needs its own path. */
     if (system_dir[0]) {
         char path[4096];
-        snprintf(path, sizeof(path), "%s/xemu/Chihiro/chihiro_xbox_bios.bin",
+        snprintf(path, sizeof(path), "%s/xemu/chihiro/bios/chihiro_xbox_bios.bin",
                  system_dir);
         xemu_settings_set_string(&g_config.chihiro.roms.bios_path, path);
-        snprintf(path, sizeof(path), "%s/xemu/Chihiro/ver1305.bin", system_dir);
+        snprintf(path, sizeof(path), "%s/xemu/chihiro/bios/ver1305.bin", system_dir);
         if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
             xemu_settings_set_string(&g_config.chihiro.roms.net_firmware_path,
                                      path);
@@ -2490,9 +2531,76 @@ static void populate_config(const char *dvd_path)
     g_config.sys.avpack = opt_avpack;
 
     /* Set network configuration */
-    g_config.net.enable = (opt_network_backend == 1);
+    g_config.net.enable = (opt_network_backend > 0);
     if (opt_network_backend == 1) {
         g_config.net.backend = CONFIG_NET_BACKEND_NAT;
+    } else if (opt_network_backend == 2) {
+        char bind_addr[256] = "0.0.0.0:9368";
+        char remote_addr[256] = "1.2.3.4:9368";
+        if (system_dir[0]) {
+            char cfg_path[4096];
+            snprintf(cfg_path, sizeof(cfg_path), "%s/xemu/net.cfg", system_dir);
+            FILE *fp = fopen(cfg_path, "r");
+            if (fp) {
+                char line[512];
+                while (fgets(line, sizeof(line), fp)) {
+                    char *p = line;
+                    while (*p == ' ' || *p == '\t') p++;
+                    if (*p == '#' || *p == ';' || *p == '\n' || *p == '\r' || *p == '\0') continue;
+                    char *eq = strchr(p, '=');
+                    if (!eq) continue;
+                    *eq = '\0';
+                    char *val = eq + 1;
+                    while (*val == ' ' || *val == '\t') val++;
+                    char *end = val + strlen(val);
+                    while (end > val && (end[-1] == '\n' || end[-1] == '\r' || end[-1] == ' ' || end[-1] == '\t')) {
+                        *--end = '\0';
+                    }
+                    char *kend = eq;
+                    while (kend > p && (kend[-1] == ' ' || kend[-1] == '\t')) {
+                        *--kend = '\0';
+                    }
+                    if (!strcmp(p, "bind_addr") && *val) {
+                        snprintf(bind_addr, sizeof(bind_addr), "%s", val);
+                    } else if (!strcmp(p, "remote_addr") && *val) {
+                        snprintf(remote_addr, sizeof(remote_addr), "%s", val);
+                    }
+                }
+                fclose(fp);
+            } else {
+                char dir_path[4096];
+                snprintf(dir_path, sizeof(dir_path), "%s/xemu", system_dir);
+                g_mkdir_with_parents(dir_path, 0755);
+                fp = fopen(cfg_path, "w");
+                if (fp) {
+                    fprintf(fp, "# xemu libretro UDP Tunnel configuration\n"
+                                "bind_addr=0.0.0.0:9368\n"
+                                "remote_addr=1.2.3.4:9368\n");
+                    fclose(fp);
+                }
+            }
+        }
+        g_config.net.backend = CONFIG_NET_BACKEND_UDP;
+        xemu_settings_set_string(&g_config.net.udp.bind_addr, bind_addr);
+        xemu_settings_set_string(&g_config.net.udp.remote_addr, remote_addr);
+        LRLOG_INFO("[xemu] UDP Tunnel: bind=%s remote=%s\n",
+                   g_config.net.udp.bind_addr, g_config.net.udp.remote_addr);
+    }
+    /* The NAT's host forwards (xemu-net.c), standalone's net.nat.forward_ports:
+     * only the FTP one, always with NAT, without an option (NNshi) */
+    {
+        static __typeof__(*g_config.net.nat.forward_ports) ftp_forward;
+        if (opt_network_backend == 1) {
+            ftp_forward.host = 2121;
+            ftp_forward.guest = 21;
+            ftp_forward.protocol = CONFIG_NET_NAT_FORWARD_PORTS_PROTOCOL_TCP;
+            g_config.net.nat.forward_ports = &ftp_forward;
+            g_config.net.nat.forward_ports_count = 1;
+            LRLOG_INFO("[xemu] NAT forward: host port 2121 to the Xbox's 21 (FTP)\n");
+        } else {
+            g_config.net.nat.forward_ports = NULL;
+            g_config.net.nat.forward_ports_count = 0;
+        }
     }
 
     LRLOG_INFO("[xemu] Config populated: bootrom=%s, bios=%s, hdd=%s, dvd=%s\n",
@@ -2771,14 +2879,19 @@ static bool write_bundled_hdd(const char *path)
  * qcow2 overlay over it (system/xemu/patched_disc.qcow2) holding the
  * patched clusters of default.xbe, the rest read from the image. A patch
  * that writes past the XBE's end is skipped, as the file cannot grow, and
- * one for another file ("Apply to intro_17.lvl") is not listed. A .jmp
+ * one for another file ("Apply to intro_17.lvl") is not listed. A .jmp whose
+ * notes name other XBEs of the game as well (Top Spin's 16:9 one: default.xbe,
+ * TopSpin(Game).xbe and seven more) gets its bytes to find and replace done
+ * in each of those that is in the image's root, in the same overlay
+ * (jmp_other_xbes); its offset lines stay default.xbe's. A .jmp
  * applies every line in it (xbe_apply_jmp): its groups that exclude each
  * other (one language or another) are deleted from the file to choose.
  * Bundled with them: the 16:9 database of XboxGraphicalPatches' OgXHD tool
  * (wdb.dat), one "<game> (16-9 Widescreen, OgXHD).wdb" per title ID, listed
- * for that title ID or the game's name in any region, unless a 16:9 patch is
- * listed already (widescreen_listed), and applied as OgXHD does
- * (xbe_apply_wdb). */
+ * for that title ID or the game's name in any region, beside any other 16:9
+ * patch of the game, and applied as OgXHD does (xbe_apply_wdb). And Jay's
+ * .jmp patches (ui/libretro-jay-patches), listed as those in
+ * system/xemu/patches are. */
 
 #define XISO_SECTOR 2048
 #define XBE_PATCH_CLUSTER 65536
@@ -2789,6 +2902,7 @@ typedef bool (*xiso_read_fn)(void *ctx, int64_t off, size_t len, void *buf);
 #include "libretro-bundled-patches.h"
 #include "libretro-hakux-mods.h"
 #include "libretro-title-patches.h"
+#include "libretro-jay-patches.h"
 
 /* the patches of the content loaded, and the ones switched on: a file in
  * system/xemu/patches by its path, a bundled one as "bundled:<name>" */
@@ -2832,6 +2946,13 @@ static bool bundled_data(const char *name, const unsigned char **data, unsigned 
             return true;
         }
     }
+    for (size_t i = 0; i < ARRAY_SIZE(libretro_jay_patches); i++) {
+        if (!strcmp(libretro_jay_patches[i].name, name)) {
+            *data = libretro_jay_patches[i].data;
+            *size = libretro_jay_patches[i].size;
+            return true;
+        }
+    }
     return false;
 }
 
@@ -2871,10 +2992,12 @@ static char *patch_name_norm(const char *name)
     return g_string_free(out, false);
 }
 
-/* default.xbe in an XISO's root directory, whose entries form a binary
- * tree of 4-byte offsets: its sector and size */
-static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t *size)
+/* A file in an XISO's root directory, whose entries form a binary tree of
+ * 4-byte offsets: its sector and size */
+static bool xiso_find_file(xiso_read_fn rd, void *ctx, const char *name,
+                           uint32_t *sector, uint32_t *size)
 {
+    const size_t name_len = strlen(name);
     uint8_t hdr[28];
     if (!rd(ctx, 32 * XISO_SECTOR, sizeof(hdr), hdr) ||
         memcmp(hdr, "MICROSOFT*XBOX*MEDIA", 20)) {
@@ -2902,8 +3025,8 @@ static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t
             continue;
         }
         const uint8_t len = e[13];
-        if (off + 14 + len <= root_size && len == 11 &&
-            !g_ascii_strncasecmp((const char *)e + 14, "default.xbe", 11)) {
+        if (off + 14 + len <= root_size && len == name_len &&
+            !g_ascii_strncasecmp((const char *)e + 14, name, name_len)) {
             *sector = ldl_le_p(e + 4);
             *size = ldl_le_p(e + 8);
             return true;
@@ -2916,6 +3039,11 @@ static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t
         }
     }
     return false;
+}
+
+static bool xiso_find_xbe(xiso_read_fn rd, void *ctx, uint32_t *sector, uint32_t *size)
+{
+    return xiso_find_file(rd, ctx, "default.xbe", sector, size);
 }
 
 struct xiso_file {
@@ -3038,9 +3166,11 @@ bool xemu_libretro_xbe_original(uint32_t off, void *buf, uint32_t len)
     return true;
 }
 
-/* .mem patches (Patch Debug's Tick Rate): lines "0xADDRESS: old -> new",
- * the address virtual; the game's memory holding old there gets new, checked
- * twice a second while the game runs, as the game may set it again */
+/* Memory lines of patches: "0xADDRESS: old -> new", the address virtual, in
+ * a .mem or among a .jmp's lines. The game's memory holding old there gets
+ * new, checked twice a second while the game runs, as the game may set it
+ * again (NNshi: Midnight Club 3's tick, which a patch of default.xbe did not
+ * hold, the game setting it itself) */
 typedef struct MemPatch {
     uint32_t va;
     uint8_t len, old[16], put[16];
@@ -3055,19 +3185,17 @@ static void mem_patch_parse(const char *text, const char *name)
     g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
     for (char **l = lines; *l; l++) {
         char *s = g_strstrip(*l);
-        if (g_ascii_strncasecmp(s, "0x", 2)) {
-            continue; /* comments and key=value lines */
-        }
         char *colon = strchr(s, ':'), *arrow = colon ? strstr(colon, "->") : NULL;
-        if (!arrow) {
-            continue;
+        if (g_ascii_strncasecmp(s, "0x", 2) || !arrow) {
+            continue; /* comments, key=value and default.xbe lines */
         }
         *colon = *arrow = '\0';
         char *end;
         const guint64 va = g_ascii_strtoull(s + 2, &end, 16);
         g_autoptr(GByteArray) old = g_byte_array_new();
         g_autoptr(GByteArray) put = g_byte_array_new();
-        if (*end || va > UINT32_MAX || !jmp_hex(g_strstrip(colon + 1), old) ||
+        if (*end || end == s + 2 || va > UINT32_MAX ||
+            !jmp_hex(g_strstrip(colon + 1), old) ||
             !jmp_hex(g_strstrip(arrow + 2), put) || !old->len ||
             old->len != put->len || old->len > 16) {
             LRLOG_ERROR("[xemu] Memory patch %s: a line is not valid\n", name);
@@ -3076,11 +3204,14 @@ static void mem_patch_parse(const char *text, const char *name)
         MemPatch p = { .va = (uint32_t)va, .len = old->len };
         memcpy(p.old, old->data, old->len);
         memcpy(p.put, put->data, put->len);
+        if (!mem_patches) {
+            mem_patches = g_array_new(false, false, sizeof(MemPatch));
+        }
         g_array_append_val(mem_patches, p);
     }
 }
 
-/* vCPU thread: the patches put in while the content's game runs */
+/* vCPU thread: the memory lines put in while the content's game runs */
 static void mem_patch_on_cpu(CPUState *cs, run_on_cpu_data data)
 {
     uint32_t cert, tid;
@@ -3152,22 +3283,6 @@ static bool xdb_knows(const char *file)
     g_autofree char *norm = patch_name_norm(game);
     for (size_t i = 0; i < ARRAY_SIZE(libretro_xdb_titles); i++) {
         if (!strcmp(libretro_xdb_titles[i].name, norm)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/* A 16:9 patch among those listed: a bundled one from the 16-9 Widescreen
- * folder or OgXHD, or a file of the user's named as one */
-static bool widescreen_listed(GPtrArray *files)
-{
-    for (guint j = 0; j < files->len; j++) {
-        const char *f = files->pdata[j];
-        const LibretroBundledPatch *b = bundled_patch(f);
-        g_autofree char *lower = g_ascii_strdown(f, -1);
-        if ((b && b->widescreen) || strstr(lower, "widescreen") ||
-            strstr(lower, "16-9") || strstr(lower, "16x9") || strstr(lower, "16:9")) {
             return true;
         }
     }
@@ -3255,7 +3370,7 @@ static void patch_options_register(void)
     if (patch_files->len) {
         cats[n_cats].key = "patches";
         cats[n_cats].desc = "Patch Manager (Restart)";
-        cats[n_cats].info = "This game's patches, applied to its default.xbe when it starts: the 16:9, 60 FPS and miscellaneous ones of XboxGraphicalPatches and the 16:9 ones of its OgXHD database, hakuX's 60 fps mods and the ones made with Patch Debug bundled with the core, and those in system/xemu/patches.";
+        cats[n_cats].info = "This game's patches, applied to its default.xbe when it starts: the 16:9, 60 FPS and miscellaneous ones of XboxGraphicalPatches and the 16:9 ones of its OgXHD database, hakuX's 60 fps mods, Jay's 16:9 and 60 FPS .jmp patches and the ones made with Patch Debug bundled with the core, and those in system/xemu/patches.";
     }
     opts.categories = cats;
     opts.definitions = defs;
@@ -3277,12 +3392,8 @@ static void patch_options_register(void)
  * has to be in it; one that writes at offsets is for the regions its
  * "region=" line names ("All Regions", "GLOBAL", "NTSC+PAL", "JPN"...), any
  * when it names none it knows */
-static bool jmp_listed(const char *path, uint32_t regions)
+static bool jmp_text_listed(const char *text, uint32_t regions)
 {
-    g_autofree char *text = NULL;
-    if (!g_file_get_contents(path, &text, NULL, NULL)) {
-        return false;
-    }
     g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
     g_autofree char *region = NULL;
     bool offsets = false;
@@ -3310,6 +3421,15 @@ static bool jmp_listed(const char *path, uint32_t regions)
         named |= XBE_REGION_JAPAN;
     }
     return !named || (named & regions);
+}
+
+static bool jmp_listed(const char *path, uint32_t regions)
+{
+    g_autofree char *text = NULL;
+    if (!g_file_get_contents(path, &text, NULL, NULL)) {
+        return false;
+    }
+    return jmp_text_listed(text, regions);
 }
 
 /* The content's patches and the ones switched on; at load, before the
@@ -3369,16 +3489,15 @@ static void patch_manager_load(const char *image, bool chihiro)
              * IDs (TimeSplitters 2 45530009, the North American XBE
              * 4553000A; Blood Omen 2 04553006; The Matrix: Path of Neo and
              * Medal of Honor: Frontline swapped). Its bytes to find check
-             * the release. Left out when a 16:9 patch is listed already,
-             * which does the same (JSRF, SpongeBob, Conker; NNshi) */
+             * the release. Listed beside any other 16:9 patch of the game,
+             * so that both can be tried (NNshi) */
             const bool wdb = g_str_has_suffix(lower, ".wdb");
             const unsigned int bversion = libretro_bundled_patches[i].version;
             const bool listed =
                 (!bversion || bversion == version) &&
                 (wdb ? (patch_is_for(bn, title_id, title_norm) ||
                         (libretro_bundled_patches[i].title_id == title_id &&
-                         !xdb_knows(bn))) &&
-                       !widescreen_listed(patch_files)
+                         !xdb_knows(bn)))
                      : ((g_str_has_suffix(lower, ".ips") && north_america) ||
                         g_str_has_suffix(lower, ".bps")) &&
                        !strstr(lower, "apply to") && patch_is_for(bn, title_id, title_norm));
@@ -3417,6 +3536,26 @@ static void patch_manager_load(const char *image, bool chihiro)
                 g_hash_table_add(patch_bundled, g_strdup(tn));
             }
         }
+        /* Jay's (ui/libretro-jay-patches), listed as a .jmp in
+         * system/xemu/patches is, or by the title ID of their "version="
+         * line */
+        for (size_t i = 0; i < ARRAY_SIZE(libretro_jay_patches) &&
+                           patch_files->len < PATCH_OPTIONS_MAX; i++) {
+            const LibretroJayPatch *jp = &libretro_jay_patches[i];
+            bool have = false;
+            for (guint j = 0; j < patch_files->len && !have; j++) {
+                have = !g_ascii_strcasecmp(patch_files->pdata[j], jp->name);
+            }
+            if (have || (!patch_is_for(jp->name, title_id, title_norm) &&
+                         (!jp->title_id || jp->title_id != title_id))) {
+                continue;
+            }
+            g_autofree char *text = g_strndup((const char *)jp->data, jp->size);
+            if (jmp_text_listed(text, regions)) {
+                g_ptr_array_add(patch_files, g_strdup(jp->name));
+                g_hash_table_add(patch_bundled, g_strdup(jp->name));
+            }
+        }
         g_ptr_array_sort(patch_files, patch_name_cmp);
     }
     if (d) {
@@ -3442,15 +3581,27 @@ static void patch_manager_load(const char *image, bool chihiro)
                 patched_widescreen = true;
                 LRLOG_INFO("[xemu] Widescreen patch on (%s): Aspect Ratio Auto is 16:9\n", file);
             }
-            if (g_str_has_suffix(lower, ".mem")) {
-                g_autofree char *path = g_strdup_printf("%s/%s", dir, file);
-                g_autofree char *text = NULL;
-                if (g_file_get_contents(path, &text, NULL, NULL)) {
-                    if (!mem_patches) {
-                        mem_patches = g_array_new(false, false, sizeof(MemPatch));
+            const bool mem = g_str_has_suffix(lower, ".mem");
+            /* a .mem, and a .jmp's memory lines, from the patches folder or
+             * from the core's own (Midnight Club 3's tick, NNshi) */
+            if (mem || g_str_has_suffix(lower, ".jmp")) {
+                const unsigned char *bdata;
+                unsigned int bsize;
+                if (g_hash_table_contains(patch_bundled, file)) {
+                    if (bundled_data(file, &bdata, &bsize)) {
+                        g_autofree char *text = g_strndup((const char *)bdata,
+                                                          bsize);
+                        mem_patch_parse(text, file);
                     }
-                    mem_patch_parse(text, file);
+                } else {
+                    g_autofree char *path = g_strdup_printf("%s/%s", dir, file);
+                    g_autofree char *text = NULL;
+                    if (g_file_get_contents(path, &text, NULL, NULL)) {
+                        mem_patch_parse(text, file);
+                    }
                 }
+            }
+            if (mem) {
                 continue; /* put in memory, not into default.xbe */
             }
             g_ptr_array_add(patch_enabled, g_hash_table_contains(patch_bundled, file)
@@ -3662,15 +3813,16 @@ static int xbe_apply_wdb(uint8_t *xbe, size_t size, const char *text, const char
     return changed;
 }
 
-static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char *name)
+static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char *name,
+                         bool offsets)
 {
     g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
     g_autoptr(GByteArray) find = NULL;
     int records = 0;
     for (char **l = lines; *l; l++) {
         char *s = g_strstrip(*l);
-        if (!s[0] || s[0] == '#' || strchr(s, '=')) {
-            continue; /* comments and key=value lines */
+        if (!s[0] || s[0] == '#' || strchr(s, '=') || strstr(s, "->")) {
+            continue; /* comments, key=value lines and memory lines */
         }
         g_autoptr(GByteArray) bytes = g_byte_array_new();
         char *colon = strchr(s, ':');
@@ -3685,6 +3837,9 @@ static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char
             if (*end || end == off_text || !jmp_hex(g_strstrip(colon + 1), bytes) ||
                 off > size || bytes->len > size - off) {
                 return -1;
+            }
+            if (!offsets) {
+                continue; /* an offset is default.xbe's, not another XBE's */
             }
             memcpy(xbe + off, bytes->data, bytes->len);
             records++;
@@ -3709,7 +3864,7 @@ static int xbe_apply_jmp(uint8_t *xbe, size_t size, const char *text, const char
             }
             if (!at) {
                 LRLOG_ERROR("[xemu] XBE patch %s: bytes to find on line %u are not in "
-                            "this default.xbe\n", name, (unsigned)(l - lines));
+                            "this XBE\n", name, (unsigned)(l - lines));
                 return -2;
             }
             memcpy((uint8_t *)at, bytes->data, bytes->len);
@@ -3826,6 +3981,62 @@ static int xbe_apply_hakux(uint8_t *xbe, size_t size, const char *text, const ch
     return records ? records : -1;
 }
 
+/* The XBEs other than default.xbe that a .jmp's notes name ("This patch needs
+ * to be applied to ALL of the following xbes ...<br>default.xbe<br>
+ * TopSpin(Game).xbe<br>..."): the pieces between HTML tags that end in .xbe.
+ * Top Spin launches eight of them, each with the 4:3 constant (NNshi). */
+static void jmp_other_xbes(const char *text, GPtrArray *out)
+{
+    g_auto(GStrv) lines = g_strsplit_set(text, "\r\n", -1);
+    for (char **l = lines; *l; l++) {
+        char *s = g_strstrip(*l);
+        if (g_ascii_strncasecmp(s, "notes=", 6)) {
+            continue;
+        }
+        g_auto(GStrv) parts = g_strsplit_set(s + 6, "<>", -1);
+        for (char **p = parts; *p; p++) {
+            char *n = g_strstrip(*p);
+            const size_t len = strlen(n);
+            if (len > 4 && len < 64 && !g_ascii_strcasecmp(n + len - 4, ".xbe") &&
+                g_ascii_strcasecmp(n, "default.xbe") && !strpbrk(n, "/\\:")) {
+                bool have = false;
+                for (guint i = 0; i < out->len && !have; i++) {
+                    have = !g_ascii_strcasecmp(out->pdata[i], n);
+                }
+                if (!have) {
+                    g_ptr_array_add(out, g_strdup(n));
+                }
+            }
+        }
+    }
+}
+
+/* A patch's bytes, with a NUL after them (.jmp, .wdb and .hakux are read as
+ * text): a bundled one by its name, else the file */
+static bool patch_data(const char *f, char **data, gsize *n)
+{
+    if (g_str_has_prefix(f, "bundled:")) {
+        const unsigned char *bd;
+        unsigned int bn;
+        if (!bundled_data(f + strlen("bundled:"), &bd, &bn)) {
+            return false;
+        }
+        *data = g_malloc0(bn + 1);
+        memcpy(*data, bd, bn);
+        *n = bn;
+        return true;
+    }
+    return g_file_get_contents(f, data, n, NULL);
+}
+
+/* An XBE of the image in the clusters read around it */
+typedef struct PatchTarget {
+    char *name;
+    int64_t off, start, end;
+    uint32_t size;
+    GPtrArray *jmps; /* the .jmp patches whose notes name it */
+} PatchTarget;
+
 /* The overlay with image's default.xbe patched, for the drive to open
  * (system/vl.c, xemu_libretro_change_disc); its path, or NULL without
  * patches or when none applied. offset is the game partition's in a Redump
@@ -3856,66 +4067,118 @@ char *xemu_libretro_xbe_patched(const char *image, uint64_t offset)
         return NULL;
     }
     char *overlay = NULL;
-    uint8_t *buf = NULL;
     uint32_t sector, size;
+    g_autoptr(GArray) targets = g_array_new(false, true, sizeof(PatchTarget));
+    g_autoptr(GPtrArray) bufs = g_ptr_array_new_with_free_func(g_free);
     if (!xiso_find_xbe(xiso_blk_read, iso, &sector, &size) || !size) {
         LRLOG_ERROR("[xemu] XBE patches: no default.xbe found in %s\n", image);
         goto out;
     }
-    const int64_t xbe_off = (int64_t)sector * XISO_SECTOR;
-    const int64_t start = xbe_off & ~(int64_t)(XBE_PATCH_CLUSTER - 1);
     const int64_t total = blk_getlength(iso);
-    int64_t end = (xbe_off + size + XBE_PATCH_CLUSTER - 1) & ~(int64_t)(XBE_PATCH_CLUSTER - 1);
-    end = MIN(end, total);
-    buf = g_malloc(end - start);
-    if (blk_pread(iso, start, end - start, buf, 0) < 0) {
-        goto out;
+    /* default.xbe, then the other XBEs the .jmps switched on name, each
+     * with the patches that name it */
+    {
+        PatchTarget t = { g_strdup("default.xbe"), (int64_t)sector * XISO_SECTOR, 0, 0, size, NULL };
+        g_array_append_val(targets, t);
     }
-    uint8_t *xbe = buf + (xbe_off - start);
-    int applied = 0;
     for (guint i = 0; i < files->len; i++) {
         const char *f = files->pdata[i];
+        g_autofree char *lower = g_ascii_strdown(f, -1);
         g_autofree char *data = NULL;
         gsize n;
-        if (g_str_has_prefix(f, "bundled:")) {
-            const unsigned char *bd;
-            unsigned int bn;
-            if (!bundled_data(f + strlen("bundled:"), &bd, &bn)) {
+        if (!g_str_has_suffix(lower, ".jmp") || !patch_data(f, &data, &n)) {
+            continue;
+        }
+        g_autoptr(GPtrArray) names = g_ptr_array_new_with_free_func(g_free);
+        jmp_other_xbes(data, names);
+        for (guint j = 0; j < names->len; j++) {
+            const char *xn = names->pdata[j];
+            PatchTarget *t = NULL;
+            for (guint k = 1; k < targets->len && !t; k++) {
+                PatchTarget *c = &g_array_index(targets, PatchTarget, k);
+                t = g_ascii_strcasecmp(c->name, xn) ? NULL : c;
+            }
+            if (!t) {
+                uint32_t xs, xsz;
+                if (!xiso_find_file(xiso_blk_read, iso, xn, &xs, &xsz) || !xsz) {
+                    LRLOG_INFO("[xemu] XBE patch %s: %s is not in this image\n", f, xn);
+                    continue;
+                }
+                PatchTarget nt = { g_strdup(xn), (int64_t)xs * XISO_SECTOR, 0, 0, xsz,
+                                   g_ptr_array_new() };
+                g_array_append_val(targets, nt);
+                t = &g_array_index(targets, PatchTarget, targets->len - 1);
+            }
+            g_ptr_array_add(t->jmps, (gpointer)f);
+        }
+    }
+    /* the whole clusters each XBE is in */
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        t->start = t->off & ~(int64_t)(XBE_PATCH_CLUSTER - 1);
+        t->end = MIN((t->off + t->size + XBE_PATCH_CLUSTER - 1) & ~(int64_t)(XBE_PATCH_CLUSTER - 1),
+                     total);
+    }
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        uint8_t *b = g_malloc(t->end - t->start);
+        g_ptr_array_add(bufs, b);
+        if (blk_pread(iso, t->start, t->end - t->start, b, 0) < 0) {
+            goto out;
+        }
+    }
+    int applied = 0;
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        uint8_t *xbe = (uint8_t *)bufs->pdata[k] + (t->off - t->start);
+        GPtrArray *list = t->jmps ? t->jmps : files;
+        for (guint i = 0; i < list->len; i++) {
+            const char *f = list->pdata[i];
+            g_autofree char *data = NULL;
+            gsize n;
+            if (!patch_data(f, &data, &n)) {
                 continue;
             }
-            /* with a NUL after it: .jmp, .wdb and .hakux are read as text */
-            data = g_malloc0(bn + 1);
-            memcpy(data, bd, bn);
-            n = bn;
-        } else if (!g_file_get_contents(f, &data, &n, NULL)) {
-            continue;
+            /* each patch on a copy, so one that fails leaves no half of itself */
+            g_autofree uint8_t *copy = g_memdup2(xbe, t->size);
+            g_autofree char *lower = g_ascii_strdown(f, -1);
+            const bool find_bytes = g_str_has_suffix(lower, ".jmp") || g_str_has_suffix(lower, ".wdb") ||
+                                    g_str_has_suffix(lower, ".hakux");
+            const int r = g_str_has_suffix(lower, ".hakux") ? xbe_apply_hakux(copy, t->size, data, f)
+                        : g_str_has_suffix(lower, ".jmp") ? xbe_apply_jmp(copy, t->size, data, f, !t->jmps)
+                        : g_str_has_suffix(lower, ".wdb") ? xbe_apply_wdb(copy, t->size, data, f)
+                        : g_str_has_suffix(lower, ".bps") ? xbe_apply_bps(copy, t->size, (const uint8_t *)data, n)
+                        : xbe_apply_ips(copy, t->size, (const uint8_t *)data, n);
+            if (r == -2) {
+                LRLOG_ERROR("[xemu] XBE patch %s not applied to %s: it is for another "
+                            "release's (%s)\n", f, t->name, find_bytes ? "bytes not found" : "CRC");
+                continue;
+            }
+            if (r < 0) {
+                LRLOG_ERROR("[xemu] XBE patch %s not applied to %s: not a valid patch, or "
+                            "it writes past the XBE's end\n", f, t->name);
+                continue;
+            }
+            memcpy(xbe, copy, t->size);
+            applied++;
+            LRLOG_INFO("[xemu] XBE patch %s applied to %s (%d changes)\n", f, t->name, r);
         }
-        /* each patch on a copy, so one that fails leaves no half of itself */
-        g_autofree uint8_t *copy = g_memdup2(xbe, size);
-        g_autofree char *lower = g_ascii_strdown(f, -1);
-        const bool find_bytes = g_str_has_suffix(lower, ".jmp") || g_str_has_suffix(lower, ".wdb") ||
-                                g_str_has_suffix(lower, ".hakux");
-        const int r = g_str_has_suffix(lower, ".hakux") ? xbe_apply_hakux(copy, size, data, f)
-                    : g_str_has_suffix(lower, ".jmp") ? xbe_apply_jmp(copy, size, data, f)
-                    : g_str_has_suffix(lower, ".wdb") ? xbe_apply_wdb(copy, size, data, f)
-                    : g_str_has_suffix(lower, ".bps") ? xbe_apply_bps(copy, size, (const uint8_t *)data, n)
-                    : xbe_apply_ips(copy, size, (const uint8_t *)data, n);
-        if (r == -2) {
-            LRLOG_ERROR("[xemu] XBE patch %s not applied: it is for another release's "
-                        "default.xbe (%s)\n", f, find_bytes ? "bytes not found" : "CRC");
-            continue;
-        }
-        if (r < 0) {
-            LRLOG_ERROR("[xemu] XBE patch %s not applied: not a valid patch, or it "
-                        "writes past default.xbe's end\n", f);
-            continue;
-        }
-        memcpy(xbe, copy, size);
-        applied++;
-        LRLOG_INFO("[xemu] XBE patch %s applied (%d changes)\n", f, r);
     }
     if (!applied) {
         goto out;
+    }
+    /* XBEs sharing a cluster: each later buffer takes the bytes of the
+     * earlier ones' XBEs that lie in it, so writing them in turn loses none */
+    for (guint k = 1; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        for (guint e = 0; e < k; e++) {
+            PatchTarget *u = &g_array_index(targets, PatchTarget, e);
+            const int64_t a = MAX(t->start, u->off), z = MIN(t->end, u->off + (int64_t)u->size);
+            if (a < z) {
+                memcpy((uint8_t *)bufs->pdata[k] + (a - t->start),
+                       (uint8_t *)bufs->pdata[e] + (a - u->start), z - a);
+            }
+        }
     }
 
     overlay = g_strdup_printf("%s/xemu/patched_disc.qcow2", system_dir);
@@ -3932,8 +4195,12 @@ char *xemu_libretro_xbe_patched(const char *image, uint64_t offset)
     BlockBackend *out_blk = blk_new_open(overlay, NULL, oopts, BDRV_O_RDWR, &err);
     /* whole clusters with the image's own bytes around the XBE: a partial
      * one would read as zeros where it was not written */
-    if (!out_blk || blk_pwrite(out_blk, start, end - start, buf, 0) < 0 ||
-        blk_flush(out_blk) < 0) {
+    bool written = out_blk != NULL;
+    for (guint k = 0; written && k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        written = blk_pwrite(out_blk, t->start, t->end - t->start, bufs->pdata[k], 0) >= 0;
+    }
+    if (!written || blk_flush(out_blk) < 0) {
         LRLOG_ERROR("[xemu] XBE patches: cannot write %s\n", overlay);
         if (err) {
             error_free(err);
@@ -3944,7 +4211,13 @@ char *xemu_libretro_xbe_patched(const char *image, uint64_t offset)
         blk_unref(out_blk);
     }
 out:
-    g_free(buf);
+    for (guint k = 0; k < targets->len; k++) {
+        PatchTarget *t = &g_array_index(targets, PatchTarget, k);
+        g_free(t->name);
+        if (t->jmps) {
+            g_ptr_array_unref(t->jmps);
+        }
+    }
     blk_unref(iso);
     return overlay;
 }
@@ -4170,6 +4443,18 @@ static bool update_option_display(void)
     return true;
 }
 
+/* QEMU's error_report lines (util/error-report.c) into the frontend's log:
+ * 0 error, 1 warning, 2 info */
+extern void (*xemu_error_report_hook)(int type, const char *msg);
+static void libretro_error_report(int type, const char *msg)
+{
+    if (log_cb) {
+        log_cb(type == 0 ? RETRO_LOG_ERROR :
+               type == 1 ? RETRO_LOG_WARN : RETRO_LOG_INFO,
+               "[xemu] %s\n", msg);
+    }
+}
+
 RETRO_API void retro_set_environment(retro_environment_t cb)
 {
     environ_cb = cb;
@@ -4187,6 +4472,7 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
     struct retro_log_callback log;
     if (environ_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log)) {
         log_cb = log.log;
+        xemu_error_report_hook = libretro_error_report;
     }
     LRLOG_INFO("[xemu] retro_set_environment called\n");
 
@@ -5030,6 +5316,7 @@ static void prof_end(void)
     prof_running = false;
     xemu_lr_prof_stop(prof_log, path, header);
     nv2a_totals_dump(path);
+    qatomic_set(&nv2a_prof_signed_on, false);
     pace_dump(path);
     hdd_stats_dump(path);
     __atomic_store_n(&pace_on, false, __ATOMIC_RELAXED);
@@ -5055,6 +5342,7 @@ RETRO_API void retro_unload_game(void)
         qemu_system_shutdown_request(SHUTDOWN_CAUSE_HOST_SIGNAL);
         qemu_thread_join(&emu_thread);
         LRLOG_INFO("[xemu] Emulation thread joined\n");
+        xd_stats_report();
     }
     qatomic_set(&last_run_us, 0);
     qatomic_set(&frontend_paused, false);
@@ -5329,6 +5617,7 @@ RETRO_API void retro_run(void)
             qatomic_set(&xemu_lr_prof_vcpu_on, opt_prof_vcpu);
             xemu_lr_prof_start();
             nv2a_totals_reset();
+            qatomic_set(&nv2a_prof_signed_on, opt_prof_counters);
             hdd_stats_start();
             __atomic_store_n(&pace_on, opt_prof_pacing, __ATOMIC_RELAXED);
             if (opt_prof_pacing) {
@@ -5380,6 +5669,7 @@ RETRO_API void retro_run(void)
 
     update_aspect();
     update_overscan_crop();
+    update_fog_carry();
 
     /* ---- OpenGL path ---- */
     if (!use_vulkan) {
@@ -5489,10 +5779,18 @@ RETRO_API void retro_run(void)
                     }
                 }
             }
+            /* new guest frames this host frame: the display image is
+             * redrawn on every run (count), so count only the runs whose
+             * shown surface changed; a 30 fps game shows half its host
+             * frames as 0 (NNshi, Half-Life 2) */
+            static uint64_t pace_last_guest;
+            const uint64_t guest_now = nv2a_vk_libretro_guest_frames();
             if (prof_running) {
                 pace_host(g_get_monotonic_time(),
-                          got && count > last_count ? count - last_count : 0);
+                          guest_now > pace_last_guest ?
+                          guest_now - pace_last_guest : 0);
             }
+            pace_last_guest = guest_now;
             if (got && count != last_count) {
                 last_count = count;
                 last_w = (unsigned)frame_w;

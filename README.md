@@ -25,7 +25,7 @@ Put these files into RetroArch's system directory, under `system/xemu/`:
 
 The boot ROM and the BIOS are Microsoft's and have to be dumped from your own console; see xemu's [required files](https://xemu.app/docs/required-files/). Other names and locations can be set in the core options. The EEPROM (`xbox_eeprom.bin`) is created in the same folder when it is missing. The language and the display shape it gives games come from the core options System Language (RetroArch's by default) and System Aspect Ratio, set at each start; the file keeps what the dashboard set.
 
-For Sega Chihiro games, these files go under `system/xemu/Chihiro/` (MAME's names; the boot ROM above is needed too, and the hard disk is written as for an Xbox):
+For Sega Chihiro games, these files go under `system/xemu/chihiro/bios/` (MAME's names; the boot ROM above is needed too, and the hard disk is written as for an Xbox). What the Chihiro writes itself, its cards (`cards/`), saves (`saves/`), snapshot store (`chihiro_snapshots.qcow2`) and EEPROM (`chihiro_eeprom.bin`), goes into `system/xemu/chihiro/`:
 
 | File | What it is |
 |---|---|
@@ -62,6 +62,17 @@ A Chihiro driving game that stops at a drive board calibration error: the left s
 
 The core renders with OpenGL or Vulkan, whichever RetroArch's video driver is (`glcore` or `vulkan`). On Android it is Vulkan only. On macOS it is OpenGL: MoltenVK has no geometry shaders, which xemu's Vulkan renderer needs, so use RetroArch's `glcore` driver there.
 
+## Hard disk over FTP
+
+The dashboard's FTP server reaches the hard disk image (`xbox_hdd.qcow2`) from the computer RetroArch runs on (NNshi):
+
+1. System > Network Backend: NAT, then restart the core. With NAT the core forwards port 2121 on the computer to the Xbox's FTP port 21.
+2. Boot the dashboard (start the core without a game) and leave it running.
+3. Look up the computer's LAN address (`ipconfig` on Windows, `ip addr` on Linux), such as 192.168.1.10.
+4. Open `ftp://xbox:xbox@<LAN address>:2121/` in the FTP client or file manager, in active mode. In Windows Explorer: Internet Options > Advanced, untick "Use Passive FTP".
+
+127.0.0.1 logs in but lists nothing: in active mode the Xbox connects back to the address the client came from, and inside the NAT 127.0.0.1 is the Xbox itself. If port 2121 is taken by another program (or another RetroArch), xemu cannot forward it and turns the network off.
+
 ## Building
 
 Linux, with upstream's build dependencies installed:
@@ -75,6 +86,10 @@ ninja -C build xemu_libretro.so
 ```
 
 The CI workflow `.github/workflows/libretro.yml` builds every platform, and shows each one's dependencies.
+
+## Updating from upstream
+
+This core is not kept in line with upstream on purpose: its renderer and frontend carry their own work, and upstream changes, even single ones, have caused regressions here. An upstream change comes in only when it fixes something for the core, tested on a test branch before it reaches the `libretro` branch. The paths in `.upstream-excluded` (the standalone's parts) stay deleted: after taking upstream code, run `git rm -r -q --ignore-unmatch --pathspec-from-file=.upstream-excluded`, and never restore one of those paths in a conflict.
 
 ## License
 

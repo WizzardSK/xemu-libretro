@@ -869,8 +869,8 @@ static void init_pipeline_key(PGRAPHState *pg, PipelineKey *key)
     /* Only the bits create_pipeline() consumes enter the key: any other bit
      * (e.g. animated ZOFFSET* floats) would make duplicate pipelines. */
     static const uint32_t reg_masks[] = {
-        /* BLEND: EQN | EN | SFACTOR | DFACTOR */
-        0x00000FFF,
+        /* BLEND: EQN | EN | SFACTOR | DFACTOR | LOGICOP | LOGICOP_ENABLE */
+        0x0001FFFF,
         /* BLENDCOLOR: constants, consumed whole */
         0xFFFFFFFF,
         /* CONTROL_0: ZENABLE | ZFUNC | Z/STENCIL/RGBA WRITE_ENABLE */
@@ -895,7 +895,8 @@ static void init_pipeline_key(PGRAPHState *pg, PipelineKey *key)
     /* State set dynamically does not identify a pipeline. */
     key->regs[1] = 0; /* BLENDCOLOR: VK_DYNAMIC_STATE_BLEND_CONSTANTS */
     if (r->dyn_blend) {
-        key->regs[0] = 0;
+        /* the logic op is not dynamic state: it stays in the key */
+        key->regs[0] &= NV_PGRAPH_BLEND_LOGICOP_ENABLE | NV_PGRAPH_BLEND_LOGICOP;
         key->regs[2] &= ~(NV_PGRAPH_CONTROL_0_ALPHA_WRITE_ENABLE |
                           NV_PGRAPH_CONTROL_0_RED_WRITE_ENABLE |
                           NV_PGRAPH_CONTROL_0_GREEN_WRITE_ENABLE |
@@ -1217,6 +1218,7 @@ static uint64_t gpl_frag_hash(PGRAPHVkState *r, VkShaderModule psh,
         VkPipelineColorBlendAttachmentState blend;
         RenderPassState rp;
         uint32_t has_zeta, attachments, blend_valid, push_size;
+        uint32_t logic_op_enable, logic_op;
     } k;
     memset(&k, 0, sizeof(k));
     k.psh = (uint64_t)(uintptr_t)psh;
@@ -1230,6 +1232,9 @@ static uint64_t gpl_frag_hash(PGRAPHVkState *r, VkShaderModule psh,
     }
     k.rp = *rp;
     k.attachments = cb->attachmentCount;
+    /* not dynamic state, so a library of its own */
+    k.logic_op_enable = cb->logicOpEnable;
+    k.logic_op = cb->logicOpEnable ? cb->logicOp : 0;
     if (k.attachments && cb->pAttachments && !r->dyn_blend) {
         k.blend = cb->pAttachments[0];
         k.blend_valid = 1;
@@ -2356,10 +2361,22 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
         pgraph_argb_pack32_to_rgba_float(blend_color, blend_constant);
     }
 
+    VkBool32 logic_op_enable = VK_FALSE;
+    VkLogicOp logic_op = VK_LOGIC_OP_COPY;
+    if (r->color_binding &&
+        (pgraph_reg_r(pg, NV_PGRAPH_BLEND) & NV_PGRAPH_BLEND_LOGICOP_ENABLE)) {
+        uint32_t nv_logic_op = GET_MASK(pgraph_reg_r(pg, NV_PGRAPH_BLEND),
+                                        NV_PGRAPH_BLEND_LOGICOP);
+        assert(nv_logic_op < ARRAY_SIZE(pgraph_blend_logicop_vk_map));
+        logic_op_enable = VK_TRUE;
+        logic_op = pgraph_blend_logicop_vk_map[nv_logic_op];
+        color_blend_attachment.blendEnable = VK_FALSE;
+    }
+
     VkPipelineColorBlendStateCreateInfo color_blending = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-        .logicOpEnable = VK_FALSE,
-        .logicOp = VK_LOGIC_OP_COPY,
+        .logicOpEnable = logic_op_enable,
+        .logicOp = logic_op,
         .attachmentCount = r->color_binding ? 1 : 0,
         .pAttachments = r->color_binding ? &color_blend_attachment : NULL,
         .blendConstants[0] = blend_constant[0],
@@ -2506,12 +2523,25 @@ static bool create_pipeline_skippable(PGRAPHState *pg)
 
     pgraph_vk_bind_textures(d);
     pg->tex_units_rt = 0;
+    pg->tex_units_zeta = 0;
+    pg->tex_units_y16 = 0;
+    pg->tex_units_zdirect = 0;
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
         if (!pgraph_is_texture_enabled(pg, i) || !r->texture_bindings[i]) {
             continue;
         }
+        if (r->texture_bindings[i]->zeta_scaled) {
+            pg->tex_units_zeta |= 1 << i;
+        }
+        if (r->texture_bindings[i]->zeta_y16 &&
+            r->texture_bindings[i]->zeta_scaled) {
+            pg->tex_units_y16 |= 1 << i;
+        }
         if (r->texture_bindings[i]->from_surface) {
             pg->tex_units_rt |= 1 << i;
+        }
+        if (r->texture_bindings[i]->zeta_direct) {
+            pg->tex_units_zdirect |= 1 << i;
         }
     }
     if (!pgraph_vk_bind_shaders(pg)) {
@@ -3380,8 +3410,11 @@ static void emit_dynamic_state(PGRAPHState *pg, bool force)
         VkColorComponentFlags write_mask = color_write_mask(control_0);
         vkCmdSetColorWriteMaskEXT(cmd, 0, 1, &write_mask);
 
+        /* a logic op replaces blending (build_pipeline) */
         VkBool32 blend_enable =
             (blend & NV_PGRAPH_BLEND_EN) &&
+                    !(r->color_binding &&
+                      (blend & NV_PGRAPH_BLEND_LOGICOP_ENABLE)) &&
                     GET_MASK(blend, NV_PGRAPH_BLEND_EQN) < 5 ?
                 VK_TRUE :
                 VK_FALSE;
@@ -4177,6 +4210,22 @@ static void sync_vertex_ram_buffer(PGRAPHState *pg)
     // Align sync requirements to page boundaries
     NV2A_VK_DGROUP_BEGIN("Sync vertex RAM buffer");
 
+    /* Vertices the GPU rendered into a surface: written back first and
+     * taken as a guest write, so they are not read stale from the mirror
+     * (the Vulkan side of upstream bf45c03, GL only there). By the range
+     * the draw gave, not widened to pages: Midnight Club 3's vertices end
+     * on the page its depth buffer starts on, which was downloaded 730
+     * times a second though no vertex lies in it (NNshi). */
+    MemorySyncRequirement written_back[NV2A_VERTEXSHADER_ATTRIBUTES];
+    int num_written_back = 0;
+    for (int i = 0; i < r->num_vertex_ram_buffer_syncs; i++) {
+        const MemorySyncRequirement *q = &r->vertex_ram_buffer_syncs[i];
+        if (pgraph_vk_download_surfaces_in_range_if_dirty(pg, q->addr,
+                                                          q->size)) {
+            written_back[num_written_back++] = *q;
+        }
+    }
+
     for (int i = 0; i < r->num_vertex_ram_buffer_syncs; i++) {
         NV2A_VK_DPRINTF("Need to sync vertex memory @%" HWADDR_PRIx
                         ", %" HWADDR_PRIx " bytes",
@@ -4243,11 +4292,11 @@ static void sync_vertex_ram_buffer(PGRAPHState *pg)
 
         NV2A_VK_DPRINTF("- %d: %08"HWADDR_PRIx" %zd bytes", i, addr, size);
 
-        /* Vertices the GPU rendered into a surface: written back first and
-         * taken as a guest write, so they are not read stale from the mirror
-         * (the Vulkan side of upstream bf45c03, GL only there) */
-        bool downloaded =
-            pgraph_vk_download_surfaces_in_range_if_dirty(pg, addr, size);
+        bool downloaded = false;
+        for (int j = 0; j < num_written_back && !downloaded; j++) {
+            downloaded = written_back[j].addr < addr + size &&
+                         addr < written_back[j].addr + written_back[j].size;
+        }
 
         bool dirty = memory_region_test_and_clear_dirty(d->vram, addr, size,
                                                         DIRTY_MEMORY_NV2A);
@@ -4679,7 +4728,7 @@ static VertexBufferRemap remap_unaligned_attributes(PGRAPHState *pg,
         return remap;
     }
 
-    /* Debug > Copy Only Drawn Vertices off: from vertex 0, as before */
+    /* without the drawn-range copy (non-libretro builds): from vertex 0 */
     if (first_vertex > num_vertices ||
         !qatomic_read(&xemu_libretro_remap_range)) {
         first_vertex = 0;

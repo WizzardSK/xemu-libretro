@@ -1,18 +1,18 @@
 # DESCRIPTION: GitLab CI/CD for libRetro (NOT FOR GitLab-proper)
 #
-# Linux x64, Linux aarch64 and Windows x64.
+# Linux x64, Linux aarch64, Windows x64, Android arm64-v8a and x86_64.
 #
 # xemu is QEMU: it is built with QEMU's configure, meson and ninja, with
 # upstream's dependencies, which the buildbot's Linux images (Ubuntu 16.04)
 # do not have. So the Linux jobs run in Ubuntu 24.04 with the packages of
 # .ci/libretro-linux.sh, and the Windows job cross-compiles in the MXE
 # toolchain image upstream xemu builds its Windows releases in
-# (.ci/libretro-windows.sh). The templates give the jobs their stage, runner
+# (.ci/libretro-windows.sh). The Android jobs build QEMU's libraries from
+# their sources with the image's NDK and link them into the core
+# (.ci/libretro-android.sh). The templates give the jobs their stage, runner
 # tags and artifacts; the scripts replace the templates' CMake steps.
 #
-# Android and macOS are built by the GitHub workflow only: Android takes glib
-# and pixman from vcpkg and needs ninja and Python modules the buildbot's
-# Android image is not known to have, and macOS takes its libraries from
+# macOS is built by the GitHub workflow only: it takes its libraries from
 # MacPorts and ships them in a folder next to the core, which the buildbot's
 # one-file artifact cannot hold.
 
@@ -39,6 +39,10 @@ include:
   # Windows
   - project: 'libretro-infrastructure/ci-templates'
     file: '/windows-cmake-mingw.yml'
+
+  # Android
+  - project: 'libretro-infrastructure/ci-templates'
+    file: '/android-cmake.yml'
 
 stages:
   - build-prepare
@@ -87,3 +91,30 @@ libretro-build-windows-x64:
     - export NUMPROC=$(($(nproc)/5))
   script:
     - bash .ci/libretro-windows.sh
+
+# Android: the image's NDK (NDK_ROOT), API 29 as in the GitHub workflow. The
+# script builds GLib, pixman, libepoxy and libsamplerate first, so the jobs
+# get the Linux jobs' time.
+.core-defs-android:
+  extends: .core-defs
+  timeout: 2h
+  variables:
+    API_LEVEL: 29
+  before_script:
+    - export NUMPROC=$(($(nproc)/5))
+  script:
+    - bash .ci/libretro-android.sh
+  after_script:
+    - mv xemu_libretro_android.so "$LIBNAME" || true
+
+# Android 64-bit (ARM)
+android-arm64-v8a:
+  extends:
+    - .libretro-android-cmake-arm64-v8a
+    - .core-defs-android
+
+# Android 64-bit (x86)
+android-x86_64:
+  extends:
+    - .libretro-android-cmake-x86_64
+    - .core-defs-android

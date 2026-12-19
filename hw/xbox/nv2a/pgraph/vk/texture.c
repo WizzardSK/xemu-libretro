@@ -30,7 +30,6 @@
 #include "hw/xbox/nv2a/pgraph/swizzle.h"
 
 #include "qemu/fast-hash.h"
-#include "data/segaboot_logo.rgba.h"
 #include "qemu/lru.h"
 #include "renderer.h"
 #include "ui/xemu-settings.h"
@@ -90,10 +89,10 @@ static enum S3TC_DECOMPRESS_FORMAT kelvin_format_to_s3tc_format(int color_format
 }
 
 // FIXME: Move to common
-static void memcpy_image(void *dst, void *src, int min_stride, int dst_stride, int src_stride, int height)
+static void memcpy_image(void *dst, const void *src, int min_stride, int dst_stride, int src_stride, int height)
 {
     uint8_t *dst_ptr = (uint8_t *)dst;
-    uint8_t *src_ptr = (uint8_t *)src;
+    const uint8_t *src_ptr = (const uint8_t *)src;
 
     for (int i = 0; i < height; i++) {
         memcpy(dst_ptr, src_ptr, min_stride);
@@ -175,13 +174,20 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
     assert(s.dimensionality > 1);
 
     const hwaddr texture_vram_offset = pgraph_get_texture_phys_addr(pg, texture_idx);
-    void *texture_data_ptr = (char *)d->vram_ptr + texture_vram_offset;
+    /* A copy when it runs past the top of RAM (pgraph_vram_bytes) */
+    uint8_t *texture_copy, *palette_copy;
+    const uint8_t *texture_base = pgraph_vram_bytes(
+        d->vram_ptr, memory_region_size(d->vram), texture_vram_offset,
+        pgraph_get_texture_length(pg, &s), &texture_copy);
+    const uint8_t *texture_data_ptr = texture_base;
 
     size_t texture_palette_data_size;
     const hwaddr texture_palette_vram_offset =
         pgraph_get_texture_palette_phys_addr_length(pg, texture_idx,
                                                     &texture_palette_data_size);
-    void *palette_data_ptr = (char *)d->vram_ptr + texture_palette_vram_offset;
+    const uint8_t *palette_data_ptr = pgraph_vram_bytes(
+        d->vram_ptr, memory_region_size(d->vram), texture_palette_vram_offset,
+        texture_palette_data_size, &palette_copy);
 
     unsigned int adjusted_width = s.width, adjusted_height = s.height,
                  adjusted_pitch = s.pitch, adjusted_depth = s.depth;
@@ -221,6 +227,8 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
             .decoded_data = converted,
         };
 
+        g_free(texture_copy);
+        g_free(palette_copy);
         NV2A_VK_DGROUP_END();
         return layout;
     }
@@ -238,11 +246,10 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
         const int num_layers = s.cubemap ? 6 : 1;
         for (int layer = 0; layer < num_layers; layer++) {
             unsigned int width = adjusted_width, height = adjusted_height;
-            texture_data_ptr = (char *)d->vram_ptr + texture_vram_offset +
-                               layer * layer_size;
+            texture_data_ptr = texture_base + layer * layer_size;
 
             for (int level = 0; level < s.levels; level++) {
-                NV2A_VK_DPRINTF("Layer %d Level %d @ %x", layer, level, (int)((char*)texture_data_ptr - (char*)d->vram_ptr));
+                NV2A_VK_DPRINTF("Layer %d Level %d @ %x", layer, level, (int)(texture_vram_offset + (texture_data_ptr - texture_base)));
 
                 width = MAX(width, 1);
                 height = MAX(height, 1);
@@ -401,6 +408,8 @@ static TextureLayout *get_texture_layout(PGRAPHState *pg, int texture_idx)
         }
     }
 
+    g_free(texture_copy);
+    g_free(palette_copy);
     NV2A_VK_DGROUP_END();
     return layout;
 }
@@ -443,7 +452,9 @@ void pgraph_vk_mark_textures_possibly_dirty(NV2AState *d,
     PGRAPHVkState *r = d->pgraph.vk_renderer_state;
     hwaddr end = TARGET_PAGE_ALIGN(addr + size) - 1;
     addr &= TARGET_PAGE_MASK;
-    assert(end <= memory_region_size(d->vram));
+    /* A texture past the top of RAM (xemu#34): only its part below the
+     * top is tracked, in place of the assert that stood here */
+    end = MIN(end, memory_region_size(d->vram) - 1);
 
     const uint64_t i = r->dirty_log_count % ARRAY_SIZE(r->dirty_log);
     r->dirty_log[i].addr = addr;
@@ -479,7 +490,11 @@ static bool check_texture_dirty(NV2AState *d, hwaddr addr, hwaddr size)
 {
     hwaddr end = TARGET_PAGE_ALIGN(addr + size);
     addr &= TARGET_PAGE_MASK;
-    assert(end < memory_region_size(d->vram));
+    /* A texture past the top of RAM (xemu#34): only its part below the
+     * top is tested, in place of the assert that stood here. Its part from
+     * address 0 is read at upload, its later writes not followed: the
+     * hardware shows junk there too. */
+    end = MIN(end, memory_region_size(d->vram));
     return memory_region_test_and_clear_dirty(d->vram, addr, end - addr,
                                               DIRTY_MEMORY_NV2A_TEX);
 }
@@ -526,20 +541,7 @@ static void upload_texture_image(PGRAPHState *pg, int texture_idx,
 
     nv2a_profile_inc_counter(NV2A_PROF_TEX_UPLOAD);
 
-    g_autofree TextureLayout *layout = NULL;
-    if (binding->logo) {
-        vkf = kelvin_color_format_vk_map
-                  [NV097_SET_TEXTURE_FORMAT_COLOR_SZ_A8B8G8R8];
-        layout = g_malloc0(sizeof(TextureLayout));
-        uint8_t *px = g_malloc(segaboot_logo_size);
-        memcpy(px, segaboot_logo_data, segaboot_logo_size);
-        layout->layers[0].levels[0] = (TextureLevel){
-            .width = 2048, .height = 512, .depth = 1,
-            .decoded_size = segaboot_logo_size, .decoded_data = px,
-        };
-    } else {
-        layout = get_texture_layout(pg, texture_idx);
-    }
+    g_autofree TextureLayout *layout = get_texture_layout(pg, texture_idx);
     const int num_layers = state->cubemap ? 6 : 1;
 
     // Calculate decoded texture data size
@@ -649,87 +651,29 @@ static void upload_texture_image(PGRAPHState *pg, int texture_idx,
     }
 }
 
-/* The spec does not promise depth blits: RADV has no BLIT_DST for
- * D32_SFLOAT_S8_UINT and crashes when asked. Asked once per format. */
-static bool format_blit_supported(PGRAPHVkState *r, VkFormat format)
-{
-    for (int i = 0; i < r->blit_formats_n; i++) {
-        if (r->blit_formats[i].format == format) {
-            return r->blit_formats[i].ok;
-        }
-    }
-    VkFormatProperties props;
-    vkGetPhysicalDeviceFormatProperties(r->physical_device, format, &props);
-    bool ok = (props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) &&
-              (props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT);
-    if (r->blit_formats_n < ARRAY_SIZE(r->blit_formats)) {
-        r->blit_formats[r->blit_formats_n].format = format;
-        r->blit_formats[r->blit_formats_n].ok = ok;
-        r->blit_formats_n++;
-    }
-    if (!ok) {
-        fprintf(stderr, "vk: format %d cannot be blitted on this driver,"
-                " native depth path off\n", format);
-    }
-    return ok;
-}
+/* A depth buffer sampled as a texture is given to it at the internal
+ * resolution (scaled key and image, as a colour target is): the 1x copy
+ * native depth made was a speed trade-off that some games' depth passes
+ * show (NNshi: Battlefront II's haze and outlines). */
 
-/* A zeta surface sampled as a texture is served at native 1x, as on the
- * hardware and GL: a NEAREST blit takes each native texel's sub-sample at
- * its pixel centre (source texel floor((x + 0.5) * scale)) into a native
- * scratch image, kept here per format and size, and only that goes through
- * the copy/pack/upload chain. */
-static VkImage znative_get_scratch(PGRAPHState *pg, VkFormat format,
-                                   unsigned int width, unsigned int height)
+/* A 32-bit depth buffer sampled as a 16-bit image twice its width, with its
+ * pitch (Midtown Madness 3 reads its 640x480 Z24S8 buffer as a 1280x480
+ * LU_IMAGE_Y16, three times a frame): its RAM bytes are the depth/stencil
+ * packing the copy below makes on the GPU, so that packing, copied into the
+ * twice-as-wide image, is the texture, at the surface's scale, and nothing
+ * goes through RAM. */
+static bool zeta_y16_view(const SurfaceBinding *surface,
+                          const TextureShape *shape)
 {
-    PGRAPHVkState *r = pg->vk_renderer_state;
-    if (!format_blit_supported(r, format)) {
-        return VK_NULL_HANDLE; /* caller falls back to the scaled path */
-    }
-    int free_slot = -1;
-    for (int i = 0; i < ARRAY_SIZE(r->znative_scratch); i++) {
-        if (r->znative_scratch[i].image == VK_NULL_HANDLE) {
-            if (free_slot < 0) {
-                free_slot = i;
-            }
-            continue;
-        }
-        if (r->znative_scratch[i].format == format &&
-            r->znative_scratch[i].width == width &&
-            r->znative_scratch[i].height == height) {
-            return r->znative_scratch[i].image;
-        }
-    }
-    if (free_slot < 0) {
-        return VK_NULL_HANDLE; /* caller falls back to the scaled path */
-    }
-    VkImageCreateInfo ici = {
-        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-        .imageType = VK_IMAGE_TYPE_2D,
-        .extent = { width, height, 1 },
-        .mipLevels = 1,
-        .arrayLayers = 1,
-        .format = format,
-        .tiling = VK_IMAGE_TILING_OPTIMAL,
-        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        .usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-                 VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-        .samples = VK_SAMPLE_COUNT_1_BIT,
-        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-    };
-    VmaAllocationCreateInfo aci = {
-        .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
-    };
-    VkImage image;
-    VmaAllocation allocation;
-    VK_CHECK(vmaCreateImage(r->allocator, &ici, &aci, &image, &allocation,
-                            NULL));
-    r->znative_scratch[free_slot].image = image;
-    r->znative_scratch[free_slot].allocation = allocation;
-    r->znative_scratch[free_slot].format = format;
-    r->znative_scratch[free_slot].width = width;
-    r->znative_scratch[free_slot].height = height;
-    return image;
+    return !surface->color && !surface->swizzle &&
+           surface->fmt.bytes_per_pixel == 4 &&
+           (surface->host_fmt.vk_format == VK_FORMAT_D24_UNORM_S8_UINT ||
+            surface->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT) &&
+           shape->color_format == NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_Y16 &&
+           shape->width == surface->width * 2 &&
+           shape->height == surface->height &&
+           shape->pitch == surface->pitch && !shape->cubemap &&
+           shape->levels == 1;
 }
 
 static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surface,
@@ -757,6 +701,24 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
 
     unsigned int scaled_width = surface->width * surface->scale,
                  scaled_height = surface->height * surface->scale;
+
+    /* Read through a colour format (A8R8G8B8, Y16): one draw packs the
+     * depth straight into the texture, no buffers in between (NNshi: MM3,
+     * MC3). The texture was made a colour attachment for it. */
+    if (texture->image_ci.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) {
+        unsigned int pw = zeta_y16_view(surface, state) ? scaled_width * 2 :
+                                                          scaled_width;
+        pw = MIN(pw, texture->image_ci.extent.width);
+        unsigned int ph = MIN(scaled_height, texture->image_ci.extent.height);
+        if (pgraph_vk_zeta_pack_to_texture(pg, surface, texture->image,
+                                           vkf.vk_format,
+                                           texture->current_layout, pw, ph)) {
+            texture->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            texture->draw_time = surface->draw_time;
+            texture->zeta_packed = true;
+            return;
+        }
+    }
     /* Before the recording below: growing settles everything. */
     pgraph_vk_buffer_ensure_capacity(pg, BUFFER_COMPUTE_DST,
                                      (VkDeviceSize)scaled_width *
@@ -765,15 +727,8 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
     VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
     pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
 
-    /* Native depth: the copy/pack/upload chain below runs at cw x ch
-     * (native when the scratch blit is in play, scaled otherwise). */
-    VkImage znative_scratch = VK_NULL_HANDLE;
-    if (surface->scale > 1) {
-        znative_scratch = znative_get_scratch(pg, surface->host_fmt.vk_format,
-                                              surface->width, surface->height);
-    }
-    unsigned int cw = znative_scratch ? surface->width : scaled_width;
-    unsigned int ch = znative_scratch ? surface->height : scaled_height;
+    unsigned int cw = scaled_width;
+    unsigned int ch = scaled_height;
 
     size_t copied_image_size =
         cw * ch * surface->host_fmt.host_bytes_per_pixel;
@@ -827,45 +782,6 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 
     VkImage copy_src_image = surface->image;
-    if (znative_scratch) {
-        pgraph_vk_transition_image_layout(
-            pg, cmd, znative_scratch, surface->host_fmt.vk_format,
-            VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        VkImageBlit blits[2];
-        int nb = 0;
-        VkImageAspectFlags aspects[2] = { VK_IMAGE_ASPECT_DEPTH_BIT,
-                                          VK_IMAGE_ASPECT_STENCIL_BIT };
-        for (int a = 0; a < 2; a++) {
-            if (!(surface->host_fmt.aspect & aspects[a])) {
-                continue;
-            }
-            blits[nb++] = (VkImageBlit){
-                .srcSubresource.aspectMask = aspects[a],
-                .srcSubresource.mipLevel = 0,
-                .srcSubresource.baseArrayLayer = 0,
-                .srcSubresource.layerCount = 1,
-                .srcOffsets[0] = (VkOffset3D){ 0, 0, 0 },
-                .srcOffsets[1] = (VkOffset3D){ scaled_width, scaled_height, 1 },
-                .dstSubresource.aspectMask = aspects[a],
-                .dstSubresource.mipLevel = 0,
-                .dstSubresource.baseArrayLayer = 0,
-                .dstSubresource.layerCount = 1,
-                .dstOffsets[0] = (VkOffset3D){ 0, 0, 0 },
-                .dstOffsets[1] = (VkOffset3D){ cw, ch, 1 },
-            };
-        }
-        /* Depth/stencil blits must be NEAREST and same-format (spec):
-         * exactly the point-downsample wanted. */
-        vkCmdBlitImage(cmd, surface->image,
-                       VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                       znative_scratch, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                       nb, blits, VK_FILTER_NEAREST);
-        pgraph_vk_transition_image_layout(
-            pg, cmd, znative_scratch, surface->host_fmt.vk_format,
-            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-        copy_src_image = znative_scratch;
-    }
     vkCmdCopyImageToBuffer(
         cmd, copy_src_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
         dst_storage_buffer->buffer,
@@ -970,7 +886,9 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
         .imageSubresource.baseArrayLayer = 0,
         .imageSubresource.layerCount = 1,
         .imageOffset = (VkOffset3D){ 0, 0, 0 },
-        .imageExtent = (VkExtent3D){ cw, ch, 1 },
+        /* a Y16 view holds two texels per depth pixel */
+        .imageExtent = (VkExtent3D){ zeta_y16_view(surface, state) ? cw * 2 : cw,
+                                     ch, 1 },
     };
     vkCmdCopyBufferToImage(
         cmd, texture_source_buffer, texture->image,
@@ -998,6 +916,23 @@ static void copy_zeta_surface_to_texture(PGRAPHState *pg, SurfaceBinding *surfac
     pgraph_vk_end_nondraw_commands(pg, cmd);
 
     texture->draw_time = surface->draw_time;
+    texture->zeta_packed = false;
+}
+
+/* The profile's zeta-tex line of a depth buffer bound as a texture, with
+ * how its texture is made: sampled in place (zeta_direct), packed by a draw
+ * or copied through buffers (its last conversion) */
+static void zeta_tex_note_bind(SurfaceBinding *surface,
+                               const TextureShape *state,
+                               const TextureBinding *snode)
+{
+    if (!surface || surface->color) {
+        return;
+    }
+    nv2a_zeta_tex_note(surface->vram_addr, surface->width, surface->height,
+                       surface->shape.zeta_format, state->color_format,
+                       surface->scale,
+                       snode->zeta_direct ? 0 : snode->zeta_packed ? 1 : 2);
 }
 
 /* Compatible render surfaces are sampled in place, not copied per bind:
@@ -1013,7 +948,8 @@ static void s2t_borrow_sync(PGRAPHState *pg, SurfaceBinding *surface)
     VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
     pgraph_vk_transition_image_layout(
         pg, cmd, surface->image, surface->host_fmt.vk_format,
-        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        surface->color ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL :
+                         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     pgraph_vk_end_nondraw_commands(pg, cmd);
     surface->in_shader_read = true;
@@ -1256,6 +1192,10 @@ static bool check_surface_to_texture_at(const SurfaceBinding *surface,
      * (R: Racing Evolution samples its 512x448 frame as 640x480). The copy
      * takes the rectangle on the GPU (the rest black), and such a texture is
      * never sampled in place. */
+    if (tex_addr == surface->vram_addr && zeta_y16_view(surface, shape)) {
+        return true;
+    }
+
     unsigned int x0 = 0, y0 = 0;
     bool linear_color = !surface->swizzle && surface->color;
     if (!s2t_offset(surface, tex_addr, &x0, &y0) ||
@@ -1289,6 +1229,185 @@ static bool check_surface_to_texture_compatiblity(const SurfaceBinding *surface,
                                                   const TextureShape *shape)
 {
     return check_surface_to_texture_at(surface, shape, surface->vram_addr);
+}
+
+/* Mipmapped textures whose levels lie in render targets' memory: at most
+ * this many levels are taken from the targets */
+#define MIP_SRC_MAX 12
+
+/* Level l of a swizzled texture: its address, size and bytes */
+static void mip_level_shape(const TextureShape *state, hwaddr base,
+                            unsigned int bpp, int level, hwaddr *addr,
+                            TextureShape *lv, size_t *len)
+{
+    unsigned int w = state->width, h = state->height;
+    hwaddr a = base;
+    for (int l = 0; l < level; l++) {
+        a += (hwaddr)w * h * bpp;
+        w = MAX(w / 2, 1);
+        h = MAX(h / 2, 1);
+    }
+    *lv = *state;
+    lv->levels = 1;
+    lv->width = w;
+    lv->height = h;
+    *addr = a;
+    *len = (size_t)w * h * bpp;
+}
+
+/* The render target a level would be built from as a template (its format,
+ * scale and DMA): a live one over the level's address, else the newest one
+ * still owed to RAM over it; and the probe in the level's own layout */
+static bool mip_level_probe(NV2AState *d, const TextureShape *lv, hwaddr addr,
+                            size_t len, SurfaceBinding *probe)
+{
+    SurfaceBinding *po = pgraph_vk_surface_get_within(d, addr);
+    if (!po) {
+        PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+        SurfaceBinding *it;
+        QTAILQ_FOREACH (it, &r->invalid_surfaces, entry) {
+            if (it->writeback_owed && it->image &&
+                addr < it->vram_addr + it->size &&
+                it->vram_addr < addr + len) {
+                po = it;
+                break;
+            }
+        }
+    }
+    if (!po || !po->color) {
+        return false;
+    }
+    *probe = *po;
+    probe->vram_addr = addr;
+    probe->width = lv->width;
+    probe->height = lv->height;
+    probe->swizzle = true;
+    probe->pitch = lv->width * po->fmt.bytes_per_pixel;
+    probe->size = (size_t)probe->pitch * lv->height;
+    return check_surface_to_texture_compatiblity(probe, lv);
+}
+
+/* The newest draw into a range: live targets and those still owed */
+static int mip_range_time(PGRAPHVkState *r, hwaddr base, size_t length)
+{
+    int t = 0;
+    SurfaceBinding *it;
+    QTAILQ_FOREACH (it, &r->surfaces, entry) {
+        if (base < it->vram_addr + it->size && it->vram_addr < base + length) {
+            t = MAX(t, it->draw_time);
+        }
+    }
+    QTAILQ_FOREACH (it, &r->invalid_surfaces, entry) {
+        if (it->writeback_owed && base < it->vram_addr + it->size &&
+            it->vram_addr < base + length) {
+            t = MAX(t, it->draw_time);
+        }
+    }
+    return t;
+}
+
+/* Whether every level of a swizzled mipmapped texture has render-target
+ * memory under it that a level can be built from, at one scale; and the
+ * newest draw into the texture's range (live targets and those owed) */
+static bool mip_chain_check(NV2AState *d, const TextureShape *state,
+                            hwaddr base, size_t length, unsigned int bpp,
+                            unsigned int *scale, int *draw_time)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+    *scale = 0;
+    for (int l = 0; l < state->levels; l++) {
+        hwaddr addr;
+        TextureShape lv;
+        size_t len;
+        SurfaceBinding probe;
+        mip_level_shape(state, base, bpp, l, &addr, &lv, &len);
+        if (!mip_level_probe(d, &lv, addr, len, &probe) ||
+            (*scale && probe.scale != *scale)) {
+            return false;
+        }
+        *scale = probe.scale;
+    }
+    *draw_time = mip_range_time(r, base, length);
+    return true;
+}
+
+/* Each level built on the GPU in its own layout from the targets over it */
+static bool mip_chain_build(NV2AState *d, const TextureShape *state,
+                            hwaddr base, unsigned int bpp,
+                            SurfaceBinding *srcs[MIP_SRC_MAX])
+{
+    for (int l = 0; l < state->levels; l++) {
+        hwaddr addr;
+        TextureShape lv;
+        size_t len;
+        SurfaceBinding probe;
+        mip_level_shape(state, base, bpp, l, &addr, &lv, &len);
+        if (!mip_level_probe(d, &lv, addr, len, &probe)) {
+            return false;
+        }
+        srcs[l] = pgraph_vk_surface_build_from(d, &probe, true);
+        if (!srcs[l]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void copy_mips_to_texture(PGRAPHState *pg,
+                                 SurfaceBinding *srcs[MIP_SRC_MAX],
+                                 TextureBinding *texture, int draw_time)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    TextureShape *state = &texture->key.state;
+    VkColorFormatInfo vkf = kelvin_color_format_vk_map[state->color_format];
+    unsigned int sf = texture->key.scale;
+
+    nv2a_profile_inc_counter(NV2A_PROF_SURF_TO_TEX);
+
+    VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
+    pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
+
+    pgraph_vk_transition_image_layout(pg, cmd, texture->image, vkf.vk_format,
+                                      texture->current_layout,
+                                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    texture->current_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+
+    unsigned int w = state->width, h = state->height;
+    for (int l = 0; l < state->levels; l++) {
+        SurfaceBinding *s = srcs[l];
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format,
+            pgraph_vk_surface_base_layout(s),
+            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+        pgraph_vk_surface_left_shader_read(pg, s);
+        VkImageCopy region = {
+            .srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .srcSubresource.layerCount = 1,
+            .dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .dstSubresource.mipLevel = l,
+            .dstSubresource.layerCount = 1,
+            .extent = { w * sf, h * sf, 1 },
+        };
+        vkCmdCopyImage(cmd, s->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       1, &region);
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        w = MAX(w / 2, 1);
+        h = MAX(h / 2, 1);
+    }
+
+    pgraph_vk_transition_image_layout(
+        pg, cmd, texture->image, vkf.vk_format, texture->current_layout,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    texture->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+    pgraph_vk_end_debug_marker(r, cmd);
+    pgraph_vk_end_nondraw_commands(pg, cmd);
+
+    texture->draw_time = draw_time;
 }
 
 /* Texture images retired by the CoW rule below or by cache eviction are
@@ -1404,7 +1523,7 @@ void pgraph_vk_image_pool_flush(PGRAPHVkState *r)
 }
 
 /* The sampled view of a texture node's image, from its creation info; the
- * view type follows the guest shape, which a doge logo node keeps. */
+ * view type follows the guest shape. */
 static void create_texture_view(PGRAPHVkState *r, TextureBinding *snode,
                                 const VkColorFormatInfo *vkf)
 {
@@ -1416,7 +1535,10 @@ static void create_texture_view(PGRAPHVkState *r, TextureBinding *snode,
             VK_IMAGE_VIEW_TYPE_CUBE :
             dimensionality_to_vk_image_view_type[state->dimensionality],
         .format = snode->image_ci.format,
-        .subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        /* a depth buffer sampled in place: its depth aspect */
+        .subresourceRange.aspectMask = snode->zeta_direct ?
+                                           VK_IMAGE_ASPECT_DEPTH_BIT :
+                                           VK_IMAGE_ASPECT_COLOR_BIT,
         .subresourceRange.baseMipLevel = 0,
         .subresourceRange.levelCount = snode->image_ci.mipLevels,
         .subresourceRange.baseArrayLayer = 0,
@@ -1456,12 +1578,9 @@ static void texture_cow_if_referenced(PGRAPHState *pg, TextureBinding *snode,
                                   .pool_ok = true };
     pgraph_vk_trash_push(r, &e);
 
-    /* The new image is the retired one's twin: its own creation info, not
-     * one rebuilt from the guest shape (a doge logo node is larger). */
+    /* The new image is the retired one's twin: its own creation info */
     TextureShape *state = &snode->key.state;
-    VkColorFormatInfo vkf = kelvin_color_format_vk_map
-        [snode->logo ? NV097_SET_TEXTURE_FORMAT_COLOR_SZ_A8B8G8R8 :
-                       state->color_format];
+    VkColorFormatInfo vkf = kelvin_color_format_vk_map[state->color_format];
     VkImageCreateInfo ici = snode->image_ci;
     ici.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     VmaAllocationCreateInfo aci = {
@@ -1651,12 +1770,14 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
                                           const TextureShape *state,
                                           uint32_t filter, uint32_t address,
                                           uint32_t border_color_pack32,
-                                          uint32_t max_anisotropy);
+                                          uint32_t max_anisotropy,
+                                          VkFormat view_format);
 
 static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
                                    uint32_t filter, uint32_t address,
                                    uint32_t border_color_pack32,
-                                   uint32_t max_anisotropy)
+                                   uint32_t max_anisotropy,
+                                   VkFormat view_format)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
@@ -1673,6 +1794,7 @@ static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
     k.levels = state->levels;
     k.min_mip = state->min_mipmap_level;
     k.max_mip = state->max_mipmap_level;
+    k.view_format = view_format;
     /* Room for one more below three quarters: grown (doubled, every entry
      * moved to its slot in the new table) before the probe, so the probe
      * always ends at the key or at a free slot. A full table used to hand
@@ -1710,7 +1832,7 @@ static VkSampler sampler_cache_get(PGRAPHState *pg, const TextureShape *state,
             r->sampler_cache[s].key = k;
             r->sampler_cache[s].sampler = create_sampler_for_state(
                 pg, state, filter, address, border_color_pack32,
-                max_anisotropy);
+                max_anisotropy, view_format);
             r->sampler_cache_n++;
             return r->sampler_cache[s].sampler;
         }
@@ -1769,8 +1891,10 @@ static void resolve_unit_sampler(PGRAPHState *pg, int texture_idx,
 
     /* Sampler state (filter, address, border, anisotropy) stays out of the
      * image key, as on GL: one image serves every sampler it is read with. */
+    const TextureBinding *b = r->texture_bindings[texture_idx];
     r->texture_unit_sampler[texture_idx] = sampler_cache_get(
-        pg, state, filter, address, border_color_pack32, max_anisotropy);
+        pg, state, filter, address, border_color_pack32, max_anisotropy,
+        b && b->zeta_direct ? b->image_ci.format : 0);
 }
 
 /* Every input comes from the shape and the four sampler registers. */
@@ -1778,7 +1902,8 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
                                           const TextureShape *state_in,
                                           uint32_t filter, uint32_t address,
                                           uint32_t border_color_pack32,
-                                          uint32_t max_anisotropy)
+                                          uint32_t max_anisotropy,
+                                          VkFormat view_format)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
     const TextureShape state = *state_in;
@@ -1792,7 +1917,12 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
     VkSamplerCustomBorderColorCreateInfoEXT custom_border_color_create_info;
     VkBorderColor vk_border_color;
 
-    bool is_integer_type = vkf.vk_format == VK_FORMAT_R32_UINT;
+    /* A depth buffer sampled in place (view_format): a float border, the
+     * value the X8_Y24 copy's integer one gave once normalized (its red,
+     * the depth), on the view's format. An integer border on that view is
+     * undefined: OutRun 2 put shadows on the road and the buildings beyond
+     * its shadow map (NNshi's RenderDoc capture). */
+    bool is_integer_type = vkf.vk_format == VK_FORMAT_R32_UINT && !view_format;
 
     if (r->custom_border_color_extension_enabled) {
         vk_border_color = is_integer_type ? VK_BORDER_COLOR_INT_CUSTOM_EXT :
@@ -1801,7 +1931,7 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
             (VkSamplerCustomBorderColorCreateInfoEXT){
                 .sType =
                     VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT,
-                .format = vkf.vk_format,
+                .format = view_format ? view_format : vkf.vk_format,
                 .pNext = sampler_next_struct
             };
         if (is_integer_type) {
@@ -1821,6 +1951,9 @@ static VkSampler create_sampler_for_state(PGRAPHState *pg,
         // FIXME: Handle custom color in shader
         if (is_integer_type) {
             vk_border_color = VK_BORDER_COLOR_INT_TRANSPARENT_BLACK;
+        } else if (view_format) {
+            /* the copy's integer transparent black: depth 0 */
+            vk_border_color = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
         } else if (border_color_pack32 == 0x00000000) {
             vk_border_color = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
         } else if (border_color_pack32 == 0xff000000) {
@@ -2010,6 +2143,37 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         }
     }
 
+    /* No parked image starts here, but owed ones lie over it in other
+     * layouts (Midtown Madness 3 samples a swizzled 256x256 target that lies
+     * in the lower half of a parked 640x480 one): an image in the texture's
+     * own layout is built from them on the GPU instead of settling them to
+     * RAM (pgraph_vk_surface_build_parked). */
+    if (!surface && state.levels == 1 && !state.cubemap &&
+        state.dimensionality == 2) {
+        SurfaceBinding *po = pgraph_vk_surface_newest_owed(
+            d, texture_vram_offset, texture_length);
+        if (po && po->color) {
+            SurfaceBinding probe = *po;
+            probe.vram_addr = texture_vram_offset;
+            probe.width = state.width;
+            probe.height = state.height;
+            probe.swizzle = !kelvin_color_format_info_map[state.color_format]
+                                 .linear;
+            probe.pitch = probe.swizzle ?
+                              state.width * po->fmt.bytes_per_pixel :
+                              state.pitch;
+            probe.size = (size_t)probe.pitch * state.height;
+            if (check_surface_to_texture_compatiblity(&probe, &state)) {
+                SurfaceBinding *bs = pgraph_vk_surface_build_parked(d, &probe);
+                if (bs) {
+                    surface = bs;
+                    surface_to_texture = true;
+                    s2t_parked = true;
+                }
+            }
+        }
+    }
+
     /* The overlay's game frame: a render target drawn as a texture into the
      * shown frame is the game's own frame before its final scaling */
     {
@@ -2053,7 +2217,51 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         }
     }
 
-    if (!surface_to_texture && !surface_to_texture_cube) {
+    /* A mipmapped texture whose levels lie in render targets' memory
+     * (Midtown Madness 3 draws a 128 to 16 px chain into four swizzled
+     * targets and samples it as one texture lying inside its 640x480
+     * frame's memory): each level is built on the GPU in its own layout from
+     * the targets over it, the bound one included, and copied into its mip
+     * level at their scale, instead of writing them all back to RAM and
+     * uploading the texture at 1x. Built again only after a draw into the
+     * range. */
+    bool surface_to_texture_mips = false;
+    bool mips_fresh = false;
+    int mips_time = 0;
+    SurfaceBinding *mip_srcs[MIP_SRC_MAX] = { 0 };
+    if (!surface_to_texture && !surface_to_texture_cube && !state.cubemap &&
+        state.levels > 1 && state.levels <= MIP_SRC_MAX &&
+        state.dimensionality == 2 && !f_basic.linear &&
+        f_basic.bytes_per_pixel) {
+        unsigned int mscale = 0;
+        if (mip_chain_check(d, &state, texture_vram_offset, texture_length,
+                            f_basic.bytes_per_pixel, &mscale, &mips_time)) {
+            key.scale = mscale;
+            uint64_t h = fast_hash((void *)&key, sizeof(key));
+            if (lru_contains_hash(&r->texture_cache, h)) {
+                TextureBinding *n = container_of(
+                    lru_lookup(&r->texture_cache, h, &key), TextureBinding,
+                    node);
+                mips_fresh = n->image != VK_NULL_HANDLE &&
+                             !n->s2t_borrowed && n->draw_time == mips_time;
+            }
+            surface_to_texture_mips =
+                mips_fresh || mip_chain_build(d, &state, texture_vram_offset,
+                                              f_basic.bytes_per_pixel,
+                                              mip_srcs);
+            if (!surface_to_texture_mips) {
+                key.scale = 1;
+            } else if (!mips_fresh) {
+                /* the levels just built are the newest over the range:
+                 * the texture is current until something draws there */
+                mips_time = mip_range_time(r, texture_vram_offset,
+                                           texture_length);
+            }
+        }
+    }
+
+    if (!surface_to_texture && !surface_to_texture_cube &&
+        !surface_to_texture_mips) {
         /* For the profile: a texture on render-target memory that is not
          * taken from the render target, and why (nv2a_s2t_miss_note) */
         SurfaceBinding *ms = qatomic_read(&nv2a_prof_s2t_on) ? surface : NULL;
@@ -2085,21 +2293,14 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
             pg, texture_vram_offset, texture_length);
     }
 
-    /* Native depth: a sampled zeta surface is served at native 1x:
-     * unscaled key and image, texScale 1 for linear formats, as on GL. */
-    /* The native depth image exists only if the upload path will have a
-     * scratch image to shrink into (a blittable format and a free slot):
-     * taking the slot here is what makes the two decisions agree, since a
-     * slot, once taken, stays. */
-    bool znative_zeta = surface_to_texture && !surface->color &&
-                        surface->scale > 1 &&
-                        znative_get_scratch(pg, surface->host_fmt.vk_format,
-                                            surface->width, surface->height) !=
-                            VK_NULL_HANDLE;
+    const bool zeta_y16 =
+        surface_to_texture && zeta_y16_view(surface, &state);
     if ((surface_to_texture || surface_to_texture_cube) &&
-        surface->scale > 1 && !znative_zeta) {
+        surface->scale > 1) {
         key.scale = surface->scale;
     }
+    const bool zeta_scaled = surface_to_texture && !surface->color &&
+                             key.scale > 1;
 
     uint64_t key_hash = fast_hash((void*)&key, sizeof(key));
     LruNode *node = lru_lookup(&r->texture_cache, key_hash, &key);
@@ -2110,7 +2311,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * live surface here, not bound as the color target; else rebuilt. */
     if (binding_found && snode->s2t_borrowed &&
         (!surface_to_texture || snode->image != surface->image ||
-         surface == r->color_binding)) {
+         surface == r->color_binding || surface == r->zeta_binding)) {
         texture_cache_release_node_resources(r, snode);
         binding_found = false;
     }
@@ -2125,7 +2326,7 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     }
 
     if (!surface_to_texture && !surface_to_texture_cube &&
-        !possibly_dirty_checked) {
+        !surface_to_texture_mips && !possibly_dirty_checked) {
         possibly_dirty |= check_texture_possibly_dirty(
             d, texture_vram_offset, texture_length, texture_palette_vram_offset,
             texture_palette_data_size);
@@ -2137,8 +2338,6 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     }
 
     // Calculate hash of texture data, if necessary
-    void *texture_data = (char*)d->vram_ptr + texture_vram_offset;
-    void *palette_data = (char*)d->vram_ptr + texture_palette_vram_offset;
 
     /* HEURISTIC: without a newly found dirty page, the content hash, the
      * costly part of revalidation, runs at most once per frame per binding
@@ -2146,27 +2345,32 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
      * validation_frame after this call (-1 on a fresh node, which always
      * hashes). The sampler is still resolved on every bind below. */
     uint64_t content_hash = 0;
-    if (!surface_to_texture && !surface_to_texture_cube && possibly_dirty &&
+    if (!surface_to_texture && !surface_to_texture_cube &&
+        !surface_to_texture_mips && possibly_dirty &&
         snode->validation_frame != pg->frame_time) {
+        /* A copy wrapped at address 0 when it runs past the top of RAM
+         * (pgraph_vram_bytes, xemu#34) */
+        uint8_t *texture_copy, *palette_copy;
+        const uint8_t *texture_data = pgraph_vram_bytes(
+            d->vram_ptr, memory_region_size(d->vram), texture_vram_offset,
+            texture_length, &texture_copy);
         content_hash = fast_hash(texture_data, texture_length);
         if (is_indexed) {
+            const uint8_t *palette_data = pgraph_vram_bytes(
+                d->vram_ptr, memory_region_size(d->vram),
+                texture_palette_vram_offset, texture_palette_data_size,
+                &palette_copy);
             content_hash ^= fast_hash(palette_data, texture_palette_data_size);
+            g_free(palette_copy);
         }
-    }
-
-    /* A doge logo node holds only while the guest data is the logo's: new
-     * data makes it an ordinary texture again, rebuilt below. */
-    if (binding_found && snode->logo && content_hash &&
-        content_hash != snode->hash) {
-        /* A new seq makes every unit bind it again. */
-        texture_cache_release_node_resources(r, snode);
-        snode->seq = ++r->texture_binding_seq;
-        binding_found = false;
-        possibly_dirty = true;
+        g_free(texture_copy);
     }
 
     if (binding_found) {
-        snode->from_surface = surface_to_texture_cube || surface_to_texture;
+        snode->from_surface = surface_to_texture_cube || surface_to_texture ||
+                              surface_to_texture_mips;
+        snode->zeta_scaled = zeta_scaled;
+        snode->zeta_y16 = zeta_y16;
         if (surface_to_texture_cube) {
             unsigned int maxdt = 0;
             for (int f = 0; f < 6; f++) {
@@ -2185,6 +2389,11 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
                 surface->draw_time != snode->draw_time) {
                 s2t_borrow_sync(pg, surface);
                 snode->draw_time = surface->draw_time;
+            }
+        } else if (surface_to_texture_mips) {
+            if (!mips_fresh) {
+                texture_cow_if_referenced(pg, snode, false);
+                copy_mips_to_texture(pg, mip_srcs, snode, mips_time);
             }
         } else if (surface_to_texture) {
             // FIXME: Add draw time tracking
@@ -2205,6 +2414,8 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
         resolve_unit_sampler(pg, texture_idx, &state, filter, address,
                              border_color_pack32, max_anisotropy);
+        zeta_tex_note_bind(surface_to_texture ? surface : NULL, &state,
+                           snode);
 
         NV2A_VK_DGROUP_END();
         return;
@@ -2226,24 +2437,6 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     assert(state.dimensionality <
            ARRAY_SIZE(dimensionality_to_vk_image_view_type));
 
-    /* DOGE (not upstream): SEGABOOT's "Chihiro" logo becomes the embedded
-     * image, the same picture at four times the texel count (see the GL
-     * renderer). The cache key keeps the guest's shape; only this image
-     * and its upload change. */
-    snode->logo = false;
-    if (xemu_doge_mode() && content_hash == 0xec2bbfd4787e2b7dULL &&
-        !surface_to_texture &&
-        state.dimensionality == 2 && !state.cubemap &&
-        state.width == 512 && state.height == 128) {
-        snode->logo = true;
-        state.color_format = NV097_SET_TEXTURE_FORMAT_COLOR_SZ_A8B8G8R8;
-        state.width = 2048;
-        state.height = 512;
-        state.levels = 1;
-        vkf = kelvin_color_format_vk_map[state.color_format];
-        fprintf(stderr, "nv2a: SEGABOOT logo replaced (vk)\n");
-    }
-
     /* In-place sampling: in place for the class the copy serves, minus
      * feedback, with the surface's exact VkFormat (no MUTABLE_FORMAT). */
     bool s2t_borrow =
@@ -2255,6 +2448,34 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         state.dimensionality == 2 && !state.cubemap &&
         kelvin_color_format_vk_map[state.color_format].vk_format ==
             surface->host_fmt.vk_format;
+    /* A 24-bit fixed-point depth buffer read as an X8_Y24 shadow map: the
+     * shader samples its depth aspect in place (zeta_direct) instead of
+     * the copy through two buffers and a packing pass, at the internal
+     * resolution as it is (NNshi: Splinter Cell's 1024x512 shadow depth, at
+     * 4x 4096x2048, copied each time it was sampled). Not the bound depth
+     * buffer (feedback), not a float Z buffer, whose copy converts it. */
+    bool s2t_borrow_zeta =
+        surface_to_texture && !surface->color &&
+        surface != r->zeta_binding && !s2t_parked && !zeta_y16 &&
+        state.width == surface->width && state.height == surface->height &&
+        state.dimensionality == 2 && !state.cubemap && state.levels <= 1 &&
+        !surface->shape.z_format &&
+        (((state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FIXED ||
+           state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_X8_Y24_FLOAT) &&
+          (surface->host_fmt.vk_format == VK_FORMAT_D24_UNORM_S8_UINT ||
+           surface->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT)) ||
+         /* a 16-bit one read as a Y16 depth texture: the same value as
+          * its R16 copy, normalized (NNshi: Fable's 768x768 shadow depth,
+          * copied at 4x each time it was bound) */
+         ((state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_LU_IMAGE_DEPTH_Y16_FIXED ||
+           /* or its swizzled kind: the copy takes the image as it is too
+            * (NNshi: Breakdown's 512x512 ones) */
+           state.color_format ==
+               NV097_SET_TEXTURE_FORMAT_COLOR_SZ_DEPTH_Y16_FIXED) &&
+          surface->host_fmt.vk_format == VK_FORMAT_D16_UNORM));
 
     VkImageCreateInfo image_create_info = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -2273,16 +2494,31 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
         .flags = (state.cubemap ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0),
     };
 
-    if ((surface_to_texture || surface_to_texture_cube) && !znative_zeta) {
+    if (surface_to_texture || surface_to_texture_cube) {
         image_create_info.extent.width *= surface->scale;
         image_create_info.extent.height *= surface->scale;
+    } else if (surface_to_texture_mips) {
+        image_create_info.extent.width *= key.scale;
+        image_create_info.extent.height *= key.scale;
     }
 
-    if (s2t_borrow) {
+    /* a depth buffer read through a colour format is packed into the
+     * texture by a draw (pgraph_vk_zeta_pack_to_texture) */
+    if (surface_to_texture && !surface->color && !s2t_borrow_zeta &&
+        (vkf.vk_format == VK_FORMAT_B8G8R8A8_UNORM ||
+         vkf.vk_format == VK_FORMAT_R8G8_UNORM ||
+         vkf.vk_format == VK_FORMAT_R8G8B8A8_UNORM)) {
+        image_create_info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    }
+    snode->zeta_direct = s2t_borrow_zeta;
+    if (s2t_borrow || s2t_borrow_zeta) {
         snode->image = surface->image;
         snode->allocation = VK_NULL_HANDLE;
         snode->s2t_borrowed = true;
         snode->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        if (s2t_borrow_zeta) {
+            image_create_info.format = surface->host_fmt.vk_format;
+        }
     } else {
         VmaAllocationCreateInfo alloc_create_info = {
             .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
@@ -2298,18 +2534,35 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
     snode->image_ci = image_create_info;
     create_texture_view(r, snode, &vkf);
 
-    snode->sampler = create_sampler_for_state(pg, &state, filter, address,
-                                              border_color_pack32,
-                                              max_anisotropy);
+    snode->sampler = create_sampler_for_state(
+        pg, &state, filter, address, border_color_pack32, max_anisotropy,
+        snode->zeta_direct ? snode->image_ci.format : 0);
 
     set_texture_label(pg, snode);
 
     r->texture_bindings[texture_idx] = snode;
-    snode->from_surface = surface_to_texture_cube || s2t_borrow || surface_to_texture;
+    snode->from_surface = surface_to_texture_cube || s2t_borrow ||
+                          s2t_borrow_zeta || surface_to_texture ||
+                          surface_to_texture_mips;
+    snode->zeta_scaled = zeta_scaled;
+    snode->zeta_y16 = zeta_y16;
 
     if (surface_to_texture_cube) {
         copy_cube_faces_to_texture(pg, cube_faces, snode);
-    } else if (s2t_borrow) {
+    } else if (surface_to_texture_mips) {
+        if (mips_fresh) {
+            if (mip_chain_build(d, &state, texture_vram_offset,
+                                f_basic.bytes_per_pixel, mip_srcs)) {
+                mips_time = mip_range_time(r, texture_vram_offset,
+                                           texture_length);
+            } else {
+                mip_srcs[0] = NULL;
+            }
+        }
+        if (mip_srcs[0]) {
+            copy_mips_to_texture(pg, mip_srcs, snode, mips_time);
+        }
+    } else if (s2t_borrow || s2t_borrow_zeta) {
         s2t_borrow_sync(pg, surface);
         snode->draw_time = surface->draw_time;
     } else if (surface_to_texture) {
@@ -2321,12 +2574,14 @@ static void create_texture(PGRAPHState *pg, int texture_idx)
 
     resolve_unit_sampler(pg, texture_idx, &state, filter, address,
                          border_color_pack32, max_anisotropy);
+    zeta_tex_note_bind(surface_to_texture ? surface : NULL, &state, snode);
 
     NV2A_VK_DGROUP_END();
 }
 
-static bool check_textures_dirty(PGRAPHState *pg)
+static bool check_textures_dirty(NV2AState *d)
 {
+    PGRAPHState *pg = &d->pgraph;
     PGRAPHVkState *r = pg->vk_renderer_state;
 
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
@@ -2350,6 +2605,20 @@ static bool check_textures_dirty(PGRAPHState *pg)
             r->texture_bindings[i]->validation_frame != pg->frame_time) {
             return true;
         }
+        /* The CPU can rewrite a texture without the game sending any
+         * texture method again (SSX 3's intro movies): only the pages tell,
+         * and nothing else tests them while the state stays the same. As
+         * the create path, a texture taken from a render target is left
+         * alone. Clean pages cost no hash. */
+        const TextureBinding *b = r->texture_bindings[i];
+        if (b != &r->dummy_texture && !b->from_surface &&
+            pgraph_is_texture_enabled(pg, i) &&
+            check_texture_possibly_dirty(d, b->key.texture_vram_offset,
+                                         b->key.texture_length,
+                                         b->key.palette_vram_offset,
+                                         b->key.palette_length)) {
+            return true;
+        }
     }
     return false;
 }
@@ -2370,12 +2639,11 @@ void pgraph_vk_bind_textures(NV2AState *d)
     PGRAPHState *pg = &d->pgraph;
     PGRAPHVkState *r = pg->vk_renderer_state;
 
-    // FIXME: Check for modifications on bind fastpath (CPU hook)
     // FIXME: Mark textures that are sourced from surfaces so we can track them
 
     r->texture_bindings_changed = false;
 
-    if (!check_textures_dirty(pg)) {
+    if (!check_textures_dirty(d)) {
         NV2A_VK_DPRINTF("Not dirty");
         NV2A_VK_DGROUP_END();
         update_timestamps(r);
@@ -2570,13 +2838,6 @@ void pgraph_vk_finalize_textures(PGRAPHState *pg)
     destroy_dummy_texture(r);
     texture_cache_finalize(r);
     sampler_cache_destroy(r);
-    for (int i = 0; i < ARRAY_SIZE(r->znative_scratch); i++) {
-        if (r->znative_scratch[i].image != VK_NULL_HANDLE) {
-            vmaDestroyImage(r->allocator, r->znative_scratch[i].image,
-                            r->znative_scratch[i].allocation);
-            r->znative_scratch[i].image = VK_NULL_HANDLE;
-        }
-    }
 
     assert(r->texture_cache.num_used == 0);
 

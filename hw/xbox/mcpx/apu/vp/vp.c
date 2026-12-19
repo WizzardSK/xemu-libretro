@@ -22,7 +22,6 @@
 
 #include "qemu/fast-hash.h"
 #include "qemu/cpu-boost.h"
-#include "data/segaboot_jingle.raw.h"
 #include "ui/xemu-settings.h"
 #include "hw/xbox/mcpx/apu/apu_int.h"
 #include "adpcm.h"
@@ -1080,8 +1079,16 @@ static int voice_get_samples(MCPXAPUState *d, uint32_t v, float samples[][2],
         hwaddr addr = d->regs[NV_PAPU_VPSSLADDR] + page * 8;
         segment_offset = apu_ram_ldl(d, addr);
         segment_length = apu_ram_ldl(d, addr + 4);
-        assert(segment_offset != 0);
-        assert(segment_length != 0);
+        /* An entry the game has not filled in yet (xemu-project/xemu#380:
+         * Top Spin, Dead Man's Hand, Advent Rising): nothing to play from it
+         * this frame, the caller pads the voice with silence and the voice
+         * stays on, so it plays once the entry is written. */
+        if (segment_offset == 0 || segment_length == 0) {
+            DPRINTF("Voice %d: SSL entry at page %x not ready (offset 0x%"
+                    HWADDR_PRIx ", length 0x%x)\n",
+                    v, page, segment_offset, segment_length);
+            return -1;
+        }
         seg_len = (segment_length >> 0) & 0xffff;
         seg_cs = (segment_length >> 16) & 3;
         seg_spb = (segment_length >> 18) & 0x1f;
@@ -1129,40 +1136,6 @@ static int voice_get_samples(MCPXAPUState *d, uint32_t v, float samples[][2],
     DPRINTF("CBO=%d EBO=%d\n", cbo, ebo);
 
     block_size *= samples_per_block;
-
-    /* DOGE (not upstream): SEGABOOT's jingle (a 3 s 8-bit stereo buffer at
-     * 22050 Hz, ebo 66149) is recognised by the hash of its first 4 KB when
-     * a voice starts it, and the voice then plays the embedded rendition
-     * instead. Guest memory is never written. Each voice keeps the buffer it
-     * recognised (the dispatch lock serialises the frames that set and read
-     * it), so a sound from another buffer or in another format plays as it
-     * is, after a reset too. */
-    static struct {
-        bool match;
-        uint32_t ba;
-    } jingle_voice[MCPX_HW_MAX_VOICES];
-    bool jingle = xemu_doge_mode() && !stream && !adpcm && stereo &&
-                  ebo == 66149 &&
-                  sample_size == NV_PAVS_VOICE_CFG_FMT_SAMPLE_SIZE_U8 &&
-                  container_size == 1;
-    if (jingle && cbo == 0) {
-        uint8_t head[4096];
-        for (size_t off = 0; off < sizeof(head); off += 4) {
-            uint32_t w = ldl_le_phys(
-                &address_space_memory,
-                get_data_ptr(d, d->regs[NV_PAPU_VPSGEADDR], 0xFFFFFFFF,
-                             ba + off));
-            memcpy(head + off, &w, 4);
-        }
-        jingle_voice[v].match =
-            fast_hash(head, sizeof(head)) == 0x2bb1bd72102025aaULL;
-        jingle_voice[v].ba = ba;
-        if (jingle_voice[v].match) {
-            fprintf(stderr, "apu: SEGABOOT jingle replaced\n");
-        }
-    }
-    jingle = jingle && jingle_voice[v].match && jingle_voice[v].ba == ba;
-    uint32_t cbo_start = cbo;
 
     // FIXME: Restructure this loop
     int sample_count = 0;
@@ -1245,16 +1218,6 @@ static int voice_get_samples(MCPXAPUState *d, uint32_t v, float samples[][2],
 
         if (!stereo) {
             samples[sample_count][1] = samples[sample_count][0];
-        }
-    }
-
-    if (jingle) {
-        for (int i = 0; i < sample_count; i++) {
-            size_t k = ((size_t)cbo_start + i) * 2;
-            if (k + 1 < segaboot_jingle_size) {
-                samples[i][0] = uint8_to_float(segaboot_jingle_data[k]);
-                samples[i][1] = uint8_to_float(segaboot_jingle_data[k + 1]);
-            }
         }
     }
 
@@ -1693,6 +1656,19 @@ static void voice_process(MCPXAPUState *d,
                 d, v, NV_PAVS_VOICE_TAR_FCA + (ch % channels) * 4,
                 NV_PAVS_VOICE_TAR_FCA_FC1);
             float q_f = q / (1.0 * 0x8000);
+            /* This state variable filter is stable only while f * q < 2 and
+             * f^2 + 2 f q < 4; outside it runs away to infinity and NaN.
+             * The setting 007 Nightfire and From Russia with Love give their
+             * 2D voices (FC 0, Q FFFFh: f about 1, q about 2) is outside,
+             * and the hardware, in fixed point, plays it without trouble
+             * (here: clicks, then silence). q is kept to at most 1 / f, where
+             * the poles stay off the negative axis: that setting then passes the
+             * voice flat instead of boosting it towards Nyquist, and
+             * settings with f * q up to 1 are unchanged. */
+            float f_max = fmaxf(fc_f, f_from);
+            if (f_max > 0.0f && q_f * f_max > 1.0f) {
+                q_f = 1.0f / f_max;
+            }
             sv_filter *filter = &d->vp.filters[v].svf[ch];
             setup_svf(filter, fc_f, q_f, F_LP);
             for (int i = 0; i < NUM_SAMPLES_PER_FRAME; i++) {

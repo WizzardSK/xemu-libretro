@@ -40,6 +40,7 @@
 #include "exec/icount.h"
 #include "exec/replay-core.h"
 #include "system/tcg.h"
+#include "xd-glue.h"
 #include "exec/helper-proto-common.h"
 #include "tcg-accel-ops.h"
 #include "tb-jmp-cache.h"
@@ -344,6 +345,10 @@ static bool inv_tb_lookup_cmp(const void *p, const void *d)
     const struct tb_desc *desc = d;
 
     return tb_lookup_cmp(p, d) &&
+#if XD_AVAILABLE
+           xd_reuse_allowed(env_cpu(desc->env), tb, desc->s.pc, desc->s.flags,
+                              desc->s.cs_base, desc->s.cflags) &&
+#endif
            tb->ihash == tb_code_hash_func(desc->env, desc->s.pc, tb->size);
 }
 
@@ -619,6 +624,49 @@ static void __attribute__((noinline)) xemu_tbrate_tick(void)
     }
 }
 
+#if XD_AVAILABLE
+/* The same for a direct block's computed jump, whose target it remembers
+ * when that is a direct block too (xd-glue.c). */
+const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from)
+{
+    CPUState *cpu = env_cpu(env);
+    uint64_t generation = xd_ret_cache_generation();
+    TranslationBlock *tb;
+    TCGTBCPUState s;
+
+    cpu->neg.can_do_io = true;
+    s = xemu_get_tb_cpu_state(cpu);
+    s.cflags = curr_cflags(cpu);
+    if (check_for_breakpoints(cpu, s.pc, &s.cflags)) {
+        cpu_loop_exit(cpu);
+    }
+    tb = tb_lookup(cpu, s);
+    if (tb == NULL) {
+        return tcg_code_gen_epilogue;
+    }
+    if (!tb->xd_entry && s.cflags == cpu->tcg_cflags &&
+        QTAILQ_EMPTY(&cpu->breakpoints) && s.cs_base == 0 &&
+        xd_recover_fp_site(env, from, tb, s.pc, s.flags, s.cs_base, s.cflags)) {
+        return tcg_code_gen_epilogue;
+    }
+    if (!tb->xd_entry) {
+        xd_left_by_lookup(env, from);
+    }
+    xd_lookup_count(!tb->xd_entry,
+                    s.cflags == cpu->tcg_cflags &&
+                    QTAILQ_EMPTY(&cpu->breakpoints) && s.cs_base == 0);
+    if (s.cflags == cpu->tcg_cflags && QTAILQ_EMPTY(&cpu->breakpoints) &&
+        s.cs_base == 0) {
+        if (tb->xd_entry) {
+            xd_ret_cache_put(generation, s.pc, s.flags, tb);
+        } else {
+            xd_tcg_cache_put(generation, s.pc, s.flags, tb);
+        }
+    }
+    return tb->tc.ptr;
+}
+#endif
+
 /* Execute a TB, and fix up the CPU state afterwards if necessary */
 /*
  * Disable CFI checks.
@@ -855,6 +903,11 @@ static inline void tb_add_jump(TranslationBlock *tb, int n,
 
     /* patch the native jump address */
     tb_set_jmp_target(tb, n, (uintptr_t)tb_next->tc.ptr);
+#if XD_AVAILABLE
+    if (tb->xd_entry) {
+        xd_chain(tb, n, tb_next);
+    }
+#endif
 
     /* add in TB jmp list */
     tb->jmp_list_next[n] = tb_next->jmp_list_head;

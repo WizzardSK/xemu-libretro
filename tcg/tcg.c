@@ -57,6 +57,7 @@
 #include "tcg/tcg-temp-internal.h"
 #include "tcg-internal.h"
 #include "tcg/perf.h"
+#include "target/i386/direct/xd.h"
 #include "tcg-has.h"
 #ifdef CONFIG_USER_ONLY
 #include "user/guest-base.h"
@@ -1932,6 +1933,11 @@ void tcg_prologue_init(void)
         int result = tcg_out_pool_finalize(s);
         tcg_debug_assert(result == 0);
     }
+
+#if XD_AVAILABLE
+    /* the direct core's own code, beside the prologue it leaves through */
+    s->code_ptr += xd_prologue(s->code_ptr, tb_ret_addr);
+#endif
 
     prologue_size = tcg_current_code_size(s);
     perf_report_prologue(s->code_gen_ptr, prologue_size);

@@ -63,3 +63,38 @@ jobs:
         with:
           name: xemu_libretro-buildbot-windows-x64
           path: xemu_libretro.dll
+
+  # The buildbot's Android image cannot be pulled from here: a runner with the
+  # tools that image has (meson, ninja, cmake, Python with tomli and yaml)
+  # and its own NDK stands in for it.
+  android:
+    name: android-${{ matrix.abi }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          submodules: false
+
+      - name: The image's tools
+        run: |
+          sudo apt-get -qy update
+          sudo apt-get -qy install meson ninja-build python3-tomli python3-yaml python3-venv
+
+      - name: Replay the job
+        run: |
+          export NDK_ROOT=$ANDROID_NDK_LATEST_HOME ANDROID_ABI=${{ matrix.abi }} API_LEVEL=29
+          export NUMPROC=$(nproc)
+          # Without the runner's NDK variables, which the buildbot's image lacks
+          env -u ANDROID_NDK -u ANDROID_NDK_ROOT -u ANDROID_NDK_HOME \
+            -u ANDROID_NDK_LATEST_HOME bash .ci/libretro-android.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xemu_libretro-buildbot-android-${{ matrix.abi }}
+          path: xemu_libretro_android.so

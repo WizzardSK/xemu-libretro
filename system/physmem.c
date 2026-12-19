@@ -91,6 +91,7 @@
 #endif
 
 #include "memory-internal.h"
+#include "target/i386/direct/xd.h"
 
 //#define DEBUG_SUBPAGE
 
@@ -938,8 +939,20 @@ void mem_access_callback_set_flags(CPUState *cpu, MemAccessCallback *cb,
     /* Filled TLB entries keep the old flags. Never flush them at once: a
      * caller in the access path (mmu_watch_or_dirty) still uses its entry's
      * xlat_section. Queued, the flush applies once cpu_exit() ends the TB. */
-    tlb_flush_all_cpus_synced(cpu);
+    tlb_flush_watch_all_cpus_synced(cpu);
     cpu_exit(cpu);
+}
+
+void mem_access_callback_xd_unmap(CPUState *cpu)
+{
+#if XD_AVAILABLE
+    MemAccessCallback *cb;
+
+    RCU_READ_LOCK_GUARD();
+    QTAILQ_FOREACH_RCU(cb, &cpu->mem_access_callbacks, entry) {
+        xd_tlb_watch_changed(qemu_map_ram_ptr(NULL, cb->addr), cb->len);
+    }
+#endif
 }
 
 void mem_check_access_callback_vaddr(CPUState *cpu,
@@ -2338,6 +2351,11 @@ static void ram_block_add(RAMBlock *new_block, Error **errp)
                 return;
             }
         } else {
+#if XD_AVAILABLE
+            /* the direct CPU core maps RAM a second time: its own kind */
+            new_block->host = xd_ram_block_alloc(new_block->max_length);
+            if (!new_block->host)
+#endif
             new_block->host = qemu_anon_ram_alloc(new_block->max_length,
                                                   &new_block->mr->align,
                                                   shared, noreserve);
@@ -2459,6 +2477,9 @@ static void ram_block_add(RAMBlock *new_block, Error **errp)
 
 out_free:
     if (free_on_error) {
+#if XD_AVAILABLE
+        if (!xd_ram_block_free(new_block->host, new_block->max_length))
+#endif
         qemu_anon_ram_free(new_block->host, new_block->max_length);
         new_block->host = NULL;
     }
@@ -2748,6 +2769,9 @@ static void reclaim_ramblock(RAMBlock *block)
         close(block->fd);
 #endif
     } else {
+#if XD_AVAILABLE
+        if (!xd_ram_block_free(block->host, block->max_length))
+#endif
         qemu_anon_ram_free(block->host, block->max_length);
     }
 

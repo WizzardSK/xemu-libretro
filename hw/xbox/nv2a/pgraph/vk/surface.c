@@ -27,6 +27,7 @@
 #include "hw/xbox/nv2a/nv2a_int.h"
 #include "hw/xbox/nv2a/pgraph/swizzle.h"
 #include "qemu/compiler.h"
+#include "qemu/host-utils.h"
 #include "ui/xemu-settings.h"
 #include "renderer.h"
 #include <math.h>
@@ -171,6 +172,8 @@ static bool check_surface_overlaps_range(const SurfaceBinding *surface,
 static void parked_materialize_range(NV2AState *d, hwaddr start,
                                      hwaddr size);
 static void parked_owed_settled(NV2AState *d, SurfaceBinding *s);
+static bool check_invalid_surface_is_compatibile(SurfaceBinding *surface,
+                                                 SurfaceBinding *target);
 
 __thread const char *vk_surf_site_func;
 __thread int vk_surf_site_line;
@@ -642,6 +645,19 @@ void pgraph_vk_download_dirty_surfaces(NV2AState *d)
     qemu_event_set(&r->dirty_surfaces_download_complete);
 }
 
+/* A surface whose lazy writeback RAM still waits for overlaps the range:
+ * reads of it must still be seen (surface_access_callback) */
+static bool writeback_owed_overlaps(PGRAPHVkState *r, hwaddr addr, hwaddr len)
+{
+    SurfaceBinding *s;
+    QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
+        if (s->writeback_owed && check_surface_overlaps_range(s, addr, len)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void surface_access_callback(void *opaque, MemoryRegion *mr, hwaddr addr,
                                     hwaddr len, bool write)
 {
@@ -677,6 +693,14 @@ static void surface_access_callback(void *opaque, MemoryRegion *mr, hwaddr addr,
         if (surface->draw_dirty) {
             surface->download_pending = true;
             wait_for_downloads = true;
+        } else if (!write && !surface->watch_off && !surface->reads_off &&
+                   surface->access_cb &&
+                   !writeback_owed_overlaps(r, surface->vram_addr,
+                                            surface->size)) {
+            /* RAM is current: further reads need nothing until a draw */
+            surface->reads_off = true;
+            mem_access_callback_set_flags(qemu_get_cpu(0),
+                                          surface->access_cb, BP_MEM_WRITE);
         }
 
         if (write) {
@@ -730,8 +754,9 @@ static void surface_access_callback(void *opaque, MemoryRegion *mr, hwaddr addr,
 /* RAM stops being the truth (an upload or a draw): watch CPU access again. */
 void pgraph_vk_surface_watch_on(SurfaceBinding *surface)
 {
-    if (surface->watch_off) {
+    if (surface->watch_off || surface->reads_off) {
         surface->watch_off = false;
+        surface->reads_off = false;
         mem_access_callback_set_flags(qemu_get_cpu(0), surface->access_cb,
                                       BP_MEM_READ | BP_MEM_WRITE);
     }
@@ -740,6 +765,7 @@ void pgraph_vk_surface_watch_on(SurfaceBinding *surface)
 static void register_cpu_access_callback(NV2AState *d, SurfaceBinding *surface)
 {
     surface->watch_off = false;
+    surface->reads_off = false;
     if (tcg_enabled()) {
         if (surface->width && surface->height) {
             surface->access_cb = mem_access_callback_insert(
@@ -924,6 +950,40 @@ static bool parked_settle_for_create(NV2AState *d, SurfaceBinding *neu)
     return true;
 }
 
+/* The same target made again over its own parked image (Midtown Madness 3
+ * parks a pool of render targets under a 640x480 one every frame and draws
+ * them again the next): the image is taken back as it is, at the scaled
+ * size, instead of being read back to RAM and uploaded from there at 1x.
+ * The RAM path would give it the same content, since the settle writes
+ * the parked image over whatever the RAM holds; the content is still owed
+ * to RAM, so the target is dirty. */
+static SurfaceBinding *parked_reclaim_for_create(NV2AState *d,
+                                                 SurfaceBinding *neu)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+
+    SurfaceBinding *s, *latest = NULL;
+    QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
+        if (s->writeback_owed &&
+            check_surface_overlaps_range(s, neu->vram_addr, neu->size)) {
+            latest = s;
+            break; /* head-insertion order: first hit = newest */
+        }
+    }
+    if (!latest || !latest->image || latest->handoff_src ||
+        latest->vram_addr != neu->vram_addr || latest->size != neu->size ||
+        latest->pitch != neu->pitch || latest->swizzle != neu->swizzle ||
+        latest->color != neu->color || latest->scale != neu->scale ||
+        latest->shape.anti_aliasing != neu->shape.anti_aliasing ||
+        !check_invalid_surface_is_compatibile(latest, neu)) {
+        return NULL;
+    }
+    pgraph_vk_surface_ensure_attachment_layout(&d->pgraph, latest);
+    QTAILQ_REMOVE(&r->invalid_surfaces, latest, entry);
+    parked_owed_settled(d, latest);
+    return latest;
+}
+
 /* Evict a binding: its content is written back to RAM now, or, when that
  * writeback looks dead, owed to the first reader of the RAM instead. */
 static void evict_surface(NV2AState *d, SurfaceBinding *s)
@@ -1005,6 +1065,10 @@ static bool surface_kind_switch_ok(PGRAPHVkState *r, const SurfaceBinding *old,
  * the compute shaders' conversions. The stencil cannot be written from a
  * fragment shader without VK_EXT_shader_stencil_export: color to depth
  * clears it, as OpenGL loses it. */
+/* The depth back to its 24 bits: round(), not + 0.5. Past 2^23 a float has
+ * no halves, so + 0.5 rounded odd depths up by one and the far plane (1.0)
+ * to 2^24, which wraps to 0 once shifted by 8 (NNshi: Midtown Madness 3's
+ * sky, masked by a stencil drawn from the depth read as Y16). */
 static const char *kind_frag_glsl(int idx)
 {
     switch (idx) {
@@ -1019,7 +1083,7 @@ static const char *kind_frag_glsl(int idx)
                "    ivec2 p = ivec2(gl_FragCoord.xy);\n"
                "    float z = texelFetch(depth_tex, p, 0).r;\n"
                "    uint d = depth_float ? uint(int(z * float(0xffffff)))\n"
-               "                         : uint(z * 16777215.0 + 0.5);\n"
+               "                         : min(uint(round(z * 16777215.0)), 0xffffffu);\n"
                "    uint s = texelFetch(stencil_tex, p, 0).r & 0xffu;\n"
                "    out_color = vec4(float((d >> 8) & 0xffu),\n"
                "                     float(d & 0xffu),\n"
@@ -1035,6 +1099,48 @@ static const char *kind_frag_glsl(int idx)
                "        ivec2(gl_FragCoord.xy), 0) * 255.0 + 0.5);\n"
                "    uint d = (uint(c.a) << 16) | (uint(c.r) << 8) | uint(c.g);\n"
                "    gl_FragDepth = float(d) / 16777215.0;\n"
+               "}\n";
+    case 4:
+        /* a depth buffer read as A8B8G8R8 or B8G8R8A8 (an R8G8B8A8 image,
+         * the view's swizzle picks the order): depth << 8 | stencil as the
+         * bytes lie in memory, stencil first */
+        return "#version 450\n"
+               "layout(set = 0, binding = 0) uniform sampler2D depth_tex;\n"
+               "layout(set = 0, binding = 1) uniform usampler2D stencil_tex;\n"
+               "layout(constant_id = 0) const bool depth_float = false;\n"
+               "layout(location = 0) out vec4 out_color;\n"
+               "void main()\n"
+               "{\n"
+               "    ivec2 p = ivec2(gl_FragCoord.xy);\n"
+               "    float z = texelFetch(depth_tex, p, 0).r;\n"
+               "    uint d = depth_float ? uint(int(z * float(0xffffff)))\n"
+               "                         : min(uint(round(z * 16777215.0)), 0xffffffu);\n"
+               "    uint s = texelFetch(stencil_tex, p, 0).r & 0xffu;\n"
+               "    out_color = vec4(float(s), float(d & 0xffu),\n"
+               "                     float((d >> 8) & 0xffu),\n"
+               "                     float((d >> 16) & 0xffu)) / 255.0;\n"
+               "}\n";
+    case 3:
+        /* a depth buffer read as Y16, two texels per depth pixel: the low
+         * then the high half of depth << 8 | stencil, as R8G8 (texture.c,
+         * zeta_y16_view) */
+        return "#version 450\n"
+               "layout(set = 0, binding = 0) uniform sampler2D depth_tex;\n"
+               "layout(set = 0, binding = 1) uniform usampler2D stencil_tex;\n"
+               "layout(constant_id = 0) const bool depth_float = false;\n"
+               "layout(location = 0) out vec4 out_color;\n"
+               "void main()\n"
+               "{\n"
+               "    ivec2 q = ivec2(gl_FragCoord.xy);\n"
+               "    ivec2 p = ivec2(q.x >> 1, q.y);\n"
+               "    float z = texelFetch(depth_tex, p, 0).r;\n"
+               "    uint d = depth_float ? uint(int(z * float(0xffffff)))\n"
+               "                         : min(uint(round(z * 16777215.0)), 0xffffffu);\n"
+               "    uint s = texelFetch(stencil_tex, p, 0).r & 0xffu;\n"
+               "    uint v = (d << 8) | s;\n"
+               "    uint h = (q.x & 1) != 0 ? (v >> 16) : (v & 0xffffu);\n"
+               "    out_color = vec4(float(h & 0xffu), float(h >> 8),\n"
+               "                     0.0, 0.0) / 255.0;\n"
                "}\n";
     default:
         return "#version 450\n"
@@ -1125,10 +1231,12 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
     }
     kind_init_common(r);
 
-    static const VkFormat formats[3] = { VK_FORMAT_B8G8R8A8_UNORM,
+    static const VkFormat formats[5] = { VK_FORMAT_B8G8R8A8_UNORM,
                                          VK_FORMAT_D24_UNORM_S8_UINT,
-                                         VK_FORMAT_D32_SFLOAT_S8_UINT };
-    bool depth = idx > 0;
+                                         VK_FORMAT_D32_SFLOAT_S8_UINT,
+                                         VK_FORMAT_R8G8_UNORM,
+                                         VK_FORMAT_R8G8B8A8_UNORM };
+    bool depth = idx == 1 || idx == 2;
     VkImageLayout layout = depth ?
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL :
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -1197,7 +1305,7 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
         r, VK_SHADER_STAGE_FRAGMENT_BIT, kind_frag_glsl(idx));
     /* color from a float depth (D32S8): the compute packing's conversion */
     VkBool32 depth_float =
-        idx == 0 && r->kind.zeta_float;
+        (idx == 0 || idx == 3 || idx == 4) && r->kind.zeta_float;
     VkSpecializationMapEntry spec_entry = { 0, 0, sizeof(VkBool32) };
     VkSpecializationInfo spec = { 1, &spec_entry, sizeof(VkBool32),
                                   &depth_float };
@@ -1213,7 +1321,7 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
             .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
             .module = frag->module,
             .pName = "main",
-            .pSpecializationInfo = idx == 0 ? &spec : NULL,
+            .pSpecializationInfo = (idx == 0 || idx == 3 || idx == 4) ? &spec : NULL,
         },
     };
     VkPipelineVertexInputStateCreateInfo vi = {
@@ -1283,13 +1391,19 @@ static void kind_init_pipeline(PGRAPHVkState *r, int idx)
 
 static void kind_finalize(PGRAPHVkState *r)
 {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < ARRAY_SIZE(r->kind.pipeline); i++) {
         if (r->kind.pipeline[i]) {
             vkDestroyPipeline(r->device, r->kind.pipeline[i], NULL);
             vkDestroyRenderPass(r->device, r->kind.render_pass[i], NULL);
             r->kind.pipeline[i] = VK_NULL_HANDLE;
             r->kind.render_pass[i] = VK_NULL_HANDLE;
         }
+    }
+    if (r->kind.remap_pipeline) {
+        vkDestroyPipeline(r->device, r->kind.remap_pipeline, NULL);
+        vkDestroyPipelineLayout(r->device, r->kind.remap_layout, NULL);
+        r->kind.remap_pipeline = VK_NULL_HANDLE;
+        r->kind.remap_layout = VK_NULL_HANDLE;
     }
     if (r->kind.blend_pipeline) {
         vkDestroyPipeline(r->device, r->kind.blend_pipeline, NULL);
@@ -1460,6 +1574,147 @@ static void surface_kind_switch(PGRAPHState *pg, SurfaceBinding *src,
         pgraph_vk_trash_push(r, &e1);
     }
     dst->draw_time = src->draw_time;
+    /* its pipeline's static vertex input leaves the dynamic one undefined */
+    r->vi_last.valid = false;
+    r->dyn_last.valid = false;
+}
+
+/* A depth buffer read as a texture through a colour format (A8R8G8B8 or
+ * Y16: its raw bits, which no view of a depth image gives), packed straight
+ * into the texture's image by one draw at the internal resolution: no copy
+ * into a buffer, compute packing and copy back (NNshi: Midtown Madness 3 and
+ * Midnight Club 3, about 20 % of their GPU time at 4x). The packing is the
+ * kind switch's and the compute path's. False when it cannot: the caller
+ * copies. The image must be a colour attachment. */
+bool pgraph_vk_zeta_pack_to_texture(PGRAPHState *pg, SurfaceBinding *src,
+                                    VkImage dst_image, VkFormat dst_format,
+                                    VkImageLayout dst_layout, unsigned int w,
+                                    unsigned int h)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    int idx = dst_format == VK_FORMAT_B8G8R8A8_UNORM ? 0 :
+              dst_format == VK_FORMAT_R8G8_UNORM     ? 3 :
+              dst_format == VK_FORMAT_R8G8B8A8_UNORM ? 4 :
+                                                       -1;
+    if (idx < 0 || src->color || !src->image ||
+        !(src->host_fmt.aspect & VK_IMAGE_ASPECT_STENCIL_BIT)) {
+        return false;
+    }
+    static int sampled = -1;
+    if (sampled < 0) {
+        sampled = kind_sampled_ok(r, src->host_fmt.vk_format);
+    }
+    if (!sampled) {
+        return false;
+    }
+
+    if (r->kind.pipeline_layout && pgraph_vk_kind_needs_finish(r)) {
+        pgraph_vk_finish(pg, VK_FINISH_REASON_NEED_BUFFER_SPACE);
+    }
+    r->kind.zeta_float = src->host_fmt.vk_format == VK_FORMAT_D32_SFLOAT_S8_UINT;
+    kind_init_pipeline(r, idx);
+
+    VkImageView v0 = kind_aspect_view(r, src, VK_IMAGE_ASPECT_DEPTH_BIT);
+    VkImageView v1 = kind_aspect_view(r, src, VK_IMAGE_ASPECT_STENCIL_BIT);
+    VkImageViewCreateInfo dci = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        .image = dst_image,
+        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+        .format = dst_format,
+        .subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        .subresourceRange.levelCount = 1,
+        .subresourceRange.layerCount = 1,
+    };
+    VkImageView dv;
+    VK_CHECK(vkCreateImageView(r->device, &dci, NULL, &dv));
+
+    VkDescriptorSet set = r->kind.sets[r->kind.set_index++];
+    VkDescriptorImageInfo ii[2] = {
+        { r->kind.sampler, v0, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+        { r->kind.sampler, v1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },
+    };
+    VkWriteDescriptorSet wr[2];
+    for (int i = 0; i < 2; i++) {
+        wr[i] = (VkWriteDescriptorSet){
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = set,
+            .dstBinding = i,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = &ii[i],
+        };
+    }
+    vkUpdateDescriptorSets(r->device, 2, wr, 0, NULL);
+
+    VkFramebufferCreateInfo fci = {
+        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+        .renderPass = r->kind.render_pass[idx],
+        .attachmentCount = 1,
+        .pAttachments = &dv,
+        .width = w,
+        .height = h,
+        .layers = 1,
+    };
+    VkFramebuffer fb;
+    VK_CHECK(vkCreateFramebuffer(r->device, &fci, NULL, &fb));
+
+    VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
+    pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
+
+    bool src_in_place = src->in_shader_read;
+    if (!src_in_place) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, src->image, src->host_fmt.vk_format,
+            pgraph_vk_surface_base_layout(src),
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
+    pgraph_vk_transition_image_layout(pg, cmd, dst_image, dst_format, dst_layout,
+                                      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    VkRenderPassBeginInfo rbi = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass = r->kind.render_pass[idx],
+        .framebuffer = fb,
+        .renderArea.extent = { w, h },
+    };
+    vkCmdBeginRenderPass(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      r->kind.pipeline[idx]);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            r->kind.pipeline_layout, 0, 1, &set, 0, NULL);
+    VkViewport viewport = { 0, 0, w, h, 0.0f, 1.0f };
+    VkRect2D scissor = { { 0, 0 }, { w, h } };
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdEndRenderPass(cmd);
+
+    pgraph_vk_transition_image_layout(pg, cmd, dst_image, dst_format,
+                                      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    if (!src_in_place) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, src->image, src->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            pgraph_vk_surface_base_layout(src));
+    }
+    pgraph_vk_end_debug_marker(r, cmd);
+    pgraph_vk_end_nondraw_commands(pg, cmd);
+
+    struct XemuVkTrashEntry e = { .framebuffer = fb };
+    struct XemuVkTrashEntry e0 = { .image_view = v0 };
+    struct XemuVkTrashEntry e1 = { .image_view = v1 };
+    struct XemuVkTrashEntry e2 = { .image_view = dv };
+    pgraph_vk_trash_push(r, &e);
+    pgraph_vk_trash_push(r, &e0);
+    pgraph_vk_trash_push(r, &e1);
+    pgraph_vk_trash_push(r, &e2);
+    /* Its pipeline takes the vertex input statically, which leaves the
+     * dynamic vertex input undefined (by the spec): the next draw sets it
+     * again, as after a clear */
+    r->vi_last.valid = false;
+    r->dyn_last.valid = false;
+    return true;
 }
 
 /* NV09F BLEND_AND between two B8G8R8A8 colour targets at the same scale:
@@ -1747,6 +2002,209 @@ void pgraph_vk_surface_blend_blit(PGRAPHState *pg, SurfaceBinding *src,
     pgraph_vk_trash_push(r, &e);
 }
 
+/* A B8G8R8A8 target's bytes as another target with a different layout
+ * reads them: each destination texel finds its guest byte address in its
+ * own layout (row and pitch, or the swizzle), the source texel at that
+ * address in the source's layout, and the same sub-texel at the internal
+ * resolution. A texel no source byte lies under keeps what it holds.
+ * Midtown Madness 3 draws a swizzled 256x256 target and smaller ones in
+ * the lower half of a 640x480 one, binds the 640x480, and samples the
+ * 256x256 as a texture: both went through RAM at 1x every frame (NNshi). */
+static const char remap_frag_glsl[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform sampler2D src_tex;\n"
+    "layout(push_constant) uniform PC {\n"
+    "    uint t_w, t_h, t_pitch, t_swz;\n"
+    "    uint s_w, s_h, s_pitch, s_swz;\n"
+    "    int delta; uint scale, bpp, pad;\n"
+    "} pc;\n"
+    "layout(location = 0) out vec4 out_color;\n"
+    /* texel index of (x, y) in a w x h swizzled image (swizzle.c: x bit,
+     * then y bit, while each has bits left) */
+    "uint swz(uint x, uint y, uint w, uint h)\n"
+    "{\n"
+    "    uint o = 0u, b = 1u;\n"
+    "    for (uint i = 1u; i < w || i < h; i <<= 1) {\n"
+    "        if (i < w) { if ((x & i) != 0u) o |= b; b <<= 1; }\n"
+    "        if (i < h) { if ((y & i) != 0u) o |= b; b <<= 1; }\n"
+    "    }\n"
+    "    return o;\n"
+    "}\n"
+    "uvec2 unswz(uint o, uint w, uint h)\n"
+    "{\n"
+    "    uint x = 0u, y = 0u, b = 1u;\n"
+    "    for (uint i = 1u; i < w || i < h; i <<= 1) {\n"
+    "        if (i < w) { if ((o & b) != 0u) x |= i; b <<= 1; }\n"
+    "        if (i < h) { if ((o & b) != 0u) y |= i; b <<= 1; }\n"
+    "    }\n"
+    "    return uvec2(x, y);\n"
+    "}\n"
+    "void main()\n"
+    "{\n"
+    "    uvec2 f = uvec2(gl_FragCoord.xy);\n"
+    "    uvec2 p = f / pc.scale, sub = f % pc.scale;\n"
+    "    int a = pc.t_swz != 0u ? int(swz(p.x, p.y, pc.t_w, pc.t_h) * pc.bpp)\n"
+    "                           : int(p.y * pc.t_pitch + p.x * pc.bpp);\n"
+    "    int o = a + pc.delta;\n" /* byte offset in the source */
+    "    if (o < 0) discard;\n"
+    "    uvec2 q;\n"
+    "    if (pc.s_swz != 0u) {\n"
+    "        uint i = uint(o) / pc.bpp;\n"
+    "        if (i >= pc.s_w * pc.s_h) discard;\n"
+    "        q = unswz(i, pc.s_w, pc.s_h);\n"
+    "    } else {\n"
+    "        q = uvec2((uint(o) % pc.s_pitch) / pc.bpp, uint(o) / pc.s_pitch);\n"
+    "        if (q.x >= pc.s_w || q.y >= pc.s_h) discard;\n"
+    "    }\n"
+    "    out_color = texelFetch(src_tex, ivec2(q * pc.scale + sub), 0);\n"
+    "}\n";
+
+typedef struct RemapPC {
+    uint32_t t_w, t_h, t_pitch, t_swz;
+    uint32_t s_w, s_h, s_pitch, s_swz;
+    int32_t delta;
+    uint32_t scale, bpp, pad;
+} RemapPC;
+
+static void remap_init_pipeline(PGRAPHVkState *r)
+{
+    if (r->kind.remap_pipeline) {
+        return;
+    }
+    blend_init_pipeline(r); /* its render pass: loaded, stored, color */
+
+    VkPushConstantRange pcr = { VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                                sizeof(RemapPC) };
+    VkPipelineLayoutCreateInfo plci = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount = 1,
+        .pSetLayouts = &r->kind.set_layout,
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &pcr,
+    };
+    VK_CHECK(vkCreatePipelineLayout(r->device, &plci, NULL,
+                                    &r->kind.remap_layout));
+
+    ShaderModuleInfo *frag = pgraph_vk_create_shader_module_from_glsl(
+        r, VK_SHADER_STAGE_FRAGMENT_BIT, remap_frag_glsl);
+    VkPipelineShaderStageCreateInfo stages[2] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_VERTEX_BIT,
+            .module = r->quad_vert_module->module,
+            .pName = "main",
+        },
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+            .module = frag->module,
+            .pName = "main",
+        },
+    };
+    VkPipelineVertexInputStateCreateInfo vi = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+    };
+    VkPipelineInputAssemblyStateCreateInfo ia = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+        .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+    };
+    VkPipelineViewportStateCreateInfo vp = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+        .viewportCount = 1,
+        .scissorCount = 1,
+    };
+    VkPipelineRasterizationStateCreateInfo rs = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .polygonMode = VK_POLYGON_MODE_FILL,
+        .cullMode = VK_CULL_MODE_NONE,
+        .frontFace = VK_FRONT_FACE_CLOCKWISE,
+        .lineWidth = 1.0f,
+    };
+    VkPipelineMultisampleStateCreateInfo ms = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+    };
+    VkPipelineColorBlendAttachmentState cba = {
+        .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                          VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT,
+    };
+    VkPipelineColorBlendStateCreateInfo cb = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+        .attachmentCount = 1,
+        .pAttachments = &cba,
+    };
+    VkDynamicState dyn[] = { VK_DYNAMIC_STATE_VIEWPORT,
+                             VK_DYNAMIC_STATE_SCISSOR };
+    VkPipelineDynamicStateCreateInfo dy = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+        .dynamicStateCount = 2,
+        .pDynamicStates = dyn,
+    };
+    VkGraphicsPipelineCreateInfo gci = {
+        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+        .stageCount = 2,
+        .pStages = stages,
+        .pVertexInputState = &vi,
+        .pInputAssemblyState = &ia,
+        .pViewportState = &vp,
+        .pRasterizationState = &rs,
+        .pMultisampleState = &ms,
+        .pColorBlendState = &cb,
+        .pDynamicState = &dy,
+        .layout = r->kind.remap_layout,
+        .renderPass = r->kind.blend_render_pass,
+    };
+    VK_CHECK(vkCreateGraphicsPipelines(r->device, r->vk_pipeline_cache, 1,
+                                       &gci, NULL, &r->kind.remap_pipeline));
+    pgraph_vk_destroy_shader_module(r, frag);
+}
+
+/* The layouts handoff_remap can carry between: 4-byte color with the
+ * B8G8R8A8 view, one scale, no AA, power-of-two sizes when swizzled */
+static bool remap_layout_ok(const SurfaceBinding *s)
+{
+    return s->color && s->fmt.bytes_per_pixel == 4 &&
+           s->host_fmt.vk_format == VK_FORMAT_B8G8R8A8_UNORM &&
+           !s->shape.anti_aliasing && s->width && s->height &&
+           (s->swizzle ? (is_power_of_2(s->width) &&
+                          is_power_of_2(s->height)) :
+                         s->pitch >= s->width * 4);
+}
+
+static bool remap_ok(const SurfaceBinding *s, const SurfaceBinding *t)
+{
+    return remap_layout_ok(s) && remap_layout_ok(t) && s->scale == t->scale;
+}
+
+/* every byte of a's pixels lies in b's pixels */
+static bool remap_bytes_inside(const SurfaceBinding *a,
+                               const SurfaceBinding *b)
+{
+    bool b_dense = b->swizzle || b->pitch == b->width * 4;
+    return b_dense && a->vram_addr >= b->vram_addr &&
+           a->vram_addr + a->size <= b->vram_addr + b->size;
+}
+
+/* Whether the range lies wholly inside one live surface that surface_put will
+ * evict as dead: RAM there was never written back, so an upload from it is as
+ * dead as one over a recorded discard (Splinter Cell makes a colour target
+ * over its shadow depth every frame). */
+static bool inside_dead_surface(NV2AState *d, SurfaceBinding const *target)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+    SurfaceBinding *s;
+
+    QTAILQ_FOREACH (s, &r->surfaces, entry) {
+        /* a clean one left RAM as its content: that upload is not dead */
+        if (s->draw_dirty && s->vram_addr <= target->vram_addr &&
+            s->vram_addr + s->size >= target->vram_addr + target->size &&
+            pgraph_writeback_dead(d, s->vram_addr, s->size, s->cpu_reads)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void invalidate_overlapping_surfaces(NV2AState *d,
                                             SurfaceBinding const *surface)
 {
@@ -1790,7 +2248,33 @@ typedef struct HandoffSrc {
     SurfaceBinding *s;
     int dx, dy; /* s's top-left in the new target, in guest pixels */
     bool live;
+    /* its bytes map onto the target's in another layout (pitch, swizzle):
+     * carried texel by texel (handoff_remap), dx and dy unused */
+    bool remap;
+    /* a live source only read from: it stays bound and live, owing what it
+     * owed (a mipmapped texture's level built from the bound frame,
+     * pgraph_vk_surface_build_from) */
+    bool keep;
 } HandoffSrc;
+
+static bool handoff_place(const SurfaceBinding *s, const SurfaceBinding *t,
+                          int *dx, int *dy);
+
+/* s placed in t: by rows (handoff_place) or by bytes (remap_ok) */
+static bool handoff_place_any(const SurfaceBinding *s, const SurfaceBinding *t,
+                              HandoffSrc *h)
+{
+    h->remap = false;
+    if (handoff_place(s, t, &h->dx, &h->dy)) {
+        return true;
+    }
+    if (remap_ok(s, t)) {
+        h->dx = h->dy = 0;
+        h->remap = true;
+        return true;
+    }
+    return false;
+}
 
 /* Where s lies in t's rows, if their bytes map onto each other. */
 static bool handoff_place(const SurfaceBinding *s, const SurfaceBinding *t,
@@ -1820,6 +2304,9 @@ static bool handoff_place(const SurfaceBinding *s, const SurfaceBinding *t,
 
 static bool handoff_covers(const HandoffSrc *h, const SurfaceBinding *t)
 {
+    if (h->remap) {
+        return remap_bytes_inside(t, h->s);
+    }
     return h->dx <= 0 && h->dy <= 0 &&
            h->dx + (int)h->s->width >= (int)t->width &&
            h->dy + (int)h->s->height >= (int)t->height;
@@ -1828,6 +2315,9 @@ static bool handoff_covers(const HandoffSrc *h, const SurfaceBinding *t)
 /* t covers all of s */
 static bool handoff_inside(const HandoffSrc *h, const SurfaceBinding *t)
 {
+    if (h->remap) {
+        return remap_bytes_inside(h->s, t);
+    }
     return h->dx >= 0 && h->dy >= 0 &&
            h->dx + (int)h->s->width <= (int)t->width &&
            h->dy + (int)h->s->height <= (int)t->height;
@@ -1844,7 +2334,7 @@ static bool handoff_inside(const HandoffSrc *h, const SurfaceBinding *t)
  * count, 0 for the RAM path. */
 static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
                         SurfaceBinding *old, HandoffSrc *hs, bool *dirty,
-                        int *draw_time)
+                        int *draw_time, bool bound_ok)
 {
     int n = 0;
     int block_time = INT_MIN; /* newest overlapping one that cannot be used */
@@ -1853,10 +2343,11 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
     if (old) {
         if (old->upload_pending || !old->image ||
             old == r->color_binding || old == r->zeta_binding ||
-            !handoff_place(old, t, &hs[n].dx, &hs[n].dy)) {
+            !handoff_place_any(old, t, &hs[n])) {
             return 0;
         }
         hs[n].s = old;
+        hs[n].keep = false;
         hs[n++].live = true;
     }
     QTAILQ_FOREACH(s, &r->surfaces, entry) {
@@ -1867,12 +2358,14 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
             return 0;
         }
         if (s->upload_pending || !s->image ||
-            s == r->color_binding || s == r->zeta_binding ||
-            !handoff_place(s, t, &hs[n].dx, &hs[n].dy)) {
+            (!bound_ok &&
+             (s == r->color_binding || s == r->zeta_binding)) ||
+            !handoff_place_any(s, t, &hs[n])) {
             block_time = MAX(block_time, s->draw_time);
             continue;
         }
         hs[n].s = s;
+        hs[n].keep = bound_ok;
         hs[n++].live = true;
     }
     QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
@@ -1883,11 +2376,12 @@ static int handoff_plan(PGRAPHVkState *r, SurfaceBinding *t,
         if (n == HANDOFF_MAX) {
             return 0;
         }
-        if (!s->image || !handoff_place(s, t, &hs[n].dx, &hs[n].dy)) {
+        if (!s->image || !handoff_place_any(s, t, &hs[n])) {
             block_time = MAX(block_time, s->draw_time);
             continue;
         }
         hs[n].s = s;
+        hs[n].keep = false;
         hs[n++].live = false;
     }
     if (!n) {
@@ -1969,6 +2463,76 @@ static void handoff_copy(PGRAPHState *pg, VkCommandBuffer cmd,
                          NULL);
 }
 
+/* h's bytes into t, which rests in its color attachment layout, through
+ * fb: one draw over t that samples h's image (remap_frag_glsl) */
+static void handoff_remap(PGRAPHState *pg, VkCommandBuffer cmd,
+                          const HandoffSrc *h, SurfaceBinding *t,
+                          VkFramebuffer fb)
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    SurfaceBinding *s = h->s;
+
+    nv2a_profile_inc_counter(NV2A_PROF_SURF_REMAP);
+
+    unsigned int fw = t->width, fh = t->height;
+    surface_scale_dims(t, &fw, &fh);
+
+    VkDescriptorSet set = r->kind.sets[r->kind.set_index++];
+    VkDescriptorImageInfo ii = { r->kind.sampler, s->image_view,
+                                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    VkWriteDescriptorSet wr = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = set,
+        .dstBinding = 0,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .pImageInfo = &ii,
+    };
+    vkUpdateDescriptorSets(r->device, 1, &wr, 0, NULL);
+
+    VkImageLayout s_base = pgraph_vk_surface_base_layout(s);
+    if (s_base != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format, s_base,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
+
+    VkRect2D area = { { 0, 0 }, { fw, fh } };
+    VkRenderPassBeginInfo rbi = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass = r->kind.blend_render_pass,
+        .framebuffer = fb,
+        .renderArea = area,
+    };
+    vkCmdBeginRenderPass(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      r->kind.remap_pipeline);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            r->kind.remap_layout, 0, 1, &set, 0, NULL);
+    RemapPC pc = {
+        .t_w = t->width, .t_h = t->height, .t_pitch = t->pitch,
+        .t_swz = t->swizzle,
+        .s_w = s->width, .s_h = s->height, .s_pitch = s->pitch,
+        .s_swz = s->swizzle,
+        .delta = (int32_t)((int64_t)t->vram_addr - (int64_t)s->vram_addr),
+        .scale = t->scale ? t->scale : 1,
+        .bpp = 4,
+    };
+    vkCmdPushConstants(cmd, r->kind.remap_layout,
+                       VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(pc), &pc);
+    VkViewport viewport = { 0, 0, fw, fh, 0.0f, 1.0f };
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &area);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdEndRenderPass(cmd);
+
+    if (s_base != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        pgraph_vk_transition_image_layout(
+            pg, cmd, s->image, s->host_fmt.vk_format,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, s_base);
+    }
+}
+
 /* t, just made (its image in place, not yet in the live list), filled from
  * hs. The live sources are out of the live list; they leave parked. */
 static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
@@ -1979,18 +2543,55 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
 
     nv2a_profile_inc_counter(NV2A_PROF_SURF_HANDOFF);
 
+    /* the remapped sources draw into t: a framebuffer and a set each */
+    int nremap = 0;
+    for (int i = 0; i < n; i++) {
+        nremap += hs[i].remap && hs[i].s != t && hs[i].s->image;
+    }
+    VkFramebuffer fb = VK_NULL_HANDLE;
+    if (nremap) {
+        kind_init_common(r);
+        if (r->kind.set_index + nremap > (int)ARRAY_SIZE(r->kind.sets)) {
+            pgraph_vk_finish(pg, VK_FINISH_REASON_NEED_BUFFER_SPACE);
+        }
+        remap_init_pipeline(r);
+        unsigned int fw = t->width, fh = t->height;
+        surface_scale_dims(t, &fw, &fh);
+        VkFramebufferCreateInfo fci = {
+            .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+            .renderPass = r->kind.blend_render_pass,
+            .attachmentCount = 1,
+            .pAttachments = &t->image_view,
+            .width = fw,
+            .height = fh,
+            .layers = 1,
+        };
+        VK_CHECK(vkCreateFramebuffer(r->device, &fci, NULL, &fb));
+    }
+
     VkCommandBuffer cmd = pgraph_vk_begin_nondraw_commands(pg);
     pgraph_vk_begin_debug_marker(r, cmd, RGBA_GREEN, __func__);
-    pgraph_vk_transition_image_layout(pg, cmd, t->image,
-                                      t->host_fmt.vk_format,
-                                      pgraph_vk_surface_base_layout(t),
-                                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    VkImageLayout t_base = pgraph_vk_surface_base_layout(t);
+    VkImageLayout t_now = t_base;
     for (int i = 0; i < n; i++) {
         SurfaceBinding *s = hs[i].s;
         /* A base parked at t's range and shape may have become t itself:
          * its image, recycled, already holds the content. */
         if (s != t && s->image) {
-            handoff_copy(pg, cmd, &hs[i], t);
+            VkImageLayout want = hs[i].remap ?
+                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL :
+                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            if (t_now != want) {
+                pgraph_vk_transition_image_layout(pg, cmd, t->image,
+                                                  t->host_fmt.vk_format,
+                                                  t_now, want);
+                t_now = want;
+            }
+            if (hs[i].remap) {
+                handoff_remap(pg, cmd, &hs[i], t, fb);
+            } else {
+                handoff_copy(pg, cmd, &hs[i], t);
+            }
             int x0 = MAX(hs[i].dx, 0), y0 = MAX(hs[i].dy, 0);
             int x1 = MIN(hs[i].dx + (int)s->width, (int)t->width);
             int y1 = MIN(hs[i].dy + (int)s->height, (int)t->height);
@@ -2001,12 +2602,17 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
                 t->color, i, i > 0 && s->draw_time > hs[0].s->draw_time);
         }
     }
-    pgraph_vk_transition_image_layout(pg, cmd, t->image,
-                                      t->host_fmt.vk_format,
-                                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                      pgraph_vk_surface_base_layout(t));
+    if (t_now != t_base) {
+        pgraph_vk_transition_image_layout(pg, cmd, t->image,
+                                          t->host_fmt.vk_format, t_now,
+                                          t_base);
+    }
     pgraph_vk_end_debug_marker(r, cmd);
     pgraph_vk_end_nondraw_commands(pg, cmd);
+    if (fb) {
+        struct XemuVkTrashEntry e = { .framebuffer = fb };
+        pgraph_vk_trash_push(r, &e);
+    }
 
     t->upload_pending = false;
     t->initialized = true;
@@ -2019,6 +2625,9 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
             continue;
         }
         s->handoff_src = false;
+        if (hs[i].keep) {
+            continue;
+        }
         bool inside = handoff_inside(&hs[i], t);
         if (hs[i].live) {
             /* Its content went into t where t covers it; the rest is
@@ -2072,6 +2681,112 @@ SurfaceBinding *pgraph_vk_surface_get_parked(NV2AState *d, hwaddr addr,
         }
     }
     return NULL;
+}
+
+static SurfaceBinding *
+get_any_compatible_invalid_surface(PGRAPHVkState *r, SurfaceBinding *target);
+static void migrate_surface_image(SurfaceBinding *dst, SurfaceBinding *src);
+static void create_surface_image(PGRAPHState *pg, SurfaceBinding *surface);
+static void set_surface_label(PGRAPHState *pg, SurfaceBinding const *surface);
+
+/* The newest content owed over [addr, addr + len) when no live target
+ * lies over it: the first owed parked image there, else NULL. */
+SurfaceBinding *pgraph_vk_surface_newest_owed(NV2AState *d, hwaddr addr,
+                                              hwaddr len)
+{
+    PGRAPHVkState *r = d->pgraph.vk_renderer_state;
+    SurfaceBinding *s;
+
+    QTAILQ_FOREACH(s, &r->surfaces, entry) {
+        if (check_surface_overlaps_range(s, addr, len)) {
+            return NULL;
+        }
+    }
+    QTAILQ_FOREACH(s, &r->invalid_surfaces, entry) {
+        if (s->writeback_owed && check_surface_overlaps_range(s, addr, len)) {
+            return s;
+        }
+    }
+    return NULL;
+}
+
+/* A parked image in like's layout (address, size, pitch, swizzle) built on
+ * the GPU from the owed images over it, as a new target would be
+ * (handoff_plan, handoff_remap), for a texture to be taken from instead of
+ * settling them to RAM and uploading the texture at 1x. It is the newest
+ * owed content of its range: the sources it holds whole owe nothing more.
+ * NULL when no live target may lie over it or the owed images do not give
+ * all of it. */
+/* live_ok: live targets over it are sources too, the bound ones included
+ * (their render pass ends for the copy), as when a mipmapped texture's levels
+ * lie in the bound frame's memory (Midtown Madness 3) */
+SurfaceBinding *pgraph_vk_surface_build_from(NV2AState *d,
+                                             const SurfaceBinding *like,
+                                             bool live_ok)
+{
+    PGRAPHState *pg = &d->pgraph;
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    SurfaceBinding *s;
+
+    QTAILQ_FOREACH(s, &r->surfaces, entry) {
+        if (!live_ok &&
+            check_surface_overlaps_range(s, like->vram_addr, like->size)) {
+            return NULL;
+        }
+    }
+
+    SurfaceBinding target = { 0 };
+    target.shape = like->shape;
+    target.fmt = like->fmt;
+    target.host_fmt = like->host_fmt;
+    target.color = like->color;
+    target.swizzle = like->swizzle;
+    target.vram_addr = like->vram_addr;
+    target.width = like->width;
+    target.height = like->height;
+    target.pitch = like->pitch;
+    target.size = like->size;
+    target.scale = like->scale;
+    target.dma_addr = like->dma_addr;
+    target.dma_len = like->dma_len;
+    target.frame_time = pg->frame_time;
+    target.draw_time = pg->draw_time;
+
+    HandoffSrc hs[HANDOFF_MAX];
+    bool dirty = false;
+    int h_time = 0;
+    int hn = handoff_plan(r, &target, NULL, hs, &dirty, &h_time, live_ok);
+    if (!hn) {
+        return NULL;
+    }
+    for (int i = 0; i < hn; i++) {
+        hs[i].s->handoff_src = true;
+    }
+
+    SurfaceBinding *surface = get_any_compatible_invalid_surface(r, &target);
+    if (surface) {
+        migrate_surface_image(&target, surface);
+    } else {
+        surface = g_malloc(sizeof(SurfaceBinding));
+        create_surface_image(pg, &target);
+    }
+    *surface = target;
+    set_surface_label(pg, surface);
+    handoff_run(d, surface, hs, hn, dirty, h_time);
+    /* newer than every source: it was made from them */
+    surface->draw_time = pg->draw_time;
+    surface->writeback_owed = surface->draw_dirty;
+    if (surface->writeback_owed) {
+        register_cpu_access_callback(d, surface);
+    }
+    QTAILQ_INSERT_HEAD(&r->invalid_surfaces, surface, entry);
+    return surface;
+}
+
+SurfaceBinding *pgraph_vk_surface_build_parked(NV2AState *d,
+                                               const SurfaceBinding *like)
+{
+    return pgraph_vk_surface_build_from(d, like, false);
 }
 
 SurfaceBinding *pgraph_vk_surface_get(NV2AState *d, hwaddr addr)
@@ -2275,30 +2990,40 @@ static SurfaceBinding *
 get_any_compatible_invalid_surface(PGRAPHVkState *r, SurfaceBinding *target)
 {
     SurfaceBinding *surface, *next;
-    QTAILQ_FOREACH_SAFE(surface, &r->invalid_surfaces, entry, next) {
-        /* a handoff source's image is copied from after this */
-        if (surface->handoff_src &&
-            (surface->vram_addr != target->vram_addr ||
-             surface->size != target->size)) {
-            continue;
-        }
-        if (check_invalid_surface_is_compatibile(surface, target)) {
-            /* Recycling would destroy owed content: the same range's is
-             * superseded, another range's is materialised first. */
-            if (surface->writeback_owed) {
-                if (surface->vram_addr == target->vram_addr &&
-                    surface->size == target->size) {
-                    parked_owed_settled(g_nv2a, surface);
-                } else {
-                    parked_materialize(g_nv2a, surface);
-                }
+    /* First an image that owes nothing to another range: recycling an
+     * owed one reads it back to RAM first, a GPU wait (Midtown Madness 3,
+     * two a frame). */
+    for (int pass = 0; pass < 2; pass++) {
+        QTAILQ_FOREACH_SAFE(surface, &r->invalid_surfaces, entry, next) {
+            /* a handoff source's image is copied from after this */
+            if (surface->handoff_src &&
+                (surface->vram_addr != target->vram_addr ||
+                 surface->size != target->size)) {
+                continue;
             }
-            /* In-place sampling: a recycled image must hand its new
-             * owner the attachment layout every consumer assumes. */
-            pgraph_vk_surface_ensure_attachment_layout(&g_nv2a->pgraph,
-                                                       surface);
-            QTAILQ_REMOVE(&r->invalid_surfaces, surface, entry);
-            return surface;
+            if (!pass && surface->writeback_owed &&
+                (surface->vram_addr != target->vram_addr ||
+                 surface->size != target->size)) {
+                continue;
+            }
+            if (check_invalid_surface_is_compatibile(surface, target)) {
+                /* Recycling would destroy owed content: the same range's is
+                 * superseded, another range's is materialised first. */
+                if (surface->writeback_owed) {
+                    if (surface->vram_addr == target->vram_addr &&
+                        surface->size == target->size) {
+                        parked_owed_settled(g_nv2a, surface);
+                    } else {
+                        parked_materialize(g_nv2a, surface);
+                    }
+                }
+                /* In-place sampling: a recycled image must hand its new
+                 * owner the attachment layout every consumer assumes. */
+                pgraph_vk_surface_ensure_attachment_layout(&g_nv2a->pgraph,
+                                                           surface);
+                QTAILQ_REMOVE(&r->invalid_surfaces, surface, entry);
+                return surface;
+            }
         }
     }
 
@@ -3197,7 +3922,8 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
         bool h_dirty = false;
         int h_time = 0;
         if (should_create && !mem_dirty && !kind_src) {
-            hn = handoff_plan(r, &target, handoff_old, hs, &h_dirty, &h_time);
+            hn = handoff_plan(r, &target, handoff_old, hs, &h_dirty, &h_time,
+                              false);
         }
         if (!hn && handoff_old) {
             /* for the profile: only an eviction through RAM is listed */
@@ -3235,14 +3961,23 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
              * the refreshed RAM, and a settle cancels the dead-upload skip.
              * A handoff or a view conversion takes the content from the old
              * images instead. */
-            bool settled = !hn && !kind_src &&
+            SurfaceBinding *reclaimed =
+                (!hn && !kind_src) ? parked_reclaim_for_create(d, &target) :
+                                     NULL;
+            if (reclaimed) {
+                target.upload_pending = false;
+                target.initialized = true;
+                target.draw_dirty = true;
+            }
+            bool settled = !hn && !kind_src && !reclaimed &&
                            parked_settle_for_create(d, &target);
             if (settled) {
                 target.upload_pending = true;
             }
-            if (!hn && !settled && target.upload_pending &&
-                pgraph_writeback_discarded(&d->pgraph, target.vram_addr,
-                                           target.size)) {
+            if (!hn && !settled && !reclaimed && target.upload_pending &&
+                (pgraph_writeback_discarded(&d->pgraph, target.vram_addr,
+                                            target.size) ||
+                 inside_dead_surface(d, &target))) {
                 if (memory_region_test_and_clear_dirty(d->vram,
                                                        target.vram_addr,
                                                        target.size,
@@ -3259,7 +3994,8 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
                     target.initialized = true;
                 }
             }
-            surface = get_any_compatible_invalid_surface(r, &target);
+            surface = reclaimed ? reclaimed :
+                                  get_any_compatible_invalid_surface(r, &target);
             if (surface) {
                 migrate_surface_image(&target, surface);
             } else {

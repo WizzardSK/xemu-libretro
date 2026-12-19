@@ -176,6 +176,15 @@ typedef struct S2TMiss {
 } S2TMiss;
 bool nv2a_prof_s2t_on, nv2a_prof_surf_on;
 static S2TMiss s2t_miss[48];
+typedef struct SignedTex {
+    unsigned unit, fmt, signs, mode, mag, min, levels, dim, addr_u, addr_v,
+             colorkey, decoded;
+    bool cube, linear, border, alphakill, mip_filter;
+    uint64_t count;
+} SignedTex;
+bool nv2a_prof_signed_on;
+static SignedTex signed_tex[64];
+static int signed_tex_n;
 static int s2t_miss_n;
 static QemuMutex s2t_miss_lock;
 static bool s2t_miss_lock_init;
@@ -324,6 +333,41 @@ void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color)
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
+/* With the missed render targets list on: the depth buffers sampled as
+ * textures, by address, size, depth format, the texture format they are
+ * read as and their scale */
+typedef struct ZetaTex {
+    uint32_t addr;
+    unsigned w, h, zfmt, tex_fmt, scale, how;
+    uint64_t count;
+} ZetaTex;
+static ZetaTex zeta_tex[64];
+static int zeta_tex_n;
+
+void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
+                        unsigned tex_fmt, unsigned scale, unsigned how)
+{
+    if (!qatomic_read(&nv2a_prof_s2t_on)) {
+        return;
+    }
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < zeta_tex_n; i++) {
+        ZetaTex *e = &zeta_tex[i];
+        if (e->addr == addr && e->w == w && e->h == h && e->zfmt == zfmt &&
+            e->tex_fmt == tex_fmt && e->scale == scale && e->how == how) {
+            e->count++;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (zeta_tex_n < (int)ARRAY_SIZE(zeta_tex)) {
+        zeta_tex[zeta_tex_n++] = (ZetaTex){ addr, w, h, zfmt, tex_fmt, scale,
+                                            how, 1 };
+    }
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
 /* With the surface list on: every 2D image blit (NV09F), by what it copies
  * and the guard that sent it the CPU way at 1x instead of a GPU copy at the
  * internal resolution (0: it was copied on the GPU) */
@@ -455,12 +499,46 @@ void nv2a_s2t_miss_reset(void)
     s2t_miss_lock_once();
     qemu_mutex_lock(&s2t_miss_lock);
     s2t_miss_n = 0;
+    signed_tex_n = 0;
     surf_site_n = 0;
     surf_evict_n = 0;
     surf_cpu_n = 0;
     surf_1x_n = 0;
+    zeta_tex_n = 0;
     surf_handoff_n = 0;
     blit_note_n = 0;
+    qemu_mutex_unlock(&s2t_miss_lock);
+}
+
+
+void nv2a_signed_tex_note(unsigned unit, unsigned fmt, unsigned signs,
+                          unsigned mode, unsigned mag, unsigned min,
+                          unsigned levels, unsigned dim, bool cube,
+                          bool linear, unsigned addr_u, unsigned addr_v,
+                          bool border, unsigned colorkey, bool alphakill,
+                          bool mip_filter, unsigned decoded)
+{
+    SignedTex n = { unit, fmt, signs, mode, mag, min, levels, dim, addr_u,
+                    addr_v, colorkey, decoded, cube, linear, border,
+                    alphakill, mip_filter, 1 };
+    s2t_miss_lock_once();
+    qemu_mutex_lock(&s2t_miss_lock);
+    for (int i = 0; i < signed_tex_n; i++) {
+        SignedTex *e = &signed_tex[i];
+        if (e->unit == unit && e->fmt == fmt && e->signs == signs &&
+            e->mode == mode && e->mag == mag && e->min == min &&
+            e->levels == levels && e->dim == dim && e->cube == cube &&
+            e->addr_u == addr_u && e->addr_v == addr_v &&
+            e->border == border && e->colorkey == colorkey &&
+            e->alphakill == alphakill && e->decoded == decoded) {
+            e->count++;
+            qemu_mutex_unlock(&s2t_miss_lock);
+            return;
+        }
+    }
+    if (signed_tex_n < (int)ARRAY_SIZE(signed_tex)) {
+        signed_tex[signed_tex_n++] = n;
+    }
     qemu_mutex_unlock(&s2t_miss_lock);
 }
 
@@ -473,6 +551,28 @@ void nv2a_s2t_miss_dump(FILE *f)
     };
     s2t_miss_lock_once();
     qemu_mutex_lock(&s2t_miss_lock);
+    if (qatomic_read(&nv2a_prof_signed_on)) {
+        fprintf(f, "# textures read with signed channels (count of draws over "
+                   "the run; unit, colour format, signed channels, shader "
+                   "stage mode, mag/min filter, mip levels, dimensions, "
+                   "address mode u/v, and whether the shader decodes them)%s\n",
+                signed_tex_n ? "" : ": none");
+    }
+    for (int i = 0; i < signed_tex_n; i++) {
+        SignedTex *e = &signed_tex[i];
+        fprintf(f, "signed %" PRIu64 ": unit %u fmt %02x %s%s%s%s mode %u "
+                   "mag %u min %u levels %u dim %u%s%s addr %u/%u%s%s%s%s "
+                   "-> %s (%02x)\n",
+                e->count, e->unit, e->fmt, e->signs & 4 ? "R" : "",
+                e->signs & 2 ? "G" : "", e->signs & 1 ? "B" : "",
+                e->signs & 8 ? "A" : "", e->mode, e->mag, e->min, e->levels,
+                e->dim, e->cube ? " cube" : "", e->linear ? " linear" : "",
+                e->addr_u, e->addr_v, e->border ? " border" : "",
+                e->colorkey ? " colorkey" : "",
+                e->alphakill ? " alphakill" : "",
+                e->mip_filter ? " mips" : "",
+                e->decoded ? "decoded" : "NOT decoded", e->decoded);
+    }
     /* An enabled list with no entries says so, so that "none" and "off"
      * read differently in the file */
     if (qatomic_read(&nv2a_prof_s2t_on) && !s2t_miss_n) {
@@ -494,6 +594,23 @@ void nv2a_s2t_miss_dump(FILE *f)
                 e->surf_addr, e->surf_size, e->sfmt,
                 e->color ? "color" : "zeta", e->swizzle ? " swizzled" : "",
                 e->sw, e->sh, e->spitch, e->sbpp);
+    }
+    if (qatomic_read(&nv2a_prof_s2t_on)) {
+        static const char *const zeta_how[] = {
+            "sampled in place", "packed by a draw",
+            "copied through buffers and a compute pass",
+        };
+        fprintf(f, "# depth buffers sampled as textures (count of texture "
+                   "binds over the run; how; address, size, depth format, "
+                   "texture format, target scale)%s\n",
+                zeta_tex_n ? "" : ": none");
+        for (int i = 0; i < zeta_tex_n; i++) {
+            ZetaTex *e = &zeta_tex[i];
+            fprintf(f, "zeta-tex %" PRIu64 " %s: %08x %ux%u zeta %02x as fmt "
+                       "%02x scale %u\n", e->count,
+                    e->how < ARRAY_SIZE(zeta_how) ? zeta_how[e->how] : "?",
+                    e->addr, e->w, e->h, e->zfmt, e->tex_fmt, e->scale);
+        }
     }
     if (qatomic_read(&nv2a_prof_surf_on) && !surf_site_n) {
         fprintf(f, "# surface downloads and uploads: none\n");

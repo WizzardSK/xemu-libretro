@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "libretro.h"
+#include "target/i386/direct/xd.h"
 
 #ifndef HAVE_NO_LANGEXTRA
 #include "libretro_core_options_intl.h"
@@ -105,6 +106,50 @@ struct retro_core_option_v2_category option_cats_us[] = {
 };
 
 struct retro_core_option_v2_definition option_defs_us[] = {
+#if XD_AVAILABLE
+    {
+        "xemu_cpu_core",
+        "CPU Core (Restart)",
+        NULL,
+        "How the game's x86 code is run. \"Recompiler\" translates it, on every host. \"Direct x86\" (experimental) runs the game's code as its own instructions on x86-64 hosts, floating point included, with the game's memory mapped by the host's MMU, and leaves the rest to the recompiler. Its floating point is the processor's own, which the recompiler's is with Hard FPU off. Needs Linux, or Windows 10 1803 or newer; otherwise the recompiler is used. Restart RetroArch after changing it.",
+        NULL,
+        "system",
+        {
+            { "recompiler", "Recompiler" },
+            { "direct",     "Direct x86 (Experimental)" },
+            { NULL, NULL },
+        },
+        "direct"
+    },
+#endif
+    {
+        "xemu_cpu_boost",
+        "CPU Boost (Restart)",
+        NULL,
+        "Faster paths for the guest CPU and the audio processor: native SSE and a wider jump cache. Turn it off if a game misbehaves. Taken when the content starts.",
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
+    {
+        "xemu_hard_fpu",
+        "Hardware FPU Emulation (Restart)",
+        NULL,
+        "Use host FPU for x87 emulation. Faster but may have minor inaccuracies. Taken when the content starts.",
+        NULL,
+        "system",
+        {
+            { "enabled",  "Enabled" },
+            { "disabled", "Disabled" },
+            { NULL, NULL },
+        },
+        "enabled"
+    },
     {
         "xemu_memory",
         "System Memory (MB)",
@@ -123,12 +168,13 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "xemu_network_backend",
         "Network Backend",
         NULL,
-        "Enable network support for Xbox games with LAN/System Link features. NAT backend provides basic connectivity.",
+        "Enable network support for Xbox games with LAN/System Link features. NAT backend provides basic connectivity, and port 2121 on this computer reaches the FTP server of the Xbox dashboard (connect to this computer's LAN address in active mode, e.g. ftp://xbox:xbox@192.168.1.10:2121/). UDP Tunnel enables System Link multiplayer configured via system/xemu/net.cfg (bind_addr, remote_addr).",
         NULL,
         "system",
         {
             { "disabled", "Disabled" },
             { "nat",      "NAT" },
+            { "udp",      "UDP Tunnel" },
             { NULL, NULL },
         },
         "disabled"
@@ -206,6 +252,25 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "vulkan"
     },
+    /* Auto by default: All, as standalone, but None on AMD, where they draw
+     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
+    {
+        "xemu_vk_fast_paths",
+        "Vulkan Fast Paths (Restart)",
+        NULL,
+        "Currently only confirmed to work on Nvidia graphics cards, broken on AMD. Affects shader compilation speed on Vulkan. \"All\" is the fastest but can crash some games. \"Auto\" is None on AMD graphics cards and All on others.",
+        NULL,
+        "video",
+        {
+            { "auto",     "Auto" },
+            { "all",      "All" },
+            { "no_gpl",   "No Pipeline Libraries" },
+            { "no_dyn",   "No Dynamic States" },
+            { "none",     "None" },
+            { NULL, NULL },
+        },
+        "auto"
+    },
     {
         "xemu_async_pipelines",
         "Asynchronous Pipelines (Vulkan)",
@@ -257,7 +322,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
      * bars are not part of what they mean to show (NNshi) */
     {
         "xemu_overscan_crop",
-        "Crop Vertical Overscan",
+        "Crop Overscan",
         NULL,
         "Some games draw a 448-line picture inside the Xbox's 480 lines, with black bars above and below, a few also a narrower one with bars at the sides. Auto crops the bars of the games on the core's list of such games and stretches the rest to the full frame, keeping the aspect ratio.",
         NULL,
@@ -378,26 +443,6 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "APU DSP Emulation",
         NULL,
         "Emulates the APU's DSP, which plays the games' effects, reverb and much of their music: without it the sound is flat. Takes effect right away.",
-        NULL,
-        "audio",
-        {
-            { "disabled", "Disabled" },
-            { "enabled",  "Enabled" },
-            { NULL, NULL },
-        },
-        "disabled"
-    },
-    /* APU DSP Emulation off by default for now, as standalone: with it on,
-     * loading a savestate can leave the sound corrupted (NNshi). DSP JIT on,
-     * unlike standalone, for when the DSP is turned on. Both switch while a
-     * game runs (gp_ep.c follows g_config each frame). HRTF and the voice
-     * processor's threads as standalone's (config_spec.yml: audio.hrtf,
-     * audio.vp.num_workers) */
-    {
-        "xemu_dsp_jit",
-        "DSP JIT",
-        NULL,
-        "Runs APU DSP Emulation's programs as compiled code instead of interpreting them: faster, as standalone's DSP JIT. Only does something with APU DSP Emulation on. Takes effect right away.",
         NULL,
         "audio",
         {
@@ -639,68 +684,37 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "off"
     },
+    /* On by default: OutRun 2's finished frames were shown 8-12 ms late
+     * without it (NNshi); off to compare */
     {
-        "xemu_cpu_boost",
-        "CPU Boost (Restart)",
+        "xemu_display_sync",
+        "Display Between Commands",
         NULL,
-        "Faster paths for the guest CPU and the audio processor: native SSE and a wider jump cache. Turn it off if a game misbehaves. Taken when the content starts.",
+        "On: the frame for RetroArch is drawn as soon as RetroArch asks for it, between two of the game's commands. Off: it waits until the renderer has gone through the rest of the commands the game has already queued, often most of the next frame, so a finished frame can be shown late.",
         NULL,
         "debug",
         {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
+            { "disabled", NULL },
+            { "enabled",  NULL },
             { NULL, NULL },
         },
-        "enabled"
+        "disabled"
     },
-    {
-        "xemu_hard_fpu",
-        "Hardware FPU Emulation (Restart)",
-        NULL,
-        "Use host FPU for x87 emulation. Faster but may have minor inaccuracies. Taken when the content starts.",
-        NULL,
-        "debug",
-        {
-            { "enabled",  "Enabled" },
-            { "disabled", "Disabled" },
-            { NULL, NULL },
-        },
-        "enabled"
-    },
-    /* Auto by default: All, as standalone, but None on AMD, where they draw
-     * garbage (NNshi); fewer for a GPU that crashes on one of them (Akrido) */
-    {
-        "xemu_vk_fast_paths",
-        "Vulkan Fast Paths (Restart)",
-        NULL,
-        "Currently only confirmed to work on Nvidia graphics cards, broken on AMD. Affects shader compilation speed on Vulkan. \"All\" is the fastest but can crash some games. \"Auto\" is None on AMD graphics cards and All on others.",
-        NULL,
-        "debug",
-        {
-            { "auto",     "Auto" },
-            { "all",      "All" },
-            { "no_gpl",   "No Pipeline Libraries" },
-            { "no_dyn",   "No Dynamic States" },
-            { "none",     "None" },
-            { NULL, NULL },
-        },
-        "auto"
-    },
-    /* Own by default: the frontend holds its queue's lock while it presents,
+    /* Off by default: the frontend holds its queue's lock while it presents,
      * and the renderer submits many times a frame */
     {
-        "xemu_vk_renderer_queue",
-        "Vulkan: Renderer Queue (Restart)",
+        "xemu_vk_internal_queue",
+        "Vulkan: Internal Queue (Restart)",
         NULL,
-        "Where the renderer submits its GPU work when the GPU has a second queue in RetroArch's queue family. \"Own\" uses that second queue, so the renderer doesn't wait while RetroArch presents. \"RetroArch's\" shares RetroArch's queue, for tools that capture a frame (RenderDoc) and may not handle two queues. Taken when the content starts.",
+        "Off: when the GPU has a second queue in RetroArch's queue family, the renderer submits its work there, so it doesn't wait while RetroArch presents. On: it shares RetroArch's own queue, for tools that capture a frame (RenderDoc) and may not handle two queues. Taken when the content starts.",
         NULL,
         "debug",
         {
-            { "own",      "Own" },
-            { "frontend", "RetroArch's" },
+            { "disabled", NULL },
+            { "enabled",  NULL },
             { NULL, NULL },
         },
-        "own"
+        "disabled"
     },
     /* Off by default: a diagnostic, it slows rendering a little (NNshi) */
     {
@@ -717,53 +731,21 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         },
         "disabled"
     },
-    /* Off by default for now (NNshi): faster in Carve, no change seen
-     * elsewhere (xemu#3193) */
-    {
-        "xemu_skip_inactive_stages",
-        "Skip Inactive Texture Stages",
-        NULL,
-        "Textures of stages the game's pixel shader has switched off are not bound. Binding one can make the emulator copy a texture that overlaps something just rendered back to guest memory and wait for the GPU, which Carve does on nearly every draw (from about 20-30 fps to 50-65 fps uncapped). Takes effect right away.",
-        NULL,
-        "debug",
-        {
-            { "disabled", NULL },
-            { "enabled",  NULL },
-            { NULL, NULL },
-        },
-        "disabled"
-    },
-    /* Off by default (NNshi: PGR1 31 % slower with upstream's 157277b,
-     * which only a few games need) */
+    /* Auto by default: on only for the games known to need it (NNshi: PGR1
+     * 31 % slower with upstream's 157277b, which only a few games need) */
     {
         "xemu_fog_carry",
         "Fog Carryover",
         NULL,
-        "The fog value a vertex program leaves is carried over to the next draw, as on the Xbox. Only a few games need it (Blade II's shadow colour); it runs each vertex program on the CPU after every draw and costs speed in games with many draws (PGR). Takes effect right away.",
+        "The fog value a vertex program leaves is carried over to the next draw, as on the Xbox. Only a few games need it (Blade II's shadow colour, the FIFA and Madden games); it runs each vertex program on the CPU after every draw and costs speed in games with many draws (PGR). Auto turns it on for the games known to need it, On for every game. Takes effect right away.",
         NULL,
         "debug",
         {
-            { "disabled", NULL },
-            { "enabled",  NULL },
+            { "auto",    "Auto" },
+            { "enabled", NULL },
             { NULL, NULL },
         },
-        "disabled"
-    },
-    /* On by default (NNshi: Driv3r 22 -> 52 fps, no regressions found);
-     * an option so a regression can be told apart without bisecting */
-    {
-        "xemu_vk_remap_range",
-        "Copy Only Drawn Vertices",
-        NULL,
-        "Vulkan: vertex attributes the GPU cannot read as they are get repacked into a buffer for each draw. On, only the vertices between the draw's lowest and highest index are copied and given room; off, every vertex from the first, as before. Driv3r went from about 22 to 52 fps. Takes effect right away.",
-        NULL,
-        "debug",
-        {
-            { "enabled",  NULL },
-            { "disabled", NULL },
-            { NULL, NULL },
-        },
-        "enabled"
+        "auto"
     },
     /* Off by default, opt-in (NNshi): it still has misses and false
      * positives in some games, not yet an improvement everywhere */

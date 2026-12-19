@@ -64,6 +64,15 @@ hwaddr pgraph_get_texture_palette_phys_addr_length(PGRAPHState *pg, int texture_
 TextureShape pgraph_get_texture_shape(PGRAPHState *pg, int texture_idx);
 size_t pgraph_get_texture_length(PGRAPHState *pg, TextureShape *shape);
 
+/* A texture or its palette can run past the top of RAM (Halo 2's map pack,
+ * Crimson Skies' game demos, xemu-project/xemu#34): the hardware drops the
+ * address bits above it and reads on from address 0. The bytes of
+ * [addr, addr + len) in one block: in place when the range stays below the
+ * top, else a copy wrapped at the top, left in *copy for the caller to
+ * g_free (NULL when in place). */
+const uint8_t *pgraph_vram_bytes(const uint8_t *vram_ptr, hwaddr vram_size,
+                                 hwaddr addr, size_t len, uint8_t **copy);
+
 static inline float pgraph_convert_lod_bias_to_float(uint32_t lod_bias)
 {
     int sign_extended_bias = lod_bias;

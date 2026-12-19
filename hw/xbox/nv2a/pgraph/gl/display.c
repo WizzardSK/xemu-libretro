@@ -426,6 +426,7 @@ static void ui_resolve(NV2AState *d, const DispPost *p, int slot)
     glColorMask(true, true, true, true);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
+    glDisable(GL_COLOR_LOGIC_OP);
     glDisable(GL_STENCIL_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_DEPTH_TEST);

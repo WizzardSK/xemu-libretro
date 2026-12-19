@@ -29,7 +29,6 @@
 #include "debug.h"
 #include "renderer.h"
 #include "ui/xemu-settings.h"
-#include "data/segaboot_logo.rgba.h"
 
 static TextureBinding* generate_texture(const TextureShape s, const uint8_t *texture_data, const uint8_t *palette_data);
 static void texture_binding_destroy(gpointer data);
@@ -69,7 +68,9 @@ void pgraph_gl_mark_textures_possibly_dirty(NV2AState *d,
 
     hwaddr end = TARGET_PAGE_ALIGN(addr + size) - 1;
     addr &= TARGET_PAGE_MASK;
-    assert(end <= memory_region_size(d->vram));
+    /* A texture past the top of RAM (xemu#34): only its part below the
+     * top is tracked, in place of the assert that stood here */
+    end = MIN(end, memory_region_size(d->vram) - 1);
 
     struct pgraph_texture_possibly_dirty_struct test = {
         .addr = addr,
@@ -85,7 +86,11 @@ static bool check_texture_dirty(NV2AState *d, hwaddr addr, hwaddr size)
 {
     hwaddr end = TARGET_PAGE_ALIGN(addr + size);
     addr &= TARGET_PAGE_MASK;
-    assert(end < memory_region_size(d->vram));
+    /* A texture past the top of RAM (xemu#34): only its part below the
+     * top is tested, in place of the assert that stood here. Its part from
+     * address 0 is read at upload, its later writes not followed: the
+     * hardware shows junk there too. */
+    end = MIN(end, memory_region_size(d->vram));
     return memory_region_test_and_clear_dirty(d->vram, addr, end - addr,
                                               DIRTY_MEMORY_NV2A_TEX);
 }
@@ -282,9 +287,6 @@ void pgraph_gl_bind_textures(NV2AState *d)
         texture_vram_offset = pgraph_get_texture_phys_addr(pg, i);
         palette_vram_offset = pgraph_get_texture_palette_phys_addr_length(pg, i, &palette_length);
 
-        assert((texture_vram_offset + length) < memory_region_size(d->vram));
-        assert((palette_vram_offset + palette_length)
-               < memory_region_size(d->vram));
         bool is_indexed = (state.color_format ==
                 NV097_SET_TEXTURE_FORMAT_COLOR_SZ_I8_A8R8G8B8);
         bool possibly_dirty = false;
@@ -422,8 +424,19 @@ void pgraph_gl_bind_textures(NV2AState *d)
         }
 
         // Calculate hash of texture data, if necessary
-        void *texture_data = (char*)d->vram_ptr + texture_vram_offset;
-        void *palette_data = (char*)d->vram_ptr + palette_vram_offset;
+        /* Read only when it may have changed, the upload included (a new
+         * binding is possibly dirty); a copy wrapped at address 0 when it
+         * runs past the top of RAM (pgraph_vram_bytes, xemu#34) */
+        const uint8_t *texture_data = NULL, *palette_data = NULL;
+        uint8_t *texture_copy = NULL, *palette_copy = NULL;
+        if (possibly_dirty) {
+            texture_data = pgraph_vram_bytes(
+                d->vram_ptr, memory_region_size(d->vram),
+                texture_vram_offset, length, &texture_copy);
+            palette_data = pgraph_vram_bytes(
+                d->vram_ptr, memory_region_size(d->vram),
+                palette_vram_offset, palette_length, &palette_copy);
+        }
 
         uint64_t tex_data_hash = 0;
         if (!surf_to_tex && !surf_to_tex_cube && possibly_dirty) {
@@ -451,45 +464,13 @@ void pgraph_gl_bind_textures(NV2AState *d)
             }
             key_out->binding->data_hash = tex_data_hash;
             key_out->binding->scale = 1;
-            /* DOGE easter egg: SEGABOOT's "Chihiro" logo (512x128 A4R4G4B4)
-             * becomes the embedded image, keyed on the guest data hash, so
-             * any other SEGABOOT version keeps its own logo. */
-            if (xemu_doge_mode() && tex_data_hash == 0xec2bbfd4787e2b7dULL &&
-                key_out->binding->gl_target == GL_TEXTURE_2D &&
-                state.width == 512 && state.height == 128) {
-                /* A new texture object, as some drivers keep the old
-                 * storage on respecification; four times the texels, so
-                 * the photo stays sharp when scaled. Sampler state follows
-                 * at bind time. */
-                GLuint logo_tex = 0;
-                glGenTextures(1, &logo_tex);
-                glBindTexture(GL_TEXTURE_2D, logo_tex);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL,
-                                state.levels - 1);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 2048, 512, 0,
-                             GL_RGBA, GL_UNSIGNED_BYTE, segaboot_logo_data);
-                if (state.levels > 1) {
-                    glGenerateMipmap(GL_TEXTURE_2D);
-                }
-                GLenum logo_err = glGetError();
-                if (logo_err == GL_NO_ERROR) {
-                    glDeleteTextures(1, &key_out->binding->gl_texture);
-                    key_out->binding->gl_texture = logo_tex;
-                    fprintf(stderr, "nv2a: SEGABOOT logo replaced\n");
-                } else {
-                    glDeleteTextures(1, &logo_tex);
-                    glBindTexture(GL_TEXTURE_2D, key_out->binding->gl_texture);
-                    fprintf(stderr,
-                            "nv2a: SEGABOOT logo swap refused: GL error 0x%x\n",
-                            logo_err);
-                }
-            }
         } else {
             // Saved an upload! Reuse existing texture in graphics memory.
             glBindTexture(key_out->binding->gl_target,
                           key_out->binding->gl_texture);
         }
+        g_free(texture_copy);
+        g_free(palette_copy);
         r->tex_shadow_name[i] = key_out->binding->gl_texture;
         r->tex_shadow_target[i] = key_out->binding->gl_target;
 

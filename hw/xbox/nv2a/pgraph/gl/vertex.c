@@ -33,12 +33,15 @@ static void update_memory_buffer(NV2AState *d, hwaddr addr, hwaddr size,
 
     glBindBuffer(GL_ARRAY_BUFFER, r->gl_memory_buffer);
 
+    /* by the range asked for, not widened to pages: a surface that only
+     * shares a page with the vertices was downloaded on every draw
+     * (NNshi: Midnight Club 3's depth buffer) */
+    bool downloaded =
+        pgraph_gl_download_surfaces_in_range_if_dirty(pg, addr, size);
+
     hwaddr end = TARGET_PAGE_ALIGN(addr + size);
     addr &= TARGET_PAGE_MASK;
     assert(end < memory_region_size(d->vram));
-
-    bool downloaded =
-        pgraph_gl_download_surfaces_in_range_if_dirty(pg, addr, end - addr);
 
     static hwaddr last_addr, last_end;
     if (quick && !downloaded && (addr >= last_addr) && (end <= last_end)) {

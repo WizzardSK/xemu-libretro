@@ -261,6 +261,16 @@ typedef struct PGRAPHState {
     float vsh_carry_fog[4];
     bool vsh_carry_cache_dirty;
     Nv2aVshProgram *vsh_carry_cached_programs[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    /* Whether the program at each start writes oFog, scanned from its words
+     * and valid while its generation is vsh_carry_scan_gen (bumped by any
+     * program upload) */
+    uint32_t vsh_carry_scan_gen;
+    uint32_t vsh_carry_scanned_gen[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    bool vsh_carry_writes_fog[NV2A_MAX_TRANSFORM_PROGRAM_LENGTH];
+    /* The frame (frame_time) of the last draw that reads the carried fog;
+     * vsh_carry_reader_seen false until there was one */
+    int vsh_carry_reader_frame;
+    bool vsh_carry_reader_seen;
 
     uint32_t vsh_constants[NV2A_VERTEXSHADER_CONSTANTS][4];
     bool vsh_constants_dirty[NV2A_VERTEXSHADER_CONSTANTS];
@@ -362,6 +372,14 @@ typedef struct PGRAPHState {
      * render target, at any scale (set by the renderer with its textures,
      * before the shaders) */
     uint8_t tex_units_rt;
+    /* Scaled depth: bit n, texture unit n of the next draw is a
+     * depth buffer at the internal resolution (vk/texture.c) */
+    uint8_t tex_units_zeta;
+    /* bit n, texture unit n of the next draw is a depth buffer at the
+     * internal resolution read as a Y16 image twice its width (vk/texture.c,
+     * zeta_y16_view) */
+    uint8_t tex_units_y16;
+    uint8_t tex_units_zdirect; /* units sampling a depth buffer in place (vk) */
     /* Vulkan: the configured internal resolution, and the size up to which
      * a render target (its larger side) is drawn at 1x instead (0 = off) */
     unsigned int surface_scale_base;
@@ -476,9 +494,9 @@ static inline bool pgraph_is_texture_stage_active(PGRAPHState *pg, unsigned int 
 }
 
 #ifdef LIBRETRO
-/* Debug > Skip Inactive Texture Stages (ui/libretro.c) */
+/* Inactive texture stages not bound: always on (ui/libretro.c) */
 extern int xemu_libretro_skip_inactive_stages;
-/* Debug > Copy Only Drawn Vertices (ui/libretro.c, vk/draw.c) */
+/* Only the drawn vertices repacked: always on (ui/libretro.c, vk/draw.c) */
 extern int xemu_libretro_remap_range;
 /* Debug > Fog Carryover (ui/libretro.c, vertex.c) */
 extern int xemu_libretro_fog_carry;

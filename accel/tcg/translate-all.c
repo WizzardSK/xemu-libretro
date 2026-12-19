@@ -38,6 +38,8 @@
 #include "internal-common.h"
 #include "tcg/perf.h"
 #include "tcg/insn-start-words.h"
+#include "tb-code-hash.h"
+#include "xd-glue.h"
 
 #if defined(CONFIG_VTUNE_JITPROFILING)
 #include <jitprofiling.h>
@@ -262,6 +264,174 @@ static int setjmp_gen_code(CPUArchState *env, TranslationBlock *tb,
     return tcg_gen_code(tcg_ctx, tb, pc);
 }
 
+#if XD_AVAILABLE
+/*
+ * The block as the direct core's (xd-glue.c), when it takes it: the size
+ * of its code, 0 when the block is TCG's, -1 when the code buffer is full.
+ */
+static uint64_t xd_insn_data[XD_MAX_INSNS * INSN_START_WORDS];
+
+/* A speculative candidate never leaves a second-page dependency on the
+ * unchanged TCG fallback (or on a successful one-page Direct block). */
+static void xd_drop_code_page1(TranslationBlock *tb)
+{
+    tb_page_addr_t page1 = tb_page_addr1(tb);
+    if (page1 != -1) {
+        tb_unlock_page1(tb_page_addr0(tb), page1);
+        tb_set_page_addr1(tb, -1);
+    }
+}
+
+/* Only a truncated FIRST instruction can use this path. Its local byte loan
+ * ends at xd_translate's return; no generated code refers to these bytes.
+ * Page-lock ordering may restart translation, exactly as translator_ld does,
+ * so every fetch/lock below has a live jmp_trans target. */
+static int xd_gen_code_cross_page(CPUState *cpu, TranslationBlock *tb,
+                                  TCGTBCPUState s, XDBlock *b, uint64_t *hash)
+{
+    int restart = sigsetjmp(tcg_ctx->jmp_trans, 0);
+    if (unlikely(restart)) {
+        return restart;
+    }
+
+    const XDConfig *cfg = xd_config();
+    unsigned int first = b->code_len, have, length = 0;
+    unsigned char bytes[15];
+    int caps = cfg->fp_fill.lo || cfg->fp_fill.hi ? b->fp : 0;
+    vaddr page2 = (s.pc & TARGET_PAGE_MASK) + TARGET_PAGE_SIZE;
+    void *host2 = NULL;
+    tb_page_addr_t physical2, old_page1;
+    XDBlock cross;
+    int n;
+
+    if (!first || first >= sizeof(bytes) || page2 > UINT32_MAX ||
+        xd_first_insn_probe(cfg, b->code, first, b->pc, caps, &length) != XD_DECODE_MORE)
+        goto decline;
+
+    /* No speculative device fetch or guest fault. Only then use the normal
+     * executable-whole-RAM admission and its watch/physical-page identity. */
+    if (xd_tlb_probe(cpu, page2, MMU_INST_FETCH, cpu_mmu_index(cpu, true), &host2) || !host2)
+        goto decline;
+    physical2 = get_page_addr_code_hostp(cpu_env(cpu), page2, &host2);
+    if (physical2 == -1 || !host2) {
+        goto decline;
+    }
+    /* The precise SMC path's slot0 covers only the first-page suffix.
+     * A same-PFN alias has no separate slot1 link for its wrapped prefix. */
+    if ((physical2 >> TARGET_PAGE_BITS) ==
+        (tb_page_addr0(tb) >> TARGET_PAGE_BITS)) {
+        goto decline;
+    }
+    old_page1 = tb_page_addr1(tb);
+    if (physical2 != old_page1) {
+        if (old_page1 != -1) {
+            tb_unlock_page1(tb_page_addr0(tb), old_page1);
+        }
+        tb_set_page_addr1(tb, physical2);
+        tb_lock_page1(tb_page_addr0(tb), physical2);
+    }
+
+    memcpy(bytes, b->code, first);
+    have = first;
+    for (;;) {
+        bytes[have] = ((const unsigned char *)host2)[have - first];
+        have++;
+        int probe = xd_first_insn_probe(cfg, bytes, have, b->pc, caps, &length);
+        if (probe == XD_DECODE_SUPPORTED) {
+            break;
+        }
+        if (probe != XD_DECODE_MORE || have == sizeof(bytes)) {
+            goto decline;
+        }
+    }
+    if (length <= first || length != have) {
+        goto decline;
+    }
+    cross = *b;
+    cross.code = bytes;
+    cross.code_len = have;
+    cross.max_insns = 1;
+    n = xd_translate(cfg, &cross);
+    if (n != 1 || cross.guest_len != length) {
+        goto decline;
+    }
+    *hash = fast_hash(bytes, length);
+    /* Restore the original first-page loan; never copy a stack pointer out. */
+    cross.code = b->code;
+    cross.code_len = b->code_len;
+    *b = cross;
+    return n;
+
+decline:
+    xd_drop_code_page1(tb);
+    return 0;
+}
+
+static int xd_gen_code(CPUState *cpu, TranslationBlock *tb, TCGTBCPUState s,
+                       tb_page_addr_t phys_pc, void *host_pc, int *max_insns)
+{
+    XDBlock b;
+    int i, n;
+    uint64_t cross_hash = 0;
+    bool crossed = false;
+
+    if (!xd_block_prepare(cpu, tb, s.pc, s.flags, s.cs_base, s.cflags, phys_pc,
+                          host_pc, *max_insns, &b)) {
+        return 0;
+    }
+    if ((uint8_t *)tcg_ctx->code_gen_ptr + XD_CODE_BOUND(b.max_insns) >
+        (uint8_t *)tcg_ctx->code_gen_highwater) {
+        return -1;
+    }
+    b.out = tcg_ctx->code_gen_ptr;
+    b.out_addr.lo = (uint32_t)(uintptr_t)b.out;
+    b.out_addr.hi = (uint32_t)((uint64_t)(uintptr_t)b.out >> 32);
+    n = xd_translate(xd_config(), &b);
+    if (n == 0 && b.code_len < 15) {
+        n = xd_gen_code_cross_page(cpu, tb, s, &b, &cross_hash);
+        if (n < 0) {
+            return n;
+        }
+        crossed = n != 0;
+    }
+    if (n == 0) {
+        xd_block_done(tb, NULL);
+        return 0;
+    }
+
+    if (!crossed) {
+        xd_drop_code_page1(tb);
+    }
+    tb->size = b.guest_len;
+    tb->icount = n;
+    tb->ihash = crossed ? cross_hash :
+        tb_code_hash_func(cpu_env(cpu), s.pc, tb->size);
+    for (i = 0; i < 2; i++) {
+        if (b.jmp_insn[i] >= 0) {
+            tb->jmp_insn_offset[i] = b.jmp_insn[i];
+            tb->jmp_reset_offset[i] = b.jmp_reset[i];
+        } else {
+            tb->jmp_insn_offset[i] = TB_JMP_OFFSET_INVALID;
+            tb->jmp_reset_offset[i] = TB_JMP_OFFSET_INVALID;
+        }
+    }
+    /* what a fault in the block restores: the instruction's address, and
+     * the CC_OP left as it is (xd-glue.c takes the flags from the host) */
+    for (i = 0; i < n; i++) {
+        xd_insn_data[i * INSN_START_WORDS] =
+            s.cflags & CF_PCREL ? b.insn_pc[i] & ~TARGET_PAGE_MASK
+                                : b.insn_pc[i];
+        xd_insn_data[i * INSN_START_WORDS + 1] = xd_cc_op_dynamic();
+        xd_insn_data[i * INSN_START_WORDS + 2] = 0;
+        tcg_ctx->gen_insn_end_off[i] = b.insn_end[i];
+    }
+    tcg_ctx->gen_insn_data = xd_insn_data;
+    xd_block_done(tb, &b);
+    *max_insns = n;
+    return b.out_len;
+}
+#endif
+
 /* Called with mmap_lock held for user mode emulation.  */
 TranslationBlock *tb_gen_code(CPUState *cpu, TCGTBCPUState s)
 {
@@ -336,6 +506,9 @@ TranslationBlock *tb_gen_code(CPUState *cpu, TCGTBCPUState s)
     tb->cflags = s.cflags;
     tb_set_page_addr0(tb, phys_pc);
     tb_set_page_addr1(tb, -1);
+    tb->xd_entry = 0;
+    tb->xd_fp = 0;
+    tb->xd_ret = 0xFF;
     if (phys_pc != -1) {
         tb_lock_page0(phys_pc);
     }
@@ -347,7 +520,16 @@ TranslationBlock *tb_gen_code(CPUState *cpu, TCGTBCPUState s)
  restart_translate:
     trace_translate_block(tb, s.pc, tb->tc.ptr);
 
-    gen_code_size = setjmp_gen_code(env, tb, s.pc, host_pc, &max_insns, &ti);
+    gen_code_size = 0;
+#if XD_AVAILABLE
+    if (xd_active) {
+        gen_code_size = xd_gen_code(cpu, tb, s, phys_pc, host_pc, &max_insns);
+    }
+#endif
+    if (gen_code_size == 0) {
+        gen_code_size = setjmp_gen_code(env, tb, s.pc, host_pc, &max_insns,
+                                        &ti);
+    }
     if (unlikely(gen_code_size < 0)) {
         switch (gen_code_size) {
         case -1:
@@ -672,6 +854,12 @@ void cpu_io_recompile(CPUState *cpu, uintptr_t retaddr)
 void tcg_flush_jmp_cache(CPUState *cpu)
 {
     CPUJumpCache *jc = cpu->tb_jmp_cache;
+
+#if XD_AVAILABLE
+    if (xd_active) {
+        xd_ret_cache_purge();
+    }
+#endif
 
     /* During early initialization, the cache may not yet be allocated. */
     if (unlikely(jc == NULL)) {

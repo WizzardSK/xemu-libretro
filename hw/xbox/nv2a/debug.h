@@ -116,6 +116,7 @@
     _X(NV2A_PROF_SURF_DOWNLOAD) \
     _X(NV2A_PROF_SURF_UPLOAD) \
     _X(NV2A_PROF_SURF_HANDOFF) \
+    _X(NV2A_PROF_SURF_REMAP) \
     _X(NV2A_PROF_SURF_TO_TEX) \
     _X(NV2A_PROF_SURF_TO_TEX_FALLBACK) \
     _X(NV2A_PROF_SURF_KIND_SWITCH) \
@@ -197,6 +198,11 @@ void nv2a_surf_cpu_note(uint32_t addr, unsigned w, unsigned h, bool color,
 /* With the surface list on: a render target created at 1x by the
  * Upscaling Threshold */
 void nv2a_surf_1x_note(uint32_t addr, unsigned w, unsigned h, bool color);
+/* With the missed render targets list on: a depth buffer sampled as a
+ * texture, and how (0: sampled in place, 1: packed by a draw, 2: copied
+ * through buffers) */
+void nv2a_zeta_tex_note(uint32_t addr, unsigned w, unsigned h, unsigned zfmt,
+                        unsigned tex_fmt, unsigned scale, unsigned how);
 /* With the surface list on: a render target built on the GPU from older
  * targets over its memory (Vulkan handoff): the new target, one source, the
  * source's place in it (guest pixels), the part copied, the source's order
@@ -233,6 +239,16 @@ void nv2a_dro_flip(void);
 bool nv2a_dro_patch(int *pass, char *line, size_t line_len, char *name,
                     size_t name_len, uint32_t *tid, uint32_t *version,
                     uint32_t *region, bool *mem);
+/* Debug > Profiler, Renderer Counters: textures read with signed channels
+ * (the TEXFILTER sign bits, R4 G2 B1 A8), their read and whether the shader
+ * decodes them (decoded: the g8b8_signed flags, 0 not decoded) */
+extern bool nv2a_prof_signed_on;
+void nv2a_signed_tex_note(unsigned unit, unsigned fmt, unsigned signs,
+                          unsigned mode, unsigned mag, unsigned min,
+                          unsigned levels, unsigned dim, bool cube,
+                          bool linear, unsigned addr_u, unsigned addr_v,
+                          bool border, unsigned colorkey, bool alphakill,
+                          bool mip_filter, unsigned decoded);
 int nv2a_profile_get_counter_value(unsigned int cnt);
 void nv2a_profile_increment(void);
 void nv2a_profile_flip_stall(void);

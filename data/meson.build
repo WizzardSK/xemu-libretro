@@ -1,8 +1,6 @@
 # Only the files the emulation itself reads; the standalone's UI images and
 # fonts are not part of the core (.upstream-excluded).
 pfiles = [
-  'segaboot_logo.rgba',
-  'segaboot_jingle.raw',
   'shader_seeds.bin',
   # xemu-dashboard's pre-formatted HDD (MIT, xbox_hdd-LICENSE.txt), written
   # to system/xemu/ when there is no HDD (ui/libretro.c)

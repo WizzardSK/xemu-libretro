@@ -2074,8 +2074,17 @@ static void chihiro_snapshot_store_setup(void)
         return;
     }
     if (strlen(g_config.chihiro.roms.snapshot_store_path) == 0) {
+#ifdef LIBRETRO
+        /* system/xemu/chihiro/, with the cards and the saves (NNshi) */
+        char *dir = g_strdup_printf("%schihiro", xemu_settings_get_base_path());
+        g_mkdir_with_parents(dir, 0755);
+        g_free(dir);
+        char *path = g_strdup_printf("%schihiro/chihiro_snapshots.qcow2",
+                                     xemu_settings_get_base_path());
+#else
         char *path = g_strdup_printf("%schihiro_snapshots.qcow2",
                                      xemu_settings_get_base_path());
+#endif
         xemu_settings_set_string(&g_config.chihiro.roms.snapshot_store_path,
                                  path);
         g_free(path);
@@ -3176,8 +3185,18 @@ static const char *get_eeprom_path(void)
     const char *path;
     if (is_chihiro) {
         if (!chihiro_path) {
+#ifdef LIBRETRO
+            /* system/xemu/chihiro/, with the cards and the saves (NNshi) */
+            char *dir = g_strdup_printf("%schihiro",
+                                        xemu_settings_get_base_path());
+            g_mkdir_with_parents(dir, 0755);
+            g_free(dir);
+            chihiro_path = g_strdup_printf("%schihiro/chihiro_eeprom.bin",
+                                           xemu_settings_get_base_path());
+#else
             chihiro_path = g_strdup_printf("%schihiro_eeprom.bin",
                                            xemu_settings_get_base_path());
+#endif
         }
         path = chihiro_path;
     } else {

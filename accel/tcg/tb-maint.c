@@ -33,6 +33,7 @@
 #include "tb-hash.h"
 #include "tb-context.h"
 #include "tb-internal.h"
+#include "xd-glue.h"
 #include "internal-common.h"
 #include "qemu/cpu-boost.h"
 #ifdef CONFIG_USER_ONLY
@@ -880,6 +881,11 @@ void tb_reset_jump(TranslationBlock *tb, int n)
 {
     uintptr_t addr = (uintptr_t)(tb->tc.ptr + tb->jmp_reset_offset[n]);
     tb_set_jmp_target(tb, n, addr);
+#if XD_AVAILABLE
+    if (tb->xd_entry) {
+        xd_chain(tb, n, NULL);
+    }
+#endif
 }
 
 /* remove any jumps to the TB */
@@ -933,7 +939,8 @@ static void tb_jmp_cache_inval_tb(TranslationBlock *tb)
  * In !user-mode, if @rm_from_page_list is set, call with the TB's pages'
  * locks held.
  */
-static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
+static void do_tb_phys_invalidate_impl(TranslationBlock *tb,
+                                      bool rm_from_page_list, bool reusable)
 {
     uint32_t h;
     tb_page_addr_t phys_pc;
@@ -946,6 +953,17 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
     qemu_spin_lock(&tb->jmp_lock);
     qatomic_set(&tb->cflags, tb->cflags | CF_INVALID);
     qemu_spin_unlock(&tb->jmp_lock);
+#if XD_AVAILABLE
+    if (tb->xd_entry) {
+        xd_ret_cache_forget(tb);
+    } else if (xd_active) {
+        /* The computed cache's TCG half borrows raw code pointers, without
+         * a per-hit CF_INVALID check. A PC-relative TB may have several
+         * virtual aliases, so retire its generation rather than guessing
+         * one virtual key. Keep Direct owners' exact-entry retirement above. */
+        xd_tcg_cache_forget(tb);
+    }
+#endif
 
     /* remove the TB from the hash list */
     phys_pc = tb_page_addr0(tb);
@@ -955,8 +973,18 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
         return;
     }
 
-    qht_insert(&tb_ctx.inv_htable, tb, h, &existing);
-    g_assert(existing == NULL);
+    if (reusable) {
+        /* With Direct x86 the same code can have two invalid blocks of the
+         * same key and hash (a direct one and the recompiler's after it was
+         * given back): the first stays the one reused, this one is not kept
+         * (Burnout 3, PGR2 aborted here, NNshi) */
+        qht_insert(&tb_ctx.inv_htable, tb, h, &existing);
+#if XD_AVAILABLE
+        g_assert(existing == NULL || xd_active);
+#else
+        g_assert(existing == NULL);
+#endif
+    }
 
     /* remove the TB from the page list */
     if (rm_from_page_list) {
@@ -975,6 +1003,11 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
 
     qatomic_set(&tb_ctx.tb_phys_invalidate_count,
                 tb_ctx.tb_phys_invalidate_count + 1);
+}
+
+static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
+{
+    do_tb_phys_invalidate_impl(tb, rm_from_page_list, true);
 }
 
 static void tb_phys_invalidate__locked(TranslationBlock *tb)
@@ -996,6 +1029,20 @@ void tb_phys_invalidate(TranslationBlock *tb, tb_page_addr_t page_addr)
         tb_unlock_pages(tb);
     } else {
         do_tb_phys_invalidate(tb, false);
+    }
+}
+
+/* The direct core gives a block back to the recompiler (accel/tcg/xd-glue.c):
+ * the block must be translated again, not found again by its code's hash
+ * among the invalidated ones. */
+void tb_phys_invalidate_recompile(TranslationBlock *tb)
+{
+    if (tb_page_addr0(tb) != -1) {
+        tb_lock_pages(tb);
+        do_tb_phys_invalidate_impl(tb, true, false);
+        tb_unlock_pages(tb);
+    } else {
+        do_tb_phys_invalidate_impl(tb, false, false);
     }
 }
 

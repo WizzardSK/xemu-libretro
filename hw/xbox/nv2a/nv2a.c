@@ -582,6 +582,8 @@ static int nv2a_post_load(void *opaque, int version_id)
         d->pgraph.vsh_carry_fog[3] = 1.0f;
     }
     d->pgraph.vsh_carry_cache_dirty = true;
+    d->pgraph.vsh_carry_scan_gen++;
+    d->pgraph.vsh_carry_reader_seen = false;
     qatomic_set(&d->pgraph.flush_pending, true);
     /* The compression flag follows the restored PFB registers. */
     pfb_update_zcomp(d);

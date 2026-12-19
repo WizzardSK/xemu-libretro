@@ -96,7 +96,40 @@ for folder in FOLDERS:
 # it, then hex lines in pairs (find, replace); "'" lines are comments
 game, title, lines = None, None, []
 next_game = None  # the comment's name, for the title the next ":" starts
+# titles whose wdb.dat lines are left out (NNshi): The Return of the King's
+# hang the game, and Jay's 16:9 .jmp (ui/libretro-jay-patches) works, as it
+# does for Fable and Hunter - Redeemer; and the games with a patch in the
+# 16-9 Widescreen folder, which goes before the OgXHD tool's generated one
+WDB_LEFT_OUT = {
+    0x4541003E,  # The Lord of the Rings - The Return of the King
+    0x4D530001,  # Fable - The Lost Chapters
+    0x5655002D,  # Hunter - The Reckoning - Redeemer
+    0x5655001A,  # Baldur's Gate - Dark Alliance
+    0x4950000A,  # Baldur's Gate - Dark Alliance II
+    0x43430015,  # Beat Down - Fists of Vengeance
+    0x45410039,  # Bionicle
+    0x4D530013,  # Blinx - The Time Sweeper
+    0x04553006,  # Blood Omen 2
+    0x4D4A0008,  # BlowOut
+    0x4B4E002D,  # Castlevania - Curse of Darkness
+    0x4D530051,  # Conker - Live & Reloaded
+    0x56550003,  # Crash Bandicoot - The Wrath of Cortex
+    0x4B4F0002,  # Crimson Sea
+    0x42410001,  # Digimon Rumble Arena 2
+    0x42410002,  # Digimon World 4
+    0x5345000A,  # Jet Set Radio Future
+    0x4541001A,  # The Matrix - Path of Neo
+    0x5451001A,  # SpongeBob SquarePants - Battle for Bikini Bottom
+    0x5553001D,  # Prince of Persia - The Sands of Time
+    0x55530002,  # Rayman 3 - Hoodlum Havoc
+    0x55530003,  # Rayman Arena
+    0x53450086,  # Shadow the Hedgehog
+    0x5345002B,  # Sonic Heroes
+    0x53450087,  # Sonic Riders
+}
 def wdb_flush():
+    if title in WDB_LEFT_OUT:
+        return
     if title is not None and lines:
         if len(lines) % 2:
             sys.exit("wdb.dat: %08x has an odd number of lines" % title)

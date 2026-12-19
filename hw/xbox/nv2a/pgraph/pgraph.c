@@ -2317,6 +2317,7 @@ DEF_METHOD_INC(NV097, SET_TRANSFORM_PROGRAM)
     pg->program_data[program_load][slot%4] = parameter;
     pg->program_data_dirty = true;
     pg->vsh_carry_cache_dirty = true;
+    pg->vsh_carry_scan_gen++;
 
     if (slot % 4 == 3) {
         PG_SET_MASK(NV_PGRAPH_CHEOPS_OFFSET,
@@ -3331,8 +3332,8 @@ DEF_METHOD(NV097, SET_SHADOW_DEPTH_FUNC)
 DEF_METHOD(NV097, SET_SHADER_STAGE_PROGRAM)
 {
     /* xemu#3193: a stage turned on or off is rebound on the next draw
-     * (only with Skip Inactive Texture Stages, where that changes what is
-     * bound); when the option itself changes, every stage is */
+     * (only while inactive stages are skipped, where that changes what is
+     * bound); the first time, every stage is */
     static int last_skip;
     const int skip = qatomic_read(&xemu_libretro_skip_inactive_stages);
     bool was_active[NV2A_MAX_TEXTURES];

@@ -79,13 +79,20 @@ def bps_to_ips(name, data):
     return bytes(ips + b"EOF")
 
 FOLDERS = ["16-9 Widescreen Patches", "60 FPS Patches", "Miscellaneous Patches"]
+# Left out (NNshi): Halo's and Halo 2's 60 FPS patches leave everything but
+# the camera at 30; hakuX's 60 fps mods for them (gen_hakux_mods.py) work.
+LEFT_OUT = {
+    "Halo - Combat Evolved (60 FPS Patch).ips",
+    "Halo 2 (60 FPS Patch).ips",
+    "Halo 2 (60 FPS Patch for v1.5).ips",
+}
 
 src = sys.argv[1]
 commit = sys.argv[2] if len(sys.argv) > 2 else "?"
 files = []
 for folder in FOLDERS:
     for name in sorted(os.listdir(os.path.join(src, folder))):
-        if name.lower().endswith((".ips", ".bps", ".jmp")):
+        if name.lower().endswith((".ips", ".bps", ".jmp")) and name not in LEFT_OUT:
             data = open(os.path.join(src, folder, name), "rb").read()
             if name.lower().endswith(".bps"):
                 data = bps_to_ips(name, data)

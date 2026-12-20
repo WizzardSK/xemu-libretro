@@ -48,8 +48,9 @@
  *
  * The Tick Rate strategy is for a game that runs twice as fast once it
  * presents every vblank: its world advances by a fixed step a frame, one
- * constant of the XBE, 1/30 of a second (float or double), 33.3 ms, or 30
- * frames a second that it divides by. The image is watched for reads of
+ * constant of the XBE, 1/30 of a second (float or double), 33.3 ms, 30
+ * frames a second that it divides by, or a step of 1.0 a frame followed by
+ * the vblank interval 2 (From Software's games). The image is watched for reads of
  * those values by the game's own code, and each constant read at least
  * every other frame is a candidate; the chosen one is halved in memory
  * right away (60 for 30), and Alt+F10 writes the same bytes as a patch:
@@ -380,6 +381,23 @@ static bool tick_value(uint64_t v, int len, uint64_t *half)
     return false;
 }
 
+/* Tick Rate: tick_value, or a step of 1.0 a frame with the vblank interval 2
+ * in the dword after it, as From Software's games keep them (Otogi's 60 FPS
+ * patch halves that 1.0: Murakumo, Metal Wolf Chaos, NNshi) */
+static bool tick_at(CPUState *cs, uint32_t addr, uint64_t v, int len, uint64_t *half)
+{
+    uint32_t next;
+    if (tick_value(v, len, half)) {
+        return true;
+    }
+    if (len == 4 && (uint32_t)v == 0x3f800000 &&
+        !cpu_memory_rw_debug(cs, addr + 4, &next, 4, false) && next == 2) {
+        *half = 0x3f000000;
+        return true;
+    }
+    return false;
+}
+
 /* vCPU thread, from cpu_check_watchpoint: the XBE's image read while the
  * Vblank or Tick Rate watch is on; kept when it holds 2 (Vblank) or a tick
  * constant (Tick Rate, the game's own code only) and its reader is code of
@@ -395,7 +413,7 @@ static void dro_read(CPUState *cs, vaddr addr, vaddr len, uintptr_t ra)
             cpu_memory_rw_debug(cs, addr, &v, len, false)) {
             return;
         }
-        if (tick_value(v, len, &half)) {
+        if (tick_at(cs, addr, v, len, &half)) {
             key = addr;
             klen = len;
         } else if (len == 4 && v == 0x3fa11111 &&
@@ -1037,7 +1055,7 @@ static void vb_disarm_on_cpu(CPUState *cs, run_on_cpu_data data)
             if (!s ||
                 cpu_memory_rw_debug(cs, rd[best].pc, &val, rd[best].len,
                                     false) ||
-                !tick_value(val, rd[best].len, &half)) {
+                !tick_at(cs, rd[best].pc, val, rd[best].len, &half)) {
                 continue;
             }
             c->pc = rd[best].pc;

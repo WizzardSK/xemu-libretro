@@ -440,7 +440,7 @@ static void pg_dump_bink_calls(FILE *f)
     }
 }
 
-/* Every float 1.0 in the XBE's data sections with a small count (1 to 8)
+/* Every float 1.0 in the XBE's data sections (.rdata, .data*) with a small count (1 to 8)
  * in the dword after it or a pointer into the code before it, with the
  * bytes around it, and every place in the code that has its address, or
  * the address of one of the three dwords before it (a table's start), as
@@ -464,10 +464,15 @@ static void pg_dump_steps(FILE *f)
     for (uint32_t i = 0; i < n && i < 64 && nsteps < PG_STEPS; i++) {
         uint32_t sh[14];
         char name[9] = { 0 };
-        if (!pg_read(at + i * 56, sh, sizeof(sh)) || (sh[0] & 4)) {
-            continue; /* executable */
+        if (!pg_read(at + i * 56, sh, sizeof(sh))) {
+            continue;
         }
         pg_read(sh[5], name, sizeof(name) - 1);
+        /* the game's data: .rdata, .data, .data1 (they can be marked
+         * executable as well, so the flags do not tell them apart) */
+        if (name[0] != '.' || !strcmp(name, ".text")) {
+            continue;
+        }
         for (int k = 0; k < 8; k++) {
             if (name[k] && (name[k] < 33 || name[k] > 126)) {
                 name[k] = '?';
@@ -520,6 +525,9 @@ static void pg_dump_steps(FILE *f)
             "the operand\n");
     int refs = 0;
     for (int i = 0; i < ngsec && refs < PG_STEP_REFS; i++) {
+        if (!strncmp(gsec[i].name, ".data", 5) || !strcmp(gsec[i].name, ".rdata")) {
+            continue; /* code only */
+        }
         const uint32_t len = MIN(gsec[i].vsize, 8u * 1024 * 1024);
         g_autofree uint8_t *c = g_malloc(len);
         if (!pg_read(gsec[i].va, c, len)) {

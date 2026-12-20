@@ -26,6 +26,9 @@
  * a BINK section), with the code around them: where a movie advances a
  * frame.
  *
+ * The report also lists the floats 1.0 of the XBE's data that could be a
+ * game's step a frame, and the code that has their addresses.
+ *
  * The report also dumps what reading D3D's flip offline needs: the D3D
  * section's code, the dwords its code reads by absolute address with their
  * values, and 16 KB around the object the threads wait on most.
@@ -437,6 +440,114 @@ static void pg_dump_bink_calls(FILE *f)
     }
 }
 
+/* Every float 1.0 in the XBE's data sections with a small count (1 to 8)
+ * in the dword after it or a pointer into the code before it, with the
+ * bytes around it, and every place in the code that has its address, or
+ * the address of one of the three dwords before it (a table's start), as
+ * a 4-byte operand, with the code around that (NNshi: From Software's games
+ * step their world by 1.0 a frame, Otogi's 60 FPS patch halves it in a
+ * table where 2 follows; Murakumo and Metal Wolf Chaos keep theirs where
+ * Tick Rate does not find it) */
+#define PG_STEPS 400
+#define PG_STEP_REFS 3000
+static void pg_dump_steps(FILE *f)
+{
+    uint32_t hdr[0x178 / 4];
+    if (!pg_read(0x10000, hdr, sizeof(hdr)) || hdr[0] != 0x48454258) {
+        return;
+    }
+    g_autoptr(GHashTable) want = g_hash_table_new(NULL, NULL);
+    int nsteps = 0;
+    const uint32_t n = hdr[0x11c / 4], at = hdr[0x120 / 4];
+    fprintf(f, "# float 1.0 in data: address, section, 32 bytes before|16 "
+            "from it\n");
+    for (uint32_t i = 0; i < n && i < 64 && nsteps < PG_STEPS; i++) {
+        uint32_t sh[14];
+        char name[9] = { 0 };
+        if (!pg_read(at + i * 56, sh, sizeof(sh)) || (sh[0] & 4)) {
+            continue; /* executable */
+        }
+        pg_read(sh[5], name, sizeof(name) - 1);
+        for (int k = 0; k < 8; k++) {
+            if (name[k] && (name[k] < 33 || name[k] > 126)) {
+                name[k] = '?';
+            }
+        }
+        const uint32_t va = sh[1] & ~3u, len = MIN(sh[2], 16u * 1024 * 1024);
+        for (uint32_t o = 0; o + 4096 <= len + 4095 && nsteps < PG_STEPS;
+             o += 4096) {
+            uint8_t b[4096 + 48];
+            const uint32_t chunk = MIN(4096u, len - o);
+            /* 32 before and 16 after the page, where readable */
+            memset(b, 0, sizeof(b));
+            if (!pg_read(va + o, b + 32, chunk)) {
+                continue;
+            }
+            pg_read(va + o - 32, b, 32);
+            pg_read(va + o + chunk, b + 32 + chunk, 16);
+            for (uint32_t j = 0; j + 4 <= chunk && nsteps < PG_STEPS; j += 4) {
+                const uint8_t *d = b + 32 + j;
+                if (ldl_le_p(d) != 0x3f800000) {
+                    continue;
+                }
+                const uint32_t next = ldl_le_p(d + 4), prev = ldl_le_p(d - 4);
+                if (!(next >= 1 && next <= 8) && !pg_section(prev)) {
+                    continue;
+                }
+                const uint32_t a = va + o + j;
+                nsteps++;
+                for (int k = 0; k < 4; k++) {
+                    g_hash_table_insert(want, GSIZE_TO_POINTER((gsize)(a - 4 * k)),
+                                        GSIZE_TO_POINTER((gsize)a));
+                }
+                fprintf(f, "step 0x%08x %s ", a, name);
+                for (int k = -32; k < 0; k++) {
+                    fprintf(f, "%02x", d[k]);
+                }
+                fprintf(f, "|");
+                for (int k = 0; k < 16; k++) {
+                    fprintf(f, "%02x", d[k]);
+                }
+                fprintf(f, "\n");
+            }
+        }
+    }
+    if (!nsteps) {
+        return;
+    }
+    fprintf(f, "# code with a step's address (or one up to 12 bytes before "
+            "it) as an operand: step, where, offset, 24 bytes before|24 from "
+            "the operand\n");
+    int refs = 0;
+    for (int i = 0; i < ngsec && refs < PG_STEP_REFS; i++) {
+        const uint32_t len = MIN(gsec[i].vsize, 8u * 1024 * 1024);
+        g_autofree uint8_t *c = g_malloc(len);
+        if (!pg_read(gsec[i].va, c, len)) {
+            continue;
+        }
+        for (uint32_t j = 24; j + 24 <= len && refs < PG_STEP_REFS; j++) {
+            const uint32_t v = ldl_le_p(c + j);
+            gpointer step;
+            if (!g_hash_table_lookup_extended(want, GSIZE_TO_POINTER((gsize)v),
+                                              NULL, &step)) {
+                continue;
+            }
+            const uint32_t sa = GPOINTER_TO_SIZE(step);
+            fprintf(f, "stepref 0x%08x 0x%08x -%u ", sa, gsec[i].va + j,
+                    sa - v);
+            for (uint32_t k = j - 24; k < j; k++) {
+                fprintf(f, "%02x", c[k]);
+            }
+            fprintf(f, "|");
+            for (uint32_t k = j; k < j + 24; k++) {
+                fprintf(f, "%02x", c[k]);
+            }
+            fprintf(f, "\n");
+            refs++;
+        }
+    }
+}
+
 /* The section to the file (f may be NULL), the summary to the log; then
  * everything freed */
 void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
@@ -522,6 +633,7 @@ void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
         g_hash_table_destroy(rets);
         g_array_free(a, TRUE);
         pg_dump_bink_calls(f);
+        pg_dump_steps(f);
         pg_dump_d3d(f);
     }
     g_hash_table_destroy(chains);

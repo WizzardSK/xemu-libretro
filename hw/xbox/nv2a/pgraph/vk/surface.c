@@ -3630,11 +3630,21 @@ static void populate_surface_binding_target(NV2AState *d, bool color,
             pg->surface_type != NV097_SET_SURFACE_FORMAT_TYPE_SWIZZLE) {
             hwaddr addr = nv_dma_load(d, pg->dma_color).address +
                           pg->surface_color.offset;
+            /* Not over the depth buffer: a smaller pass at the same place
+             * (From Russia with Love draws 128x128 into its 1280x480 frame
+             * with the depth 128 lines further) keeps its size, or the
+             * depth made for it would evict the color target bound. */
+            hwaddr zaddr = nv_dma_load(d, pg->dma_zeta).address +
+                           pg->surface_zeta.offset;
             for (unsigned int i = 0; i < pg->saved_target_count; i++) {
+                hwaddr saved_end = addr + (hwaddr)pg->saved_target[i].pitch *
+                                              pg->saved_target[i].height;
+                hwaddr end = addr + (hwaddr)pg->surface_color.pitch * height;
                 if (pg->saved_target[i].addr == addr &&
                     pg->saved_target[i].pitch == pg->surface_color.pitch &&
                     pg->saved_target[i].width >= width &&
-                    pg->saved_target[i].height >= height) {
+                    pg->saved_target[i].height >= height &&
+                    !(zaddr >= end && zaddr < saved_end)) {
                     width = pg->saved_target[i].width;
                     height = pg->saved_target[i].height;
                     pg->saved_target[i].addr = ~0ULL;

@@ -3237,12 +3237,12 @@ static void mem_patch_on_cpu(CPUState *cs, run_on_cpu_data data)
 /* The game's name in a patch's file name: before " (" as XboxGraphicalPatches
  * names them, before " {" or " [" as Jay's Magic Patches do ("Dynasty
  * Warriors 3 {Widescreen} (All Regions) [Esppiral].JMP") */
-static char *patch_game(const char *file)
+static char *patch_game_cut(const char *file, bool paren)
 {
     char *g = g_strdup(file);
     char *cut = NULL;
     static const char *const marks[] = { " (", " {", " [" };
-    for (size_t i = 0; i < ARRAY_SIZE(marks); i++) {
+    for (size_t i = paren ? 0 : 1; i < ARRAY_SIZE(marks); i++) {
         char *m = strstr(g, marks[i]);
         if (m && (!cut || m < cut)) {
             cut = m;
@@ -3257,9 +3257,18 @@ static char *patch_game(const char *file)
     return g;
 }
 
-static bool patch_is_for(const char *file, uint32_t title_id, const char *title_norm)
+static char *patch_game(const char *file)
 {
-    g_autofree char *game = patch_game(file);
+    return patch_game_cut(file, true);
+}
+
+/* The loaded game's title ID and name as patch_name_norm makes it, for the
+ * Patch Manager's labels */
+static uint32_t patch_title_id;
+static char *patch_title_norm;
+
+static bool patch_game_is(const char *game, uint32_t title_id, const char *title_norm)
+{
     g_autofree char *norm = patch_name_norm(game);
     if (!norm[0]) {
         return false;
@@ -3274,6 +3283,30 @@ static bool patch_is_for(const char *file, uint32_t title_id, const char *title_
         }
     }
     return false;
+}
+
+/* The game's name in a patch file's name, as patch_game, but up to " {" or
+ * " [" when it is the game's with its " (": Patch Debug names its files by
+ * the XBE's title, "FROM RUSSIA WITH LOVE (TM) {Pass 2}.jmp" (NNshi) */
+static char *patch_game_for(const char *file, uint32_t title_id, const char *title_norm)
+{
+    char *game = patch_game(file);
+    if (patch_game_is(game, title_id, title_norm)) {
+        return game;
+    }
+    char *whole = patch_game_cut(file, false);
+    if (strcmp(whole, game) && patch_game_is(whole, title_id, title_norm)) {
+        g_free(game);
+        return whole;
+    }
+    g_free(whole);
+    return game;
+}
+
+static bool patch_is_for(const char *file, uint32_t title_id, const char *title_norm)
+{
+    g_autofree char *game = patch_game_for(file, title_id, title_norm);
+    return patch_game_is(game, title_id, title_norm);
 }
 
 /* xdb has a game of the name in this patch file's name */
@@ -3337,7 +3370,7 @@ static void patch_options_register(void)
     for (guint i = 0; i < patch_files->len; i++) {
         const char *file = patch_files->pdata[i];
         struct retro_core_option_v2_definition *d = &defs[n_defs + i];
-        g_autofree char *game = patch_game(file);
+        g_autofree char *game = patch_game_for(file, patch_title_id, patch_title_norm);
         const char *label = file + strlen(game);
         d->key = patch_option_key(file);
         /* "16-9 Widescreen Patch" out of "Game (16-9 Widescreen Patch).ips",
@@ -3447,9 +3480,13 @@ static void patch_manager_load(const char *image, bool chihiro)
     g_autofree char *title_name = NULL;
     g_autofree char *dir = system_dir[0] ? g_strdup_printf("%s/xemu/patches", system_dir) : NULL;
     GDir *d = dir ? g_dir_open(dir, 0, NULL) : NULL;
+    patch_title_id = 0;
+    g_clear_pointer(&patch_title_norm, g_free);
     if (!chihiro && image && image[0] && !strstr(image, "://") &&
         xiso_title(image, &title_id, &title_name, &regions, &version)) {
         g_autofree char *title_norm = patch_name_norm(title_name);
+        patch_title_id = title_id;
+        patch_title_norm = g_strdup(title_norm);
         /* XboxGraphicalPatches' IPS patches are for the North American
          * releases: on a PAL or Japanese one, which can have the same title
          * ID, they kept games from booting or did nothing (NNshi). A BPS

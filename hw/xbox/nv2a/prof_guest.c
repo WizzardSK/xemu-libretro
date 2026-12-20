@@ -556,6 +556,54 @@ static void pg_dump_steps(FILE *f)
     }
 }
 
+/* Every place in .text that puts the number 30 into a register or memory as
+ * an immediate (push 30, mov r32,30, mov [mem],30, cmp r/m,30), with the code
+ * around it (NNshi: Black's PS2 60 fps patch turns li 30 into li 60 for its
+ * tick; an immediate is never read as data, so Tick Rate cannot see it) */
+#define PG_IMM30 1500
+static void pg_dump_imm30(FILE *f)
+{
+    int n = 0;
+    fprintf(f, "# immediates 30 in .text: where, kind, 24 bytes before|24 from the instruction\n");
+    for (int i = 0; i < ngsec && n < PG_IMM30; i++) {
+        if (strcmp(gsec[i].name, ".text")) {
+            continue;
+        }
+        const uint32_t len = MIN(gsec[i].vsize, 8u * 1024 * 1024);
+        g_autofree uint8_t *c = g_malloc(len);
+        if (!pg_read(gsec[i].va, c, len)) {
+            continue;
+        }
+        for (uint32_t j = 24; j + 24 <= len && n < PG_IMM30; j++) {
+            const char *kind = NULL;
+            if (c[j] == 0x6a && c[j + 1] == 0x1e) {
+                kind = "push";
+            } else if (c[j] >= 0xb8 && c[j] <= 0xbf && ldl_le_p(c + j + 1) == 30) {
+                kind = "mov-r32";
+            } else if (c[j] == 0xc7 && (c[j + 1] & 0xc0) == 0x40 && (c[j + 1] & 7) != 4 && ldl_le_p(c + j + 3) == 30) {
+                kind = "mov-[r+d8]";
+            } else if (c[j] == 0xc7 && c[j + 1] == 0x05 && ldl_le_p(c + j + 6) == 30) {
+                kind = "mov-[abs]";
+            } else if (c[j] == 0x83 && (c[j + 1] & 0x38) == 0x38 && (c[j + 1] & 0xc0) == 0xc0 && c[j + 2] == 0x1e) {
+                kind = "cmp-r32";
+            }
+            if (!kind) {
+                continue;
+            }
+            fprintf(f, "imm30 0x%08x %s ", gsec[i].va + j, kind);
+            for (uint32_t k = j - 24; k < j; k++) {
+                fprintf(f, "%02x", c[k]);
+            }
+            fprintf(f, "|");
+            for (uint32_t k = j; k < j + 24; k++) {
+                fprintf(f, "%02x", c[k]);
+            }
+            fprintf(f, "\n");
+            n++;
+        }
+    }
+}
+
 /* The section to the file (f may be NULL), the summary to the log; then
  * everything freed */
 void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
@@ -642,6 +690,7 @@ void xemu_lr_prof_guest_report(XemuLrProfLog log, FILE *f)
         g_array_free(a, TRUE);
         pg_dump_bink_calls(f);
         pg_dump_steps(f);
+        pg_dump_imm30(f);
         pg_dump_d3d(f);
     }
     g_hash_table_destroy(chains);

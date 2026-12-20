@@ -29,8 +29,10 @@ GAMES = {
 }
 MODS = ["60fps"]
 # Games whose 60 fps patch XboxGraphicalPatches already has (bundled, NNshi):
-# Halo, Halo 2, Otogi, Crimson Skies, Conker
-SKIP = {0x4D530004, 0x4D530064, 0x46530002, 0x4D530021, 0x4D530051}
+# Otogi, Crimson Skies, Conker. Halo's and Halo 2's are bundled from here too:
+# XboxGraphicalPatches' ones for them are poor (NNshi), and these interpolate
+# between the game's 30 ticks a second (the same mods ship in xbased).
+SKIP = {0x46530002, 0x4D530021, 0x4D530051}
 
 src = os.path.join(sys.argv[1], "mods")
 commit = sys.argv[2] if len(sys.argv) > 2 else "?"

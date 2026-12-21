@@ -657,6 +657,7 @@ const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from)
                     QTAILQ_EMPTY(&cpu->breakpoints) && s.cs_base == 0);
     if (s.cflags == cpu->tcg_cflags && QTAILQ_EMPTY(&cpu->breakpoints) &&
         s.cs_base == 0) {
+        xd_ret_miss(generation, s.pc, s.flags, !tb->xd_entry);
         if (tb->xd_entry) {
             xd_ret_cache_put(generation, s.pc, s.flags, tb);
         } else {

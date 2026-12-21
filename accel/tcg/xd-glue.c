@@ -114,6 +114,13 @@ static struct {
     uint64_t lookups, lookups_tcg, purges, nocache;
     uint64_t fp_blocks, fp_fills, fp_refused, fp_calls, bails, others;
     uint64_t forgets;
+    /* Why a computed jump asked the lookup (xd_ret_miss): its block's
+     * entry empty, there from an earlier generation, another block's, or
+     * the block's after all; no form of flags for it. And what forgot
+     * the whole table: a TLB page flush, a TCG block's invalidation (the
+     * rest are full flushes of the jump cache). */
+    uint64_t miss_empty, miss_old, miss_other, miss_match, miss_noform;
+    uint64_t purge_page, purge_tcg;
     /* x87 stack: loads with the register a push takes in use (the
      * recompiler does not check it, the host's x87 does), and stack faults
      * the host's x87 noted in blocks (overflows of them) */
@@ -896,6 +903,7 @@ void xd_ret_cache_purge_page(unsigned long long vaddr)
 
     if (vaddr > UINT32_MAX ||
         (xd_ret_pages[page >> 3] & (1u << (page & 7)))) {
+        xd_stats.purge_page++;
         xd_ret_cache_purge();
     }
 }
@@ -924,6 +932,35 @@ void xd_ret_cache_purge(void)
         for (i = 0; i < (size_t)2 << XD_RET_BITS; i++) {
             retro_atomic_store_relaxed_64(&XD_RET_T(2 * i), 0);
         }
+    }
+}
+
+/* Why the computed jump to pc asked the lookup, for the profile: what
+ * the table held where the block's entry goes (generation as read before
+ * the lookup; tcg: the block is the recompiler's, in the second half) */
+void xd_ret_miss(uint64_t generation, vaddr pc, uint32_t flags, bool tcg)
+{
+    int id = xd_ret_id(flags, false);
+    size_t i;
+    uint64_t key;
+
+    if (id < 0) {
+        xd_stats.miss_noform++;
+        return;
+    }
+    i = XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS);
+    if (tcg) {
+        i += (size_t)1 << XD_RET_BITS;
+    }
+    key = (uint64_t)retro_atomic_load_acquire_64(&XD_RET_T(2 * i));
+    if (!key) {
+        xd_stats.miss_empty++;
+    } else if ((uint32_t)key != (uint32_t)pc) {
+        xd_stats.miss_other++;
+    } else if (key == (pc | (generation + ((uint64_t)id << 56)))) {
+        xd_stats.miss_match++;
+    } else {
+        xd_stats.miss_old++;
     }
 }
 
@@ -1015,6 +1052,7 @@ void xd_tcg_cache_forget(const TranslationBlock *tb)
 {
     retro_atomic_thread_fence_seq_cst();
     if (__atomic_load_n(&tb->xd_ret, __ATOMIC_RELAXED) == 0xFE) {
+        xd_stats.purge_tcg++;
         xd_ret_cache_purge();
     }
 }
@@ -1395,6 +1433,16 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     " times one",
                     xd_stats.lookups, xd_stats.lookups_tcg, xd_stats.nocache,
                     xd_stats.purges, xd_stats.forgets);
+        xd_line(out, opaque, "CPU Core: Direct x86: computed jumps that asked: "
+                    "%" PRIu64 " found no entry, %" PRIu64 " an earlier "
+                    "generation's, %" PRIu64 " another block's, %" PRIu64
+                    " their own, %" PRIu64 " no form for the flags; all "
+                    "forgotten by %" PRIu64 " page flushes, %" PRIu64
+                    " recompiler blocks invalidated, %" PRIu64 " full flushes",
+                    xd_stats.miss_empty, xd_stats.miss_old, xd_stats.miss_other,
+                    xd_stats.miss_match, xd_stats.miss_noform,
+                    xd_stats.purge_page, xd_stats.purge_tcg,
+                    xd_stats.purges - xd_stats.purge_page - xd_stats.purge_tcg);
     }
 }
 

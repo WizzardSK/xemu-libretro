@@ -41,6 +41,8 @@ void xd_ret_cache_purge_page(unsigned long long vaddr);
 void xd_ret_cache_forget(const TranslationBlock *tb);
 void xd_tcg_cache_forget(const TranslationBlock *tb);
 uint64_t xd_ret_cache_generation(void);
+/* For the profile: why the computed jump to pc asked the lookup */
+void xd_ret_miss(uint64_t generation, vaddr pc, uint32_t flags, bool tcg);
 void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
                       const TranslationBlock *tb);
 void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,

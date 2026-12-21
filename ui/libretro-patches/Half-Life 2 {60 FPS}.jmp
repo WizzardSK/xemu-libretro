@@ -1,0 +1,8 @@
+system=Xbox
+game-title=Half Life 2 - Retail Build
+region=NTSC+JPN+PAL
+version=45410091 (version 00000001)
+notes=Vblank 1, written by Patch Debug
+#Vblank 1
+0x00618310: 83E507 -> 83E501
+0x00618328: 83E108 -> 83E100

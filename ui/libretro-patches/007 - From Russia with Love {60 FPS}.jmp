@@ -1,0 +1,7 @@
+system=Xbox
+game-title=FROM RUSSIA WITH LOVE (TM)
+region=NTSC
+version=45410079 (version 00000002)
+notes=Pass 2, written by Patch Debug
+#60 fps
+0x002247BC: 7612 -> EB12

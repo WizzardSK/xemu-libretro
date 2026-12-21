@@ -1,0 +1,10 @@
+system=Xbox
+game-title=MechAssault2
+region=NTSC+JPN+PAL
+version=4D53006B (version 00000006)
+notes=Vblank 1, written by Patch Debug
+#Vblank 1
+0x00415310: 83E507 -> 83E501
+0x00415328: 83E108 -> 83E100
+#FMV
+0x000B0719: 750E -> 9090

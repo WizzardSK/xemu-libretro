@@ -1,0 +1,10 @@
+system=Xbox
+game-title=MechAssault
+region=NTSC+PAL
+version=4D530017 (version 00000008)
+notes=Wait 1, written by Patch Debug
+#Vblank 1
+0x0028C6B3: 83E507 -> 83E501
+0x0028C6CC: 83E108 -> 83E100
+#FMV
+0x00224E0B: 750A -> 9090

@@ -35,6 +35,8 @@ void xd_chain(TranslationBlock *tb, int n, const TranslationBlock *next);
 void xd_ret_cache_purge(void);
 /* ... on a full flush of the TLB: unless its pages are mapped as they were */
 void xd_ret_cache_flush_all(CPUState *cpu);
+/* For the profile: a block invalidated, by what (tb-maint.c) */
+void xd_inval_note(int src, uint32_t page, bool direct);
 /* ... when the guest flushes the page at vaddr from its TLB: only if a
  * block of the table is (or ever was) at an address in it. The CPU
  * thread's. */

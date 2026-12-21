@@ -129,6 +129,8 @@ static struct {
      * every page it has blocks at being what it was; and stores into a
      * page of code (stepped by TCG), for xd_code_writers */
     uint64_t flush_kept, code_writes;
+    /* Blocks invalidated, by what (xd_inval_note), direct ones of them */
+    uint64_t inval[4], inval_direct[4];
     /* x87 stack: loads with the register a push takes in use (the
      * recompiler does not check it, the host's x87 does), and stack faults
      * the host's x87 noted in blocks (overflows of them) */
@@ -755,6 +757,30 @@ static void xd_fp_leave(CPUX86State *env)
 /* An instruction a block found it may not run when it came to it (the
  * guest's state is the CPU state's, EIP the instruction's): TCG runs it;
  * its blocks end before it once that has happened a few times. */
+/* The guest-physical pages whose blocks writes that are not the CPU's
+ * invalidate most, direct-mapped */
+#define XD_INVAL_PAGES 256
+static struct {
+    uint32_t page;
+    uint64_t count;
+} xd_inval_pages[XD_INVAL_PAGES];
+
+void xd_inval_note(int src, uint32_t page, bool direct)
+{
+    src &= 3;
+    xd_stats.inval[src]++;
+    xd_stats.inval_direct[src] += direct;
+    if (src == 1) {
+        unsigned int i = (page ^ (page >> 8)) & (XD_INVAL_PAGES - 1);
+
+        if (xd_inval_pages[i].page != page) {
+            xd_inval_pages[i].page = page;
+            xd_inval_pages[i].count = 0;
+        }
+        xd_inval_pages[i].count++;
+    }
+}
+
 /* Which instructions store into pages of code (KOTOR throws blocks away
  * all the time): direct-mapped counts by the store's EIP, the last
  * address each stored to; for the profile */
@@ -1580,6 +1606,38 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     xd_stats.flush_kept, xd_ret_nlist,
                     xd_ret_list_full ? ", too many to check" : "",
                     xd_stats.code_writes);
+        xd_line(out, opaque, "CPU Core: Direct x86: blocks invalidated (direct "
+                    "ones): %" PRIu64 " (%" PRIu64 ") by writes not the CPU's, "
+                    "%" PRIu64 " (%" PRIu64 ") by the CPU's stores, %" PRIu64
+                    " (%" PRIu64 ") given back, %" PRIu64 " (%" PRIu64
+                    ") otherwise",
+                    xd_stats.inval[1], xd_stats.inval_direct[1],
+                    xd_stats.inval[2], xd_stats.inval_direct[2],
+                    xd_stats.inval[3], xd_stats.inval_direct[3],
+                    xd_stats.inval[0], xd_stats.inval_direct[0]);
+        {
+            unsigned int i, k, best;
+            bool used[XD_INVAL_PAGES] = { false };
+
+            for (k = 0; k < 6; k++) {
+                best = XD_INVAL_PAGES;
+                for (i = 0; i < XD_INVAL_PAGES; i++) {
+                    if (!used[i] && xd_inval_pages[i].count &&
+                        (best == XD_INVAL_PAGES ||
+                         xd_inval_pages[i].count > xd_inval_pages[best].count)) {
+                        best = i;
+                    }
+                }
+                if (best == XD_INVAL_PAGES) {
+                    break;
+                }
+                used[best] = true;
+                xd_line(out, opaque, "CPU Core: Direct x86: blocks invalidated "
+                            "by writes not the CPU's at physical page 0x%05x000: "
+                            "%" PRIu64, xd_inval_pages[best].page,
+                            xd_inval_pages[best].count);
+            }
+        }
         {
             /* the stores' top instructions */
             unsigned int i, k, best;

@@ -939,6 +939,13 @@ static void tb_jmp_cache_inval_tb(TranslationBlock *tb)
  * In !user-mode, if @rm_from_page_list is set, call with the TB's pages'
  * locks held.
  */
+#if XD_AVAILABLE
+/* What invalidates blocks, for the profile (xd_inval_note): 0 anything
+ * else, 1 a write that is not the CPU's (DMA, a device), 2 a store of the
+ * CPU's, 3 the direct core giving a block back */
+static __thread int xd_inval_src;
+#endif
+
 static void do_tb_phys_invalidate_impl(TranslationBlock *tb,
                                       bool rm_from_page_list, bool reusable)
 {
@@ -954,6 +961,10 @@ static void do_tb_phys_invalidate_impl(TranslationBlock *tb,
     qatomic_set(&tb->cflags, tb->cflags | CF_INVALID);
     qemu_spin_unlock(&tb->jmp_lock);
 #if XD_AVAILABLE
+    if (xd_active) {
+        xd_inval_note(xd_inval_src, (uint32_t)(tb_page_addr0(tb) >> 12),
+                      tb->xd_entry != 0);
+    }
     if (tb->xd_entry) {
         xd_ret_cache_forget(tb);
     } else if (xd_active) {
@@ -1037,6 +1048,9 @@ void tb_phys_invalidate(TranslationBlock *tb, tb_page_addr_t page_addr)
  * among the invalidated ones. */
 void tb_phys_invalidate_recompile(TranslationBlock *tb)
 {
+#if XD_AVAILABLE
+    xd_inval_src = 3;
+#endif
     if (tb_page_addr0(tb) != -1) {
         tb_lock_pages(tb);
         do_tb_phys_invalidate_impl(tb, true, false);
@@ -1044,6 +1058,9 @@ void tb_phys_invalidate_recompile(TranslationBlock *tb)
     } else {
         do_tb_phys_invalidate_impl(tb, false, false);
     }
+#if XD_AVAILABLE
+    xd_inval_src = 0;
+#endif
 }
 
 /*
@@ -1256,6 +1273,9 @@ void tb_invalidate_phys_range(CPUState *cpu, tb_page_addr_t start,
     struct page_collection *pages;
     tb_page_addr_t index, index_last;
 
+#if XD_AVAILABLE
+    xd_inval_src = cpu ? 2 : 1;
+#endif
     pages = page_collection_lock(start, last);
 
     index_last = last >> TARGET_PAGE_BITS;
@@ -1274,6 +1294,9 @@ void tb_invalidate_phys_range(CPUState *cpu, tb_page_addr_t start,
                                               page_start, page_last, 0);
     }
     page_collection_unlock(pages);
+#if XD_AVAILABLE
+    xd_inval_src = 0;
+#endif
 }
 
 /*
@@ -1290,9 +1313,15 @@ void tb_invalidate_phys_range_fast(CPUState *cpu, ram_addr_t start,
         ram_addr_t last = start + len - 1;
         struct page_collection *pages = page_collection_lock(start, last);
 
+#if XD_AVAILABLE
+        xd_inval_src = 2;
+#endif
         tb_invalidate_phys_page_range__locked(cpu, pages, p,
                                               start, last, ra);
         page_collection_unlock(pages);
+#if XD_AVAILABLE
+        xd_inval_src = 0;
+#endif
     }
 }
 

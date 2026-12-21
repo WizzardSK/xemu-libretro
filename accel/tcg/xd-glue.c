@@ -755,6 +755,28 @@ static void xd_fp_leave(CPUX86State *env)
 /* An instruction a block found it may not run when it came to it (the
  * guest's state is the CPU state's, EIP the instruction's): TCG runs it;
  * its blocks end before it once that has happened a few times. */
+/* Which instructions store into pages of code (KOTOR throws blocks away
+ * all the time): direct-mapped counts by the store's EIP, the last
+ * address each stored to; for the profile */
+#define XD_CODE_WRITERS 512
+static struct {
+    uint32_t eip, addr;
+    uint64_t count;
+} xd_code_writers[XD_CODE_WRITERS];
+static int64_t xd_code_write_addr = -1;
+
+static void xd_code_writer(uint32_t eip, uint32_t addr)
+{
+    unsigned int i = (eip ^ (eip >> 9)) & (XD_CODE_WRITERS - 1);
+
+    if (xd_code_writers[i].eip != eip) {
+        xd_code_writers[i].eip = eip;
+        xd_code_writers[i].count = 0;
+    }
+    xd_code_writers[i].count++;
+    xd_code_writers[i].addr = addr;
+}
+
 static void xd_bail(CPUX86State *env, TranslationBlock *tb) G_NORETURN;
 
 static void xd_bail(CPUX86State *env, TranslationBlock *tb)
@@ -820,28 +842,6 @@ static void xd_step_tcg(CPUX86State *env, bool always)
     }
     cs->cflags_next_tb = (curr_cflags(cs) & ~CF_COUNT_MASK) | CF_XD_OFF | 1;
     cpu_loop_exit(cs);
-}
-
-/* Which instructions store into pages of code (KOTOR throws blocks away
- * all the time): direct-mapped counts by the store's EIP, the last
- * address each stored to; for the profile */
-#define XD_CODE_WRITERS 512
-static struct {
-    uint32_t eip, addr;
-    uint64_t count;
-} xd_code_writers[XD_CODE_WRITERS];
-static int64_t xd_code_write_addr = -1;
-
-static void xd_code_writer(uint32_t eip, uint32_t addr)
-{
-    unsigned int i = (eip ^ (eip >> 9)) & (XD_CODE_WRITERS - 1);
-
-    if (xd_code_writers[i].eip != eip) {
-        xd_code_writers[i].eip = eip;
-        xd_code_writers[i].count = 0;
-    }
-    xd_code_writers[i].count++;
-    xd_code_writers[i].addr = addr;
 }
 
 /* A fault of a direct block on the mirror (the stub calls it with the

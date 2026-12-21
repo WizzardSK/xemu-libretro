@@ -791,7 +791,7 @@ static struct {
 } xd_code_writers[XD_CODE_WRITERS];
 static int64_t xd_code_write_addr = -1;
 
-static void xd_code_writer(uint32_t eip, uint32_t addr)
+void xd_code_writer(uint32_t eip, uint32_t addr)
 {
     unsigned int i = (eip ^ (eip >> 9)) & (XD_CODE_WRITERS - 1);
 
@@ -1657,7 +1657,7 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                 }
                 used[best] = true;
                 xd_line(out, opaque, "CPU Core: Direct x86: store into code "
-                            "0x%08x x%" PRIu64 ", last to 0x%08x",
+                            "by 0x%08x x%" PRIu64 ", last to 0x%08x",
                             xd_code_writers[best].eip,
                             xd_code_writers[best].count,
                             xd_code_writers[best].addr);

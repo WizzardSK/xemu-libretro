@@ -1315,6 +1315,14 @@ void tb_invalidate_phys_range_fast(CPUState *cpu, ram_addr_t start,
 
 #if XD_AVAILABLE
         xd_inval_src = 2;
+        if (xd_active && ra) {
+            /* the recompiler's block that stored (its start) */
+            TranslationBlock *w = tcg_tb_lookup(ra);
+
+            if (w && !(tb_cflags(w) & CF_PCREL)) {
+                xd_code_writer((uint32_t)w->pc, (uint32_t)start);
+            }
+        }
 #endif
         tb_invalidate_phys_page_range__locked(cpu, pages, p,
                                               start, last, ra);

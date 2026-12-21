@@ -37,6 +37,9 @@ void xd_ret_cache_purge(void);
 void xd_ret_cache_flush_all(CPUState *cpu);
 /* For the profile: a block invalidated, by what (tb-maint.c) */
 void xd_inval_note(int src, uint32_t page, bool direct);
+/* ... and who stored into code: the instruction (a direct block's store)
+ * or the recompiler's block (its start), and where */
+void xd_code_writer(uint32_t eip, uint32_t addr);
 /* ... when the guest flushes the page at vaddr from its TLB: only if a
  * block of the table is (or ever was) at an address in it. The CPU
  * thread's. */

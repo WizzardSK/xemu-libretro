@@ -2064,6 +2064,23 @@ static int e_leave_r10(XDEmit *e)
     e8(e, 0x61);
     e8(e, 0x08);
     e->p[miss] = (unsigned char)(e->n - miss - 1);
+    /* the other way: xor r9, 16; cmp [r9], r11; jne miss */
+    e8(e, 0x49);
+    e8(e, 0x83);
+    e8(e, 0xF1);
+    e8(e, 0x10);
+    e8(e, 0x4D);
+    e8(e, 0x39);
+    e8(e, 0x19);
+    e8(e, 0x75);
+    miss = e->n;
+    e8(e, 0);
+    e_flags_restore(e);
+    e8(e, 0x41);
+    e8(e, 0xFF);
+    e8(e, 0x61);
+    e8(e, 0x08);
+    e->p[miss] = (unsigned char)(e->n - miss - 1);
     e_flags_restore(e);
 ask:
     e_env_store(e, H_R10, e->cfg->off_eip);
@@ -2100,6 +2117,17 @@ ask:
         e8(e, 0x49);
         e8(e, 0x09);
         e8(e, 0xC3);
+        /* cmp [r9], r11; je found; xor r9, 16 (the other way);
+         * cmp [r9], r11; jne miss */
+        e8(e, 0x4D);
+        e8(e, 0x39);
+        e8(e, 0x19);
+        e8(e, 0x74);
+        e8(e, 0x09);
+        e8(e, 0x49);
+        e8(e, 0x83);
+        e8(e, 0xF1);
+        e8(e, 0x10);
         e8(e, 0x4D);
         e8(e, 0x39);
         e8(e, 0x19);

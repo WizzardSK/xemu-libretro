@@ -97,7 +97,11 @@ static uint32_t xd_mxcsr_mask;
  * forgets every entry, from any thread. */
 #define XD_RET_BITS 16
 #define XD_RET_IDS 64
-static retro_atomic_64_t xd_ret_cache[XD_RET_IDS + (4 << XD_RET_BITS)];
+/* Two ways: an address's entry is at its index or at the index's pair
+ * (index ^ 1), which the generated code finds by flipping bit 4 of the
+ * entry's address - so the table is aligned to a pair. */
+static retro_atomic_64_t xd_ret_cache[XD_RET_IDS + (4 << XD_RET_BITS)]
+    QEMU_ALIGNED(64);
 /* The guest pages a block of the table was ever at, a bit each: a page
  * the guest flushes from its TLB (it does that to pages of data, a few
  * times a frame) takes the table's blocks with it only when it has some.
@@ -953,6 +957,14 @@ void xd_ret_miss(uint64_t generation, vaddr pc, uint32_t flags, bool tcg)
         i += (size_t)1 << XD_RET_BITS;
     }
     key = (uint64_t)retro_atomic_load_acquire_64(&XD_RET_T(2 * i));
+    if ((uint32_t)key != (uint32_t)pc) {
+        uint64_t key2 = (uint64_t)retro_atomic_load_acquire_64(
+                            &XD_RET_T(2 * (i ^ 1)));
+
+        if ((uint32_t)key2 == (uint32_t)pc || !key) {
+            key = key2 ? key2 : key;
+        }
+    }
     if (!key) {
         xd_stats.miss_empty++;
     } else if ((uint32_t)key != (uint32_t)pc) {
@@ -962,6 +974,26 @@ void xd_ret_miss(uint64_t generation, vaddr pc, uint32_t flags, bool tcg)
     } else {
         xd_stats.miss_old++;
     }
+}
+
+/* Of the two ways for pc at index i (of a half), the one to fill: the one
+ * pc already has, else one whose entry is from an earlier generation or
+ * empty, else the second (the first keeps the address that came first) */
+static size_t xd_ret_way(size_t i, uint32_t pc, uint64_t key_hi)
+{
+    uint64_t k0 = (uint64_t)retro_atomic_load_acquire_64(&XD_RET_T(2 * i));
+    uint64_t k1 = (uint64_t)retro_atomic_load_acquire_64(&XD_RET_T(2 * (i ^ 1)));
+
+    if ((uint32_t)k0 == pc && (k0 >> 32) == (key_hi >> 32)) {
+        return i;
+    }
+    if ((uint32_t)k1 == pc && (k1 >> 32) == (key_hi >> 32)) {
+        return i ^ 1;
+    }
+    if (!k0 || (k0 >> 32) != (key_hi >> 32)) {
+        return i;
+    }
+    return i ^ 1;
 }
 
 uint64_t xd_ret_cache_generation(void)
@@ -980,7 +1012,9 @@ void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     }
     /* the code first: a key that matches has its code */
     xd_ret_page_mark(pc);
-    e = &XD_RET_T(2 * XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS));
+    e = &XD_RET_T(2 * xd_ret_way(XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS),
+                                 (uint32_t)pc,
+                                 generation + ((uint64_t)id << 56)));
     retro_atomic_store_relaxed_64(&e[0], 0);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)((uintptr_t)tb->tc.ptr +
                                                    tb->xd_entry));
@@ -1005,16 +1039,19 @@ void xd_ret_cache_forget(const TranslationBlock *tb)
 {
     uint32_t pc = xd_block_pc(tb);
     retro_atomic_64_t *e;
+    size_t way;
 
     if (tb->xd_ret >= XD_RET_IDS) {
         return;
     }
-    e = &XD_RET_T(2 * XD_RET_INDEX(pc, tb->xd_ret, XD_RET_BITS));
     retro_atomic_thread_fence_seq_cst();
-    if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) ==
-        (uint64_t)((uintptr_t)tb->tc.ptr + tb->xd_entry)) {
-        retro_atomic_store_relaxed_64(&e[0], 0);
-        xd_stats.forgets++;
+    for (way = 0; way < 2; way++) {
+        e = &XD_RET_T(2 * (XD_RET_INDEX(pc, tb->xd_ret, XD_RET_BITS) ^ way));
+        if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) ==
+            (uint64_t)((uintptr_t)tb->tc.ptr + tb->xd_entry)) {
+            retro_atomic_store_relaxed_64(&e[0], 0);
+            xd_stats.forgets++;
+        }
     }
 }
 
@@ -1033,8 +1070,10 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     xd_ret_page_mark(pc);
     /* Sticky through retained-TB recycling; only fresh TB init resets it. */
     __atomic_store_n(&tb->xd_ret, (uint8_t)0xFE, __ATOMIC_RELAXED);
-    e = &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) +
-                       XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS)));
+    e = &XD_RET_T(2 * xd_ret_way(((size_t)1 << XD_RET_BITS) +
+                                 XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS),
+                                 (uint32_t)pc,
+                                 generation + ((uint64_t)id << 56)));
     retro_atomic_store_relaxed_64(&e[0], 0);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)(uintptr_t)tb->tc.ptr);
     retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +

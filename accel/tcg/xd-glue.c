@@ -125,6 +125,10 @@ static struct {
      * rest are full flushes of the jump cache). */
     uint64_t miss_empty, miss_old, miss_other, miss_match, miss_noform;
     uint64_t purge_page, purge_tcg;
+    /* Full flushes of the jump cache that left the table, the mapping of
+     * every page it has blocks at being what it was; and stores into a
+     * page of code (stepped by TCG), for xd_code_writers */
+    uint64_t flush_kept, code_writes;
     /* x87 stack: loads with the register a push takes in use (the
      * recompiler does not check it, the host's x87 does), and stack faults
      * the host's x87 noted in blocks (overflows of them) */
@@ -804,6 +808,10 @@ static void xd_step_tcg(CPUX86State *env, bool always)
     env->cc_src = f->rflags & (CC_O | CC_S | CC_Z | CC_A | CC_P | CC_C);
     env->cc_op = CC_OP_EFLAGS;
     xd_stats.steps++;
+    if (xd_code_write_addr >= 0) {
+        xd_code_writer((uint32_t)env->eip, (uint32_t)xd_code_write_addr);
+        xd_code_write_addr = -1;
+    }
     if (xd_site_hit(env->eip, always ? XD_SITE_IO : XD_SITE_FAULT)) {
         /* Its blocks end before it from now on. This one is not kept to
          * be found again by its bytes (tb-maint.c): it would come back
@@ -812,6 +820,28 @@ static void xd_step_tcg(CPUX86State *env, bool always)
     }
     cs->cflags_next_tb = (curr_cflags(cs) & ~CF_COUNT_MASK) | CF_XD_OFF | 1;
     cpu_loop_exit(cs);
+}
+
+/* Which instructions store into pages of code (KOTOR throws blocks away
+ * all the time): direct-mapped counts by the store's EIP, the last
+ * address each stored to; for the profile */
+#define XD_CODE_WRITERS 512
+static struct {
+    uint32_t eip, addr;
+    uint64_t count;
+} xd_code_writers[XD_CODE_WRITERS];
+static int64_t xd_code_write_addr = -1;
+
+static void xd_code_writer(uint32_t eip, uint32_t addr)
+{
+    unsigned int i = (eip ^ (eip >> 9)) & (XD_CODE_WRITERS - 1);
+
+    if (xd_code_writers[i].eip != eip) {
+        xd_code_writers[i].eip = eip;
+        xd_code_writers[i].count = 0;
+    }
+    xd_code_writers[i].count++;
+    xd_code_writers[i].addr = addr;
 }
 
 /* A fault of a direct block on the mirror (the stub calls it with the
@@ -850,6 +880,11 @@ static void xd_fault_enter(CPUX86State *env)
          * it, and no different from any other page */
         xd_stats.dirtied++;
         flags = 0;
+    } else if (f->write && (flags & TLB_NOTDIRTY)) {
+        /* a store into a page of code: TCG runs it, and what it stores
+         * over goes */
+        xd_stats.code_writes++;
+        xd_code_write_addr = guest;
     }
     if (flags == 0 && host) {
         if (!xd_pt_note(env, (uint32_t)guest, host)) {
@@ -894,11 +929,67 @@ static int xd_ret_id(uint32_t flags, bool make)
     return xd_ret_ids++;
 }
 
+/* The guest-physical page (+1) each page of xd_ret_pages was at when a
+ * block there went into the table, and those pages in a list: a full
+ * flush of the TLB leaves the table when every one of them is still
+ * where it was (a game flushes the whole TLB many times a second, and
+ * hardly ever moves its code). The CPU thread's. */
+#define XD_RET_CHECK_MAX 8192
+static uint32_t xd_ret_phys[1 << 20];
+/* ... as of which forgetting of the table (a page is looked up again
+ * after one, not at every entry made) */
+static uint16_t xd_ret_phys_epoch[1 << 20];
+static uint16_t xd_ret_epoch;
+static uint32_t xd_ret_list[XD_RET_CHECK_MAX];
+static unsigned int xd_ret_nlist;
+static bool xd_ret_list_full;
+
 static void xd_ret_page_mark(vaddr pc)
 {
     uint32_t page = (uint32_t)pc >> 12;
+    hwaddr phys;
 
+    if (!(xd_ret_pages[page >> 3] & (1u << (page & 7)))) {
+        if (xd_ret_nlist < XD_RET_CHECK_MAX) {
+            xd_ret_list[xd_ret_nlist++] = page;
+        } else {
+            xd_ret_list_full = true;
+        }
+    }
     xd_ret_pages[page >> 3] |= 1u << (page & 7);
+    if (xd_ret_phys[page] && xd_ret_phys_epoch[page] == xd_ret_epoch) {
+        return;
+    }
+    phys = current_cpu ? cpu_get_phys_page_debug(current_cpu,
+                                                 (vaddr)page << 12)
+                       : (hwaddr)-1;
+    xd_ret_phys[page] = phys == (hwaddr)-1 ? 0 : (uint32_t)(phys >> 12) + 1;
+    xd_ret_phys_epoch[page] = xd_ret_epoch;
+}
+
+/* A full flush of the TLB (the jump cache's, tcg_flush_jmp_cache): the
+ * table is forgotten unless every page it has blocks at is mapped where
+ * it was */
+void xd_ret_cache_flush_all(CPUState *cpu)
+{
+    unsigned int i;
+
+    if (!xd_ret_list_full && cpu) {
+        for (i = 0; i < xd_ret_nlist; i++) {
+            uint32_t page = xd_ret_list[i];
+            hwaddr phys = cpu_get_phys_page_debug(cpu, (vaddr)page << 12);
+
+            if (phys == (hwaddr)-1 ||
+                (uint32_t)(phys >> 12) + 1 != xd_ret_phys[page]) {
+                break;
+            }
+        }
+        if (i == xd_ret_nlist) {
+            xd_stats.flush_kept++;
+            return;
+        }
+    }
+    xd_ret_cache_purge();
 }
 
 void xd_ret_cache_purge_page(unsigned long long vaddr)
@@ -918,6 +1009,7 @@ void xd_ret_cache_purge(void)
     bool wrapped = false;
 
     xd_stats.purges++;
+    xd_ret_epoch++;
     for (id = 0; id < XD_RET_IDS; id++) {
         uint64_t was = (uint64_t)retro_atomic_fetch_add_64(
                            &XD_RET_W(id), (int64_t)1 << 32);
@@ -1482,6 +1574,37 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     xd_stats.miss_match, xd_stats.miss_noform,
                     xd_stats.purge_page, xd_stats.purge_tcg,
                     xd_stats.purges - xd_stats.purge_page - xd_stats.purge_tcg);
+        xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " full TLB flushes "
+                    "left the computed jumps' table (its %u pages mapped as "
+                    "they were%s); %" PRIu64 " stores into pages of code",
+                    xd_stats.flush_kept, xd_ret_nlist,
+                    xd_ret_list_full ? ", too many to check" : "",
+                    xd_stats.code_writes);
+        {
+            /* the stores' top instructions */
+            unsigned int i, k, best;
+            bool used[XD_CODE_WRITERS] = { false };
+
+            for (k = 0; k < 10; k++) {
+                best = XD_CODE_WRITERS;
+                for (i = 0; i < XD_CODE_WRITERS; i++) {
+                    if (!used[i] && xd_code_writers[i].count &&
+                        (best == XD_CODE_WRITERS ||
+                         xd_code_writers[i].count > xd_code_writers[best].count)) {
+                        best = i;
+                    }
+                }
+                if (best == XD_CODE_WRITERS) {
+                    break;
+                }
+                used[best] = true;
+                xd_line(out, opaque, "CPU Core: Direct x86: store into code "
+                            "0x%08x x%" PRIu64 ", last to 0x%08x",
+                            xd_code_writers[best].eip,
+                            xd_code_writers[best].count,
+                            xd_code_writers[best].addr);
+            }
+        }
     }
 }
 

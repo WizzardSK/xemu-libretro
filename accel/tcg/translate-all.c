@@ -857,7 +857,7 @@ void tcg_flush_jmp_cache(CPUState *cpu)
 
 #if XD_AVAILABLE
     if (xd_active) {
-        xd_ret_cache_purge();
+        xd_ret_cache_flush_all(cpu);
     }
 #endif
 

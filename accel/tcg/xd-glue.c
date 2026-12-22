@@ -132,6 +132,10 @@ static struct {
      * every page it has blocks at being what it was; and stores into a
      * page of code (stepped by TCG), for xd_code_writers */
     uint64_t flush_kept, code_writes;
+    /* Blocks asked for that may have no floating-point instructions, by
+     * why (xd_block_prepare), and the control words of the last one */
+    uint64_t nofp_flags, nofp_x87, nofp_pending, nofp_sse, nofp_other, fp_ok;
+    uint32_t nofp_fpuc, nofp_fpus, nofp_mxcsr;
     /* Blocks invalidated, by what (xd_inval_note), direct ones of them;
      * 4-8 split the CPU's stores by where they came from (xd_code_store) */
     uint64_t inval[9], inval_direct[9];
@@ -1533,6 +1537,24 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
         (cpu_env(cpu)->features[FEAT_1_EDX] & xd_fp_cpuid) == xd_fp_cpuid &&
         xd_fp_allowed(cpu_env(cpu))) {
         b->fp = XD_FP_X87 | (flags & HF_OSFXSR_MASK ? XD_FP_SSE : 0);
+        xd_stats.fp_ok++;
+    } else {
+        CPUX86State *env = cpu_env(cpu);
+
+        if (flags & (HF_EM_MASK | HF_TS_MASK)) {
+            xd_stats.nofp_flags++;
+        } else if ((env->fpuc & XD_FCW_MASKS) != XD_FCW_MASKS) {
+            xd_stats.nofp_x87++;
+        } else if (env->fpus & 0x80) {
+            xd_stats.nofp_pending++;
+        } else if ((env->mxcsr & XD_MXCSR_MASKS) != XD_MXCSR_MASKS) {
+            xd_stats.nofp_sse++;
+        } else {
+            xd_stats.nofp_other++;
+        }
+        xd_stats.nofp_fpuc = env->fpuc;
+        xd_stats.nofp_fpus = env->fpus;
+        xd_stats.nofp_mxcsr = env->mxcsr;
     }
     return true;
 }
@@ -1617,6 +1639,16 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     xd_stats.fp_blocks, xd_stats.fp_fills,
                     xd_stats.fp_refused, xd_stats.fp_calls, xd_stats.bails,
                     xd_stats.others);
+        xd_line(out, opaque, "CPU Core: Direct x86: floating point allowed in "
+                    "%" PRIu64 " blocks asked for; not in %" PRIu64
+                    " for CR0 (EM, TS), %" PRIu64 " for an x87 exception "
+                    "unmasked, %" PRIu64 " for one pending, %" PRIu64
+                    " for an SSE exception unmasked, %" PRIu64 " otherwise; "
+                    "the last with FCW 0x%04x, FSW 0x%04x, MXCSR 0x%08x",
+                    xd_stats.fp_ok, xd_stats.nofp_flags, xd_stats.nofp_x87,
+                    xd_stats.nofp_pending, xd_stats.nofp_sse,
+                    xd_stats.nofp_other, xd_stats.nofp_fpuc,
+                    xd_stats.nofp_fpus, xd_stats.nofp_mxcsr);
         xd_line(out, opaque, "CPU Core: Direct x86: x87 stack: loaded %" PRIu64
                     " times with the register a push takes in use; %" PRIu64
                     " stack faults in blocks, %" PRIu64 " of them overflows",

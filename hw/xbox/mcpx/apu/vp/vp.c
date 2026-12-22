@@ -1941,6 +1941,8 @@ static void *voice_worker_thread(void *arg)
                                         &vwd->work_pending, &vwd->lock);
     } while (!vwd->workers_should_exit);
 
+    /* the next worker needs it to leave its wait and end */
+    qemu_mutex_unlock(&vwd->lock);
     rcu_unregister_thread();
     return NULL;
 }

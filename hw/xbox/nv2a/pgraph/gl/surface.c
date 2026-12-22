@@ -774,6 +774,13 @@ static void surface_access_callback(void *opaque, MemoryRegion *mr, hwaddr addr,
     nv2a_pgraph_lock_ext(d);
 
     PGRAPHGLState *r = d->pgraph.gl_renderer_state;
+    if (!r) {
+        /* The renderer is gone (a switch, the content's end) and its callbacks
+         * with it, but the vCPU has yet to take them off its list: device DMA
+         * still comes here. */
+        qemu_mutex_unlock(&d->pgraph.lock);
+        return;
+    }
     bool wait_for_downloads = false;
 
     SurfaceBinding *surface;

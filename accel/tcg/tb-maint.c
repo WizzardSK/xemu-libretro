@@ -942,7 +942,8 @@ static void tb_jmp_cache_inval_tb(TranslationBlock *tb)
 #if XD_AVAILABLE
 /* What invalidates blocks, for the profile (xd_inval_note): 0 anything
  * else, 1 a write that is not the CPU's (DMA, a device), 2 a store of the
- * CPU's, 3 the direct core giving a block back */
+ * CPU's, 3 the direct core giving a block back, 4-8 a store of the CPU's
+ * by where it came from (xd_code_store) */
 static __thread int xd_inval_src;
 #endif
 
@@ -1253,6 +1254,10 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
     }
 
     if (unlikely(current_tb_modified)) {
+#if XD_AVAILABLE
+        /* the caller's reset of it is jumped over */
+        xd_inval_src = 0;
+#endif
         page_collection_unlock(pages);
         /* Force execution of one insn next time.  */
         cpu->cflags_next_tb = 1 | CF_NOIRQ | curr_cflags(cpu);
@@ -1314,15 +1319,8 @@ void tb_invalidate_phys_range_fast(CPUState *cpu, ram_addr_t start,
         struct page_collection *pages = page_collection_lock(start, last);
 
 #if XD_AVAILABLE
-        xd_inval_src = 2;
-        if (xd_active && ra) {
-            /* the recompiler's block that stored (its start) */
-            TranslationBlock *w = tcg_tb_lookup(ra);
-
-            if (w && !(tb_cflags(w) & CF_PCREL)) {
-                xd_code_writer((uint32_t)w->pc, (uint32_t)start);
-            }
-        }
+        /* the code that stored, for the profile (4 + where it came from) */
+        xd_inval_src = xd_active ? 4 + xd_code_store((uint32_t)start, ra) : 2;
 #endif
         tb_invalidate_phys_page_range__locked(cpu, pages, p,
                                               start, last, ra);

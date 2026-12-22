@@ -129,8 +129,11 @@ static struct {
      * every page it has blocks at being what it was; and stores into a
      * page of code (stepped by TCG), for xd_code_writers */
     uint64_t flush_kept, code_writes;
-    /* Blocks invalidated, by what (xd_inval_note), direct ones of them */
-    uint64_t inval[4], inval_direct[4];
+    /* Blocks invalidated, by what (xd_inval_note), direct ones of them;
+     * 4-8 split the CPU's stores by where they came from (xd_code_store) */
+    uint64_t inval[9], inval_direct[9];
+    /* Calls of xd_code_store, by where the store came from */
+    uint64_t store_from[5];
     /* x87 stack: loads with the register a push takes in use (the
      * recompiler does not check it, the host's x87 does), and stack faults
      * the host's x87 noted in blocks (overflows of them) */
@@ -758,26 +761,29 @@ static void xd_fp_leave(CPUX86State *env)
  * guest's state is the CPU state's, EIP the instruction's): TCG runs it;
  * its blocks end before it once that has happened a few times. */
 /* The guest-physical pages whose blocks writes that are not the CPU's
- * invalidate most, direct-mapped */
+ * ([0]) and the CPU's stores ([1]) invalidate most, direct-mapped */
 #define XD_INVAL_PAGES 256
 static struct {
     uint32_t page;
     uint64_t count;
-} xd_inval_pages[XD_INVAL_PAGES];
+} xd_inval_pages[2][XD_INVAL_PAGES];
 
 void xd_inval_note(int src, uint32_t page, bool direct)
 {
-    src &= 3;
+    if (src < 0 || src > 8) {
+        src = 0;
+    }
     xd_stats.inval[src]++;
     xd_stats.inval_direct[src] += direct;
-    if (src == 1) {
+    if (src == 1 || src >= 4) {
+        int w = src != 1;
         unsigned int i = (page ^ (page >> 8)) & (XD_INVAL_PAGES - 1);
 
-        if (xd_inval_pages[i].page != page) {
-            xd_inval_pages[i].page = page;
-            xd_inval_pages[i].count = 0;
+        if (xd_inval_pages[w][i].page != page) {
+            xd_inval_pages[w][i].page = page;
+            xd_inval_pages[w][i].count = 0;
         }
-        xd_inval_pages[i].count++;
+        xd_inval_pages[w][i].count++;
     }
 }
 
@@ -801,6 +807,33 @@ void xd_code_writer(uint32_t eip, uint32_t addr)
     }
     xd_code_writers[i].count++;
     xd_code_writers[i].addr = addr;
+}
+
+/* A store of the CPU's into a page of code (notdirty_write), ra the host
+ * address it came from: which code made it. Returns where it came from:
+ * 0 a recompiler block, 1 a direct block, 2 no return address (the page
+ * walker's probe, a helper without one), 3 a PC-relative block, 4 code
+ * that is not a block's. The EIP noted for 2 and 4 is the CPU state's. */
+int xd_code_store(uint32_t addr, uintptr_t ra)
+{
+    TranslationBlock *w = ra ? tcg_tb_lookup(ra) : NULL;
+    uint32_t eip;
+    int from;
+
+    if (w && !(tb_cflags(w) & CF_PCREL)) {
+        from = w->xd_entry ? 1 : 0;
+        eip = (uint32_t)w->pc;
+    } else {
+        from = !ra ? 2 : w ? 3 : 4;
+        eip = current_cpu ? (uint32_t)cpu_env(current_cpu)->eip : 0;
+    }
+    xd_stats.store_from[from]++;
+    if (from != 1) {
+        /* tagged in the top bits' place the guest's code never is at */
+        xd_code_writer(from == 0 ? eip : (eip & 0x0fffffff) |
+                       (uint32_t)(from + 0xc) << 28, addr);
+    }
+    return from;
 }
 
 static void xd_bail(CPUX86State *env, TranslationBlock *tb) G_NORETURN;
@@ -1612,19 +1645,36 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     " (%" PRIu64 ") given back, %" PRIu64 " (%" PRIu64
                     ") otherwise",
                     xd_stats.inval[1], xd_stats.inval_direct[1],
-                    xd_stats.inval[2], xd_stats.inval_direct[2],
+                    xd_stats.inval[2] + xd_stats.inval[4] + xd_stats.inval[5] +
+                    xd_stats.inval[6] + xd_stats.inval[7] + xd_stats.inval[8],
+                    xd_stats.inval_direct[2] + xd_stats.inval_direct[4] +
+                    xd_stats.inval_direct[5] + xd_stats.inval_direct[6] +
+                    xd_stats.inval_direct[7] + xd_stats.inval_direct[8],
                     xd_stats.inval[3], xd_stats.inval_direct[3],
                     xd_stats.inval[0], xd_stats.inval_direct[0]);
-        {
+        xd_line(out, opaque, "CPU Core: Direct x86: the CPU's stores into code "
+                    "(blocks invalidated, direct ones) from recompiler blocks "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), direct blocks "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), no return address "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), PC-relative blocks "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), code not a block's "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 ")",
+                    xd_stats.store_from[0], xd_stats.inval[4], xd_stats.inval_direct[4],
+                    xd_stats.store_from[1], xd_stats.inval[5], xd_stats.inval_direct[5],
+                    xd_stats.store_from[2], xd_stats.inval[6], xd_stats.inval_direct[6],
+                    xd_stats.store_from[3], xd_stats.inval[7], xd_stats.inval_direct[7],
+                    xd_stats.store_from[4], xd_stats.inval[8], xd_stats.inval_direct[8]);
+        for (int w = 0; w < 2; w++) {
             unsigned int i, k, best;
             bool used[XD_INVAL_PAGES] = { false };
 
             for (k = 0; k < 6; k++) {
                 best = XD_INVAL_PAGES;
                 for (i = 0; i < XD_INVAL_PAGES; i++) {
-                    if (!used[i] && xd_inval_pages[i].count &&
+                    if (!used[i] && xd_inval_pages[w][i].count &&
                         (best == XD_INVAL_PAGES ||
-                         xd_inval_pages[i].count > xd_inval_pages[best].count)) {
+                         xd_inval_pages[w][i].count >
+                         xd_inval_pages[w][best].count)) {
                         best = i;
                     }
                 }
@@ -1633,9 +1683,10 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                 }
                 used[best] = true;
                 xd_line(out, opaque, "CPU Core: Direct x86: blocks invalidated "
-                            "by writes not the CPU's at physical page 0x%05x000: "
-                            "%" PRIu64, xd_inval_pages[best].page,
-                            xd_inval_pages[best].count);
+                            "by %s at physical page 0x%05x000: %" PRIu64,
+                            w ? "the CPU's stores" : "writes not the CPU's",
+                            xd_inval_pages[w][best].page,
+                            xd_inval_pages[w][best].count);
             }
         }
         {
@@ -1656,6 +1707,9 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     break;
                 }
                 used[best] = true;
+                /* xd_code_store's tags: 0xe the CPU state's EIP for a
+                 * store with no return address, 0xf for one from code
+                 * that is not a block's, 0xd a PC-relative block's */
                 xd_line(out, opaque, "CPU Core: Direct x86: store into code "
                             "by 0x%08x x%" PRIu64 ", last to 0x%08x",
                             xd_code_writers[best].eip,

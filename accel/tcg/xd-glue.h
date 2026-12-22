@@ -44,6 +44,9 @@ int xd_code_store(uint32_t addr, uintptr_t ra);
 /* A profile runs (xd_stats_begin to xd_stats_lines): where the stores
  * into code come from is looked up. */
 extern bool xd_stats_on;
+/* Stores beside the blocks of a precise page, and pages that became one
+ * (tb-maint.c) */
+extern uint64_t xd_stores_beside, xd_pages_precise;
 /* ... when the guest flushes the page at vaddr from its TLB: only if a
  * block of the table is (or ever was) at an address in it. The CPU
  * thread's. */

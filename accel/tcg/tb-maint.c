@@ -200,19 +200,38 @@ struct PageDesc {
     /* list of TBs intersecting this ram page */
     uintptr_t first_tb;
 #ifdef XBOX
-    /* writes that took the page's blocks without touching any of them,
-     * up to PAGE_DATA_WRITES (tb_invalidate_phys_page_range__locked) */
-    uint8_t data_writes;
+    /* the 64-byte lines the page's blocks lie in, a bit each: never too
+     * few (a block that goes leaves its bits until the page is empty) */
+    uint64_t code_lines;
+    /* writes beside the blocks that took them all: since when (us), how
+     * many; and, once the page is precise, writes that took none */
+    int64_t whole_since;
+    uint32_t whole, beside;
+    bool precise;
 #endif
 };
 
 #ifdef XBOX
 /* A write into a page of code takes all of the page's blocks, so that the
- * page is writable at full speed again. A page that holds code and data
- * the game keeps writing (KOTOR's matrix code) has its blocks thrown away
- * and translated again each time, though: after this many writes beside
- * the blocks, only the blocks a write overlaps go, as in upstream. */
-#define PAGE_DATA_WRITES 8
+ * page is writable at full speed again: right for most pages, which are
+ * written many times once their code has run (Half-Life 2, NFS). A page
+ * that holds code and data the game uses in turns (KOTOR's matrix code)
+ * has its blocks thrown away and translated again thousands of times a
+ * second, though. A page that lost them PAGE_WHOLE_MAX times within
+ * PAGE_WHOLE_US to writes beside them is precise: only the blocks a write
+ * overlaps go, as in upstream, and its writes stay on the slow path. After
+ * PAGE_BESIDE_MAX of those it has to show that again. */
+#define PAGE_WHOLE_MAX  64
+#define PAGE_WHOLE_US   16000
+#define PAGE_BESIDE_MAX (1u << 19)
+
+/* The lines (64ths of a page) from byte first to byte last of a page */
+static inline uint64_t page_lines(unsigned int first, unsigned int last)
+{
+    first >>= TARGET_PAGE_BITS - 6;
+    last >>= TARGET_PAGE_BITS - 6;
+    return MAKE_64BIT_MASK(first, last - first + 1);
+}
 #endif
 
 void page_table_config_init(void)
@@ -727,6 +746,23 @@ static void tb_page_add(PageDesc *p, TranslationBlock *tb, unsigned int n)
     tb->page_next[n] = p->first_tb;
     page_already_protected = p->first_tb != 0;
     p->first_tb = (uintptr_t)tb | n;
+#ifdef XBOX
+    {
+        unsigned int first = tb_page_addr0(tb) & ~TARGET_PAGE_MASK;
+        unsigned int last = first + MAX(tb->size, 1) - 1;
+
+        if (n) {
+            first = 0;
+            last &= ~TARGET_PAGE_MASK;
+        } else {
+            last = MIN(last, TARGET_PAGE_SIZE - 1);
+        }
+        if (!page_already_protected) {
+            p->code_lines = 0;
+        }
+        p->code_lines |= page_lines(first, last);
+    }
+#endif
 
     /*
      * If some code is already present, then the pages are already
@@ -1218,7 +1254,7 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
     bool current_tb_modified = false;
     TranslationBlock *current_tb = NULL;
 #ifdef XBOX
-    bool precise = p->data_writes >= PAGE_DATA_WRITES;
+    bool precise = p->precise;
     bool overlaps = false;
 #endif
 
@@ -1269,7 +1305,19 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
 
 #ifdef XBOX
     if (!precise && !overlaps) {
-        p->data_writes++;
+        int64_t now = g_get_monotonic_time();
+
+        if (now - p->whole_since > PAGE_WHOLE_US) {
+            p->whole_since = now;
+            p->whole = 0;
+        }
+        if (++p->whole >= PAGE_WHOLE_MAX) {
+            p->precise = true;
+            p->beside = 0;
+#if XD_AVAILABLE
+            xd_pages_precise++;
+#endif
+        }
     }
 #endif
 
@@ -1341,7 +1389,25 @@ void tb_invalidate_phys_range_fast(CPUState *cpu, ram_addr_t start,
 
     if (p) {
         ram_addr_t last = start + len - 1;
-        struct page_collection *pages = page_collection_lock(start, last);
+        struct page_collection *pages;
+
+#ifdef XBOX
+        /* Beside every block of a precise page: nothing to look for. (No
+         * lock: only this thread makes blocks, and so adds lines.) */
+        if (p->precise &&
+            !(p->code_lines & page_lines(start & ~TARGET_PAGE_MASK,
+                                         last & ~TARGET_PAGE_MASK))) {
+#if XD_AVAILABLE
+            xd_stores_beside++;
+#endif
+            if (++p->beside >= PAGE_BESIDE_MAX) {
+                p->precise = false;
+                p->whole = 0;
+            }
+            return;
+        }
+#endif
+        pages = page_collection_lock(start, last);
 
 #if XD_AVAILABLE
         /* the code that stored, for the profile (4 + where it came from) */

@@ -79,6 +79,8 @@ enum {
     K_XCHG_A,
     K_DF,
     K_FLDCW,
+    K_FNSTCW,
+    K_FWAIT,
     K_FPCALL,
     K_STR       /* MOVS, STOS, LODS, CMPS, SCAS; REP MOVS, REP STOS */
 };
@@ -305,6 +307,7 @@ static int xd_classify_x87(XDDec *d, XDInsn *in, const XDConfig *cfg)
                 in->fip = in->fdp = 0;
                 rd = 1;
             } else if (r == 7) {
+                in->kind = K_FNSTCW;
                 in->fip = in->fdp = 0;
                 wr = 1;
             } else {
@@ -728,6 +731,7 @@ static int xd_classify1(XDDec *d, XDInsn *in, const XDConfig *cfg)
         return 1;
     case 0x9B:
         /* FWAIT */
+        in->kind = K_FWAIT;
         in->fp = XD_FP_X87;
         return !in->p66;
     case 0x99:
@@ -2827,34 +2831,90 @@ int xd_translate(const XDConfig *cfg, XDBlock *b)
             }
             break;
         case K_FLDCW: {
-            /* The new control word against the one in force: one that
-             * changes the precision or an exception's mask is not loaded
-             * here (XD_FCW_KEPT). The flags are the guest's around it.
-             * movzx r10d, word [m]; fnstcw [cw]; xor r10w, [cw];
-             * test r10d, kept; jnz bail; fldcw [m] */
+            /* The new control word against the guest's one in force (the
+             * CPU state's: what may change in a block is the rounding
+             * alone): one that changes the precision or an exception's
+             * mask is not loaded here (XD_FCW_KEPT). The host's has the
+             * division by zero masked whatever the guest's says
+             * (XD_FCW_ZM). The flags are the guest's around it.
+             * movzx r10d, word [m]; mov r9d, [r14 + fpuc]; xor r9d, r10d;
+             * test r9d, kept; jnz bail; or r10d, ZM; mov [cw], r10w;
+             * fldcw [cw] */
             static const unsigned char ld[2] = { 0x0F, 0xB7 };
-            static const unsigned char fld[1] = { 0xD9 };
-            static const unsigned char xr[2] = { 0x66, 0x45 };
+            static const unsigned char st[1] = { 0x89 };
+            static const unsigned char cmp[] = {
+                0x45, 0x31, 0xD1, 0x41, 0xF7, 0xC1
+            };
+            static const unsigned char zm[] = {
+                0x41, 0x83, 0xCA, XD_FCW_ZM
+            };
 
             e_modrm_insn(e, in, ld, 2, H_R10, 0);
             e_flags_save(e);
-            e_fp_area(e);
-            e_r11(e, xd_op_x87, 1, 7, (unsigned int)offsetof(XDFpArea, cw));
-            e_bytes(e, xr, 2);
-            e8(e, 0x33);
-            e8(e, 0x93);
-            e32(e, (unsigned int)offsetof(XDFpArea, cw));
-            e8(e, 0x41);
-            e8(e, 0xF7);
-            e8(e, 0xC2);
+            e_env_load(e, 9, cfg->off_fpuc);
+            e_bytes(e, cmp, sizeof(cmp));
             e32(e, XD_FCW_KEPT);
             e8(e, 0x0F);
             e8(e, 0x85);
             bail_at[nbail] = e->n;
             bail_insn[nbail++] = (unsigned char)i;
             e32(e, 0);
+            e_bytes(e, zm, sizeof(zm));
+            e_fp_area(e);
+            e8(e, 0x66);
+            e_r11(e, st, 1, H_R10, (unsigned int)offsetof(XDFpArea, cw));
+            e_r11(e, xd_op_x87, 1, 5, (unsigned int)offsetof(XDFpArea, cw));
             e_flags_restore(e);
-            e_modrm_insn(e, in, fld, 1, 5, 0);
+            break;
+        }
+        case K_FNSTCW: {
+            /* The host's control word, with the guest's own bit for the
+             * division by zero (XD_FCW_ZM):
+             * fnstcw [cw]; movzx r10d, word [cw]; mov r9d, [r14 + fpuc];
+             * or r9d, ~ZM; and r10d, r9d; mov [m], r10w */
+            static const unsigned char ld[2] = { 0x0F, 0xB7 };
+            static const unsigned char st[1] = { 0x89 };
+            static const unsigned char zm[] = {
+                0x41, 0x83, 0xC9, 0xFF & ~XD_FCW_ZM, 0x45, 0x21, 0xCA
+            };
+
+            e_flags_save(e);
+            e_fp_area(e);
+            e_r11(e, xd_op_x87, 1, 7, (unsigned int)offsetof(XDFpArea, cw));
+            e_r11(e, ld, 2, H_R10, (unsigned int)offsetof(XDFpArea, cw));
+            e_env_load(e, 9, cfg->off_fpuc);
+            e_bytes(e, zm, sizeof(zm));
+            e_flags_restore(e);
+            e_modrm_insn(e, in, st, 1, H_R10, 0x66);
+            break;
+        }
+        case K_FWAIT: {
+            /* Where the other translator raises a division by zero that
+             * the guest has unmasked: one that happened is its to run.
+             * fnstsw [cw]; movzx r10d, word [cw]; mov r9d, [r14 + fpuc];
+             * not r9d; and r10d, r9d; test r10b, ZE; jnz bail */
+            static const unsigned char ld[2] = { 0x0F, 0xB7 };
+            static const unsigned char sw[1] = { 0xDD };
+            static const unsigned char ze[] = {
+                0x41, 0xF7, 0xD1, 0x45, 0x21, 0xCA,
+                0x41, 0xF6, 0xC2, XD_FCW_ZM
+            };
+
+            if (!cfg->fp_raise) {
+                break;
+            }
+            e_flags_save(e);
+            e_fp_area(e);
+            e_r11(e, sw, 1, 7, (unsigned int)offsetof(XDFpArea, cw));
+            e_r11(e, ld, 2, H_R10, (unsigned int)offsetof(XDFpArea, cw));
+            e_env_load(e, 9, cfg->off_fpuc);
+            e_bytes(e, ze, sizeof(ze));
+            e8(e, 0x0F);
+            e8(e, 0x85);
+            bail_at[nbail] = e->n;
+            bail_insn[nbail++] = (unsigned char)i;
+            e32(e, 0);
+            e_flags_restore(e);
             break;
         }
         case K_LEA:

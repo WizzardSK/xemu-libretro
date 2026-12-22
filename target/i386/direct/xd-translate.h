@@ -56,7 +56,7 @@ typedef struct XDFpArea {
     unsigned char host_xmm[2][16]; /* Windows: XMM6 and XMM7 */
     unsigned int host_mxcsr;
     unsigned short host_fcw;
-    unsigned short cw;             /* FLDCW's: the control word now */
+    unsigned short cw;             /* a control or status word in passing */
     unsigned int pad[2];
 } XDFpArea;
 
@@ -72,6 +72,12 @@ typedef struct XDFpArea {
  * exception masks and the precision (the caller's blocks are made for
  * one precision; an exception unmasked is the other translator's) */
 #define XD_FCW_KEPT 0x033Fu
+
+/* The mask of the division by zero (and in the status word, that it
+ * happened). A guest may have it unmasked in a block (Need for Speed: Most
+ * Wanted does): the host's control word has it masked, and the caller
+ * raises the guest's exception from the status word (fp_spill). */
+#define XD_FCW_ZM 0x04
 
 /* Where in XDConfig.ret_cache the block at pc is, for blocks of ret_id id
  * and a table of 1 << bits pairs */
@@ -110,6 +116,9 @@ typedef struct XDConfig {
                             the host's (else it is the CPU state's) */
     int off_fp_left;     /* 8 bits: ... and it was when the spill thunk
                             last ran (the caller's to read) */
+    int off_fpuc;        /* 16 bits (32 are read): the control word; while
+                            the state is the host's, all but its rounding */
+    int fp_raise;        /* a division by zero is raised when unmasked */
     int off_fpip;        /* 32 bits each: the last x87 instruction's */
     int off_fpdp;
     int off_fpcs;        /* 16 bits each */

@@ -199,7 +199,48 @@ struct PageDesc {
     QemuSpin lock;
     /* list of TBs intersecting this ram page */
     uintptr_t first_tb;
+#ifdef XBOX
+    /* the 64-byte lines the page's blocks lie in, a bit each: never too
+     * few (a block that goes leaves its bits until the page is empty) */
+    uint64_t code_lines;
+    /* writes beside the blocks that took them all: since when (us), how
+     * many, and how many a second when the page became precise */
+    int64_t whole_since;
+    uint32_t whole, whole_rate;
+    /* writes of a precise page that took none, since when (us) */
+    uint32_t beside;
+    int64_t beside_since;
+    /* only the blocks a write overlaps go; and: that cost more once */
+    bool precise, dear;
+#endif
 };
+
+#ifdef XBOX
+/* A write into a page of code takes all of the page's blocks, so that the
+ * page is writable at full speed again: right for most pages, which are
+ * written many times once their code has run (Half-Life 2, NFS). A page
+ * that holds code and data the game uses in turns (KOTOR's matrix code)
+ * has its blocks thrown away and translated again hundreds or thousands of
+ * times a second, though. A page that lost them PAGE_WHOLE_MAX times within
+ * PAGE_WHOLE_US to writes beside them is precise: only the blocks a write
+ * overlaps go, as in upstream, and its writes stay on the slow path. With
+ * more than PAGE_BESIDE_COST of those for each time the blocks went before,
+ * that is the dearer way: the page goes back, and has to lose its blocks
+ * within PAGE_WHOLE_DEAR_US to be precise again. */
+#define PAGE_WHOLE_MAX     64
+#define PAGE_WHOLE_US      250000
+#define PAGE_WHOLE_DEAR_US 16000
+#define PAGE_BESIDE_CHECK  4096
+#define PAGE_BESIDE_COST   128
+
+/* The lines (64ths of a page) from byte first to byte last of a page */
+static inline uint64_t page_lines(unsigned int first, unsigned int last)
+{
+    first >>= TARGET_PAGE_BITS - 6;
+    last >>= TARGET_PAGE_BITS - 6;
+    return MAKE_64BIT_MASK(first, last - first + 1);
+}
+#endif
 
 void page_table_config_init(void)
 {
@@ -680,6 +721,10 @@ static void tb_remove_all_1(int level, void **lp)
         for (i = 0; i < V_L2_SIZE; ++i) {
             page_lock(&pd[i]);
             pd[i].first_tb = (uintptr_t)NULL;
+#ifdef XBOX
+            pd[i].precise = pd[i].dear = false;
+            pd[i].whole = 0;
+#endif
             page_unlock(&pd[i]);
         }
     } else {
@@ -713,6 +758,23 @@ static void tb_page_add(PageDesc *p, TranslationBlock *tb, unsigned int n)
     tb->page_next[n] = p->first_tb;
     page_already_protected = p->first_tb != 0;
     p->first_tb = (uintptr_t)tb | n;
+#ifdef XBOX
+    {
+        unsigned int first = tb_page_addr0(tb) & ~TARGET_PAGE_MASK;
+        unsigned int last = first + MAX(tb->size, 1) - 1;
+
+        if (n) {
+            first = 0;
+            last &= ~TARGET_PAGE_MASK;
+        } else {
+            last = MIN(last, TARGET_PAGE_SIZE - 1);
+        }
+        if (!page_already_protected) {
+            p->code_lines = 0;
+        }
+        p->code_lines |= page_lines(first, last);
+    }
+#endif
 
     /*
      * If some code is already present, then the pages are already
@@ -1191,6 +1253,10 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
     PageForEachNext n;
     bool current_tb_modified = false;
     TranslationBlock *current_tb = NULL;
+#ifdef XBOX
+    bool precise = p->precise;
+    bool overlaps = false;
+#endif
 
     /* Range may not cross a page. */
     tcg_debug_assert(((start ^ last) & TARGET_PAGE_MASK) == 0);
@@ -1204,7 +1270,6 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
      * XXX: see if in some cases it could be faster to invalidate all the code
      */
     PAGE_FOR_EACH_TB(start, last, p, tb, n) {
-#ifndef XBOX
         tb_page_addr_t tb_start, tb_last;
 
         /* NOTE: this is subtle as a TB may span two physical pages */
@@ -1216,9 +1281,11 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
             tb_start = tb_page_addr1(tb);
             tb_last = tb_start + (tb_last & ~TARGET_PAGE_MASK);
         }
-        if (!(tb_last < start || tb_start > last)) {
+#ifdef XBOX
+        overlaps |= !(tb_last < start || tb_start > last);
+        if (!precise || !(tb_last < start || tb_start > last)) {
 #else
-        {
+        if (!(tb_last < start || tb_start > last)) {
 #endif
             if (unlikely(current_tb == tb) &&
                 (tb_cflags(current_tb) & CF_COUNT_MASK) != 1) {
@@ -1235,6 +1302,25 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
             tb_phys_invalidate__locked(tb);
         }
     }
+
+#ifdef XBOX
+    if (!precise && !overlaps) {
+        int64_t now = g_get_monotonic_time();
+
+        if (now - p->whole_since >
+            (p->dear ? PAGE_WHOLE_DEAR_US : PAGE_WHOLE_US)) {
+            p->whole_since = now;
+            p->whole = 0;
+        }
+        if (++p->whole >= PAGE_WHOLE_MAX) {
+            p->whole_rate = p->whole * 1000000ull /
+                            MAX(now - p->whole_since, 1);
+            p->precise = true;
+            p->beside = 0;
+            p->beside_since = now;
+        }
+    }
+#endif
 
     /* if no code remaining, no need to continue to use slow writes */
     if (!p->first_tb) {
@@ -1294,7 +1380,31 @@ void tb_invalidate_phys_range_fast(CPUState *cpu, ram_addr_t start,
 
     if (p) {
         ram_addr_t last = start + len - 1;
-        struct page_collection *pages = page_collection_lock(start, last);
+        struct page_collection *pages;
+
+#ifdef XBOX
+        /* Beside every block of a precise page: nothing to look for. (No
+         * lock: only this thread makes blocks, and so adds lines.) */
+        if (p->precise &&
+            !(p->code_lines & page_lines(start & ~TARGET_PAGE_MASK,
+                                         last & ~TARGET_PAGE_MASK))) {
+            if (++p->beside >= PAGE_BESIDE_CHECK) {
+                int64_t now = g_get_monotonic_time();
+                uint64_t rate = PAGE_BESIDE_CHECK * 1000000ull /
+                                MAX(now - p->beside_since, 1);
+
+                if (rate > (uint64_t)p->whole_rate * PAGE_BESIDE_COST) {
+                    p->precise = false;
+                    p->dear = true;
+                    p->whole = 0;
+                }
+                p->beside = 0;
+                p->beside_since = now;
+            }
+            return;
+        }
+#endif
+        pages = page_collection_lock(start, last);
 
         tb_invalidate_phys_page_range__locked(cpu, pages, p,
                                               start, last, ra);

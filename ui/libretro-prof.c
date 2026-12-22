@@ -315,6 +315,9 @@ void xemu_lr_prof_start(void)
     prof_bases = g_array_new(FALSE, TRUE, sizeof(uintptr_t));
     g_array_set_size(prof_bases, 1);
     prof_stop = 0;
+    if (xd_active) {
+        xd_stats_begin();
+    }
     prof_start_us = g_get_monotonic_time();
     prof_thread = CreateThread(NULL, 0, prof_fn, NULL, 0, NULL);
     if (prof_thread) {
@@ -405,7 +408,7 @@ static void prof_report(ProfTarget *t, XemuLrProfLog log, FILE *f)
         if (xd_active) {
             /* CPU Core: Direct x86. Samples: of the translated code's,
              * those in its blocks ("direct" lines: per guest block). The
-             * xd lines count since the content started. */
+             * xd lines count since the profile started. */
             fprintf(f, "# jit_direct %" PRIu64 " jit_recompiler %" PRIu64
                     "\n", t->jit_direct,
                     t->jit - t->jit_direct - t->jit_unknown);

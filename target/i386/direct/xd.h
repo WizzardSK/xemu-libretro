@@ -28,6 +28,8 @@ void xd_stats_report(void);
 /* The same counts, a line at a time through out (the vCPU profile);
  * nothing unless the direct core runs. */
 void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque);
+/* A profile starts: the counters from zero. */
+void xd_stats_begin(void);
 
 #if XD_AVAILABLE
 

@@ -110,6 +110,8 @@ static uint8_t xd_ret_pages[1 << 17];
 static uint32_t xd_ret_flags[XD_RET_IDS];
 static int xd_ret_ids;
 
+bool xd_stats_on;
+
 /* What the core did, for the tests (xd_stats_report): counted where a
  * block is made or a fault is taken, never where a block runs. */
 static struct {
@@ -1582,6 +1584,7 @@ static void G_GNUC_PRINTF(3, 4) xd_line(void (*out)(void *, const char *),
 
 void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
 {
+    xd_stats_on = false;
     if (!xd_active) {
         return;
     }
@@ -1720,6 +1723,14 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
     }
 }
 
+void xd_stats_begin(void)
+{
+    memset(&xd_stats, 0, sizeof(xd_stats));
+    memset(xd_inval_pages, 0, sizeof(xd_inval_pages));
+    memset(xd_code_writers, 0, sizeof(xd_code_writers));
+    xd_stats_on = true;
+}
+
 static void xd_stats_info(void *opaque, const char *line)
 {
     info_report("%s", line);
@@ -1744,6 +1755,10 @@ void xd_stats_report(void)
 }
 
 void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
+{
+}
+
+void xd_stats_begin(void)
 {
 }
 

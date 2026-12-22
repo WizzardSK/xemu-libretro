@@ -199,7 +199,21 @@ struct PageDesc {
     QemuSpin lock;
     /* list of TBs intersecting this ram page */
     uintptr_t first_tb;
+#ifdef XBOX
+    /* writes that took the page's blocks without touching any of them,
+     * up to PAGE_DATA_WRITES (tb_invalidate_phys_page_range__locked) */
+    uint8_t data_writes;
+#endif
 };
+
+#ifdef XBOX
+/* A write into a page of code takes all of the page's blocks, so that the
+ * page is writable at full speed again. A page that holds code and data
+ * the game keeps writing (KOTOR's matrix code) has its blocks thrown away
+ * and translated again each time, though: after this many writes beside
+ * the blocks, only the blocks a write overlaps go, as in upstream. */
+#define PAGE_DATA_WRITES 8
+#endif
 
 void page_table_config_init(void)
 {
@@ -1203,6 +1217,10 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
     PageForEachNext n;
     bool current_tb_modified = false;
     TranslationBlock *current_tb = NULL;
+#ifdef XBOX
+    bool precise = p->data_writes >= PAGE_DATA_WRITES;
+    bool overlaps = false;
+#endif
 
     /* Range may not cross a page. */
     tcg_debug_assert(((start ^ last) & TARGET_PAGE_MASK) == 0);
@@ -1216,7 +1234,6 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
      * XXX: see if in some cases it could be faster to invalidate all the code
      */
     PAGE_FOR_EACH_TB(start, last, p, tb, n) {
-#ifndef XBOX
         tb_page_addr_t tb_start, tb_last;
 
         /* NOTE: this is subtle as a TB may span two physical pages */
@@ -1228,9 +1245,11 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
             tb_start = tb_page_addr1(tb);
             tb_last = tb_start + (tb_last & ~TARGET_PAGE_MASK);
         }
-        if (!(tb_last < start || tb_start > last)) {
+#ifdef XBOX
+        overlaps |= !(tb_last < start || tb_start > last);
+        if (!precise || !(tb_last < start || tb_start > last)) {
 #else
-        {
+        if (!(tb_last < start || tb_start > last)) {
 #endif
             if (unlikely(current_tb == tb) &&
                 (tb_cflags(current_tb) & CF_COUNT_MASK) != 1) {
@@ -1247,6 +1266,12 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
             tb_phys_invalidate__locked(tb);
         }
     }
+
+#ifdef XBOX
+    if (!precise && !overlaps) {
+        p->data_writes++;
+    }
+#endif
 
     /* if no code remaining, no need to continue to use slow writes */
     if (!p->first_tb) {
@@ -1320,7 +1345,8 @@ void tb_invalidate_phys_range_fast(CPUState *cpu, ram_addr_t start,
 
 #if XD_AVAILABLE
         /* the code that stored, for the profile (4 + where it came from) */
-        xd_inval_src = xd_active ? 4 + xd_code_store((uint32_t)start, ra) : 2;
+        xd_inval_src = xd_active && xd_stats_on ?
+                       4 + xd_code_store((uint32_t)start, ra) : 2;
 #endif
         tb_invalidate_phys_page_range__locked(cpu, pages, p,
                                               start, last, ra);

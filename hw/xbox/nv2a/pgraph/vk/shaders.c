@@ -613,6 +613,16 @@ static void vk_known_load(void)
     g_free(path);
 }
 
+/* When the renderer ends, after its first-meet worker */
+static void vk_known_close(void)
+{
+    if (vk_known_file) {
+        fclose(vk_known_file);
+        vk_known_file = NULL;
+        qemu_mutex_destroy(&vk_known_lock);
+    }
+}
+
 static void vk_seen_add(uint64_t h)
 {
     vk_known_record(h, true);
@@ -1225,5 +1235,6 @@ void pgraph_vk_finalize_shaders(PGRAPHState *pg)
     destroy_descriptor_set_layout(pg);
     destroy_descriptor_pool(pg);
     vk_spec_quiesce();
+    vk_known_close();
     pgraph_vk_finalize_glsl_compiler();
 }

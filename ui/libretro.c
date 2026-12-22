@@ -4543,6 +4543,7 @@ static void *lr_teardown_fn(void *opaque)
     extern void tcg_libretro_free_code(void);
     extern void os_restore_signal_handling(void);
     extern void xd_host_exit(void);
+    extern void xd_glue_exit(void);
     LrTeardown *t = opaque;
 
     if (machine_built) {
@@ -4589,6 +4590,7 @@ static void *lr_teardown_fn(void *opaque)
         tcg_libretro_free_code();
         qemu_libretro_free_ram();
 #if XD_AVAILABLE
+        xd_glue_exit();
         xd_host_exit();
 #endif
     }
@@ -5308,8 +5310,9 @@ RETRO_API void retro_unload_game(void)
         qemu_thread_join(&emu_thread);
         LRLOG_INFO("[xemu] Emulation thread joined\n");
 #ifndef __ANDROID__
-        /* the GL contexts go while the frontend's display is still open */
-        if (!use_vulkan) {
+        /* the GL contexts go while the frontend's display is still open. The
+         * GL renderer makes its two at the start with Vulkan as well */
+        {
             QemuThread thread;
             qemu_thread_create(&thread, "xemu-gl-end", gl_contexts_end_fn,
                                NULL, QEMU_THREAD_JOINABLE);

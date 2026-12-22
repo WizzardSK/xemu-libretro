@@ -527,6 +527,15 @@ void pgraph_destroy(PGRAPHState *pg)
        pg->renderer->ops.finalize(d);
     }
 
+#ifdef LIBRETRO
+    /* 8 MB each, and the core is loaded and unloaded many times over in one
+     * frontend */
+    for (int i = 0; i < NV2A_VERTEXSHADER_ATTRIBUTES; i++) {
+        g_free(pg->vertex_attributes[i].inline_buffer);
+        pg->vertex_attributes[i].inline_buffer = NULL;
+    }
+#endif
+
     qemu_mutex_destroy(&pg->lock);
 }
 

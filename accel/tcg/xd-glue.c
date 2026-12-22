@@ -1436,6 +1436,14 @@ void xd_chain(TranslationBlock *tb, int n, const TranslationBlock *next)
     }
 }
 
+/* The table xd_prologue() makes, when the core is unloaded for good */
+void xd_glue_exit(void);
+void xd_glue_exit(void)
+{
+    g_free(xd_pt.pt);
+    xd_pt.pt = NULL;
+}
+
 size_t xd_prologue(void *buf, const void *tb_ret)
 {
     const char *why = NULL;

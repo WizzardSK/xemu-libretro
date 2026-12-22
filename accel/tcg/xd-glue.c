@@ -136,6 +136,9 @@ static struct {
      * why (xd_block_prepare), and the control words of the last one */
     uint64_t nofp_flags, nofp_x87, nofp_pending, nofp_sse, nofp_other, fp_ok;
     uint32_t nofp_fpuc, nofp_fpus, nofp_mxcsr;
+    /* States loaded with the division by zero unmasked, and stored after
+     * one had happened */
+    uint64_t fp_zm, fp_ze;
     /* Blocks invalidated, by what (xd_inval_note), direct ones of them;
      * 4-8 split the CPU's stores by where they came from (xd_code_store) */
     uint64_t inval[9], inval_direct[9];
@@ -649,10 +652,12 @@ static const uint32_t xd_fp_cpuid = CPUID_MMX | CPUID_FXSR | CPUID_SSE |
 
 /* Whether the guest's control words allow its floating-point instructions
  * to be the host's: with an exception unmasked, or one pending, the host
- * would raise it on this process. */
+ * would raise it on this process. The x87's division by zero may be
+ * unmasked: the host has it masked then (xd_fp_fill), and one that
+ * happened is made the guest's when the state is stored (xd_fp_spill). */
 static bool xd_fp_allowed(CPUX86State *env)
 {
-    return (env->fpuc & XD_FCW_MASKS) == XD_FCW_MASKS &&
+    return ((env->fpuc | XD_FCW_ZM) & XD_FCW_MASKS) == XD_FCW_MASKS &&
            !(env->fpus & 0x80) &&
            (env->mxcsr & XD_MXCSR_MASKS) == XD_MXCSR_MASKS &&
            !(env->mxcsr & ~xd_mxcsr_mask);
@@ -668,7 +673,9 @@ static void xd_x87_to_image(CPUX86State *env)
         tags |= (unsigned)!env->fptags[i] << i;
         memcpy(img + XD_FX_ST + 16 * i, &env->fpregs[(top + i) & 7].d, 10);
     }
-    stw_le_p(img + XD_FX_FSW, (env->fpus & ~0x3800) | (top << 11));
+    /* (no exception pending for the host: one a helper of xd_fp_call's found
+     * is seen again when the state is stored) */
+    stw_le_p(img + XD_FX_FSW, (env->fpus & ~0xb880) | (top << 11));
     if (tags & (1u << ((top - 1) & 7))) {
         xd_stats.fp_full++;
     }
@@ -687,6 +694,8 @@ static void xd_x87_from_image(CPUX86State *env)
     unsigned fsw = lduw_le_p(img + XD_FX_FSW);
     unsigned tags = img[XD_FX_FTW], top = (fsw >> 11) & 7, i;
 
+    /* the guest's own mask of the division by zero */
+    fcw = (fcw & ~XD_FCW_ZM) | (env->fpuc & XD_FCW_ZM);
     if (fcw != env->fpuc) {
         /* (FLDCW in a block: the rounding mode alone) */
         cpu_set_fpuc(env, fcw);
@@ -705,6 +714,9 @@ static void xd_x87_from_image(CPUX86State *env)
     }
 }
 
+/* Whether a division by zero was in the status word when it was loaded */
+static unsigned xd_fp_had_ze;
+
 static int xd_fp_fill(CPUX86State *env)
 {
     uint8_t *img = xd_fp.image;
@@ -715,11 +727,15 @@ static int xd_fp_fill(CPUX86State *env)
         xd_stats.fp_refused++;
         return 0;
     }
+    xd_fp_had_ze = env->fpus & XD_FCW_ZM;
     xd_x87_to_image(env);
     for (i = 0; i < 8; i++) {
         memcpy(img + XD_FX_XMM + 16 * i, &env->xmm_regs[i], 16);
     }
-    stw_le_p(img + XD_FX_FCW, env->fpuc);
+    stw_le_p(img + XD_FX_FCW, env->fpuc | XD_FCW_ZM);
+    if (!(env->fpuc & XD_FCW_ZM)) {
+        xd_stats.fp_zm++;
+    }
     stl_le_p(img + XD_FX_MXCSR, env->mxcsr);
     xd_stats.fp_fills++;
     return 1;
@@ -732,6 +748,15 @@ static void xd_fp_spill(CPUX86State *env)
     unsigned i;
 
     xd_x87_from_image(env);
+    if (!xd_fp_had_ze && (env->fpus & XD_FCW_ZM) && !(env->fpuc & XD_FCW_ZM)) {
+        /* A division by zero the guest has unmasked: pending (ES, B), as
+         * the recompiler's own leave it, so that the recompiler runs what
+         * follows and raises it. With the hardware FPU it raises none. */
+        xd_stats.fp_ze++;
+        if (!g_config.perf.hard_fpu) {
+            env->fpus |= 0x8080;
+        }
+    }
     for (i = 0; i < 8; i++) {
         memcpy(&env->xmm_regs[i], img + XD_FX_XMM + 16 * i, 16);
     }
@@ -1346,6 +1371,8 @@ size_t xd_prologue(void *buf, const void *tb_ret)
                          (int)sizeof(CPUState);
     xd_cfg.off_fp_left = (int)offsetof(CPUState, neg.xd_fp_left) -
                          (int)sizeof(CPUState);
+    xd_cfg.off_fpuc = offsetof(CPUX86State, fpuc);
+    xd_cfg.fp_raise = !g_config.perf.hard_fpu;
     xd_cfg.off_fpip = offsetof(CPUX86State, fpip);
     xd_cfg.off_fpdp = offsetof(CPUX86State, fpdp);
     xd_cfg.off_fpcs = offsetof(CPUX86State, fpcs);
@@ -1530,7 +1557,8 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
     b->stop = xd_site_stop;
     /* x87, MMX and SSE where TCG would raise no exception for them (it
      * tells from these flags too) and the guest has every floating-point
-     * exception masked: an unmasked one is delivered by TCG alone. (A
+     * exception masked, but for the x87's division by zero (xd_fp_allowed):
+     * an unmasked one is delivered by TCG alone. (A
      * block made now and entered when one is unmasked leaves before its
      * first instruction: xd_fp_fill.) */
     if (xd_fp_on && !(flags & (HF_EM_MASK | HF_TS_MASK)) &&
@@ -1543,7 +1571,7 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
 
         if (flags & (HF_EM_MASK | HF_TS_MASK)) {
             xd_stats.nofp_flags++;
-        } else if ((env->fpuc & XD_FCW_MASKS) != XD_FCW_MASKS) {
+        } else if (((env->fpuc | XD_FCW_ZM) & XD_FCW_MASKS) != XD_FCW_MASKS) {
             xd_stats.nofp_x87++;
         } else if (env->fpus & 0x80) {
             xd_stats.nofp_pending++;
@@ -1649,6 +1677,10 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     xd_stats.nofp_pending, xd_stats.nofp_sse,
                     xd_stats.nofp_other, xd_stats.nofp_fpuc,
                     xd_stats.nofp_fpus, xd_stats.nofp_mxcsr);
+        xd_line(out, opaque, "CPU Core: Direct x86: division by zero unmasked "
+                    "in %" PRIu64 " of the floating-point states loaded, %"
+                    PRIu64 " stored after one", xd_stats.fp_zm,
+                    xd_stats.fp_ze);
         xd_line(out, opaque, "CPU Core: Direct x86: x87 stack: loaded %" PRIu64
                     " times with the register a push takes in use; %" PRIu64
                     " stack faults in blocks, %" PRIu64 " of them overflows",

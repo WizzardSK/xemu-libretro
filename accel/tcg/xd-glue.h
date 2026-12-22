@@ -6,6 +6,7 @@
 #ifndef ACCEL_TCG_XD_GLUE_H
 #define ACCEL_TCG_XD_GLUE_H
 
+#include "accel/tcg/tb-cpu-state.h"
 #include "target/i386/direct/xd.h"
 
 #if XD_AVAILABLE
@@ -62,9 +63,11 @@ void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
 void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
                       TranslationBlock *tb);
 /* helper_lookup_tb_ptr() for the computed jump of direct block from
- * (cpu-exec.c); xd_left_by_lookup() when what it found is not one. */
+ * (cpu-exec.c); xd_left_by_lookup() when what it found, target, is not one:
+ * true when target is invalid now (taken back from TCG). */
 const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from);
-void xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb);
+bool xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb,
+                       TranslationBlock *target, TCGTBCPUState s);
 /* A fresh computed FP arrival may retire only an advisory LEFT-only target.
  * True requires the caller to return the normal lookup-miss epilogue. */
 bool xd_recover_fp_site(CPUArchState *env, const TranslationBlock *from,

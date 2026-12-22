@@ -120,12 +120,12 @@ static struct {
     uint64_t flushes, kept;
     uint64_t lookups, lookups_tcg, purges, nocache;
     uint64_t fp_blocks, fp_fills, fp_refused, fp_calls, bails, others;
-    uint64_t forgets;
+    uint64_t forgets, forgets_tcg;
     /* Why a computed jump asked the lookup (xd_ret_miss): its block's
      * entry empty, there from an earlier generation, another block's, or
      * the block's after all; no form of flags for it. And what forgot
-     * the whole table: a TLB page flush, a TCG block's invalidation (the
-     * rest are full flushes of the jump cache). */
+     * the whole table: a TLB page flush (the rest are full flushes of the
+     * jump cache); and blocks of TCG's in it that were invalidated. */
     uint64_t miss_empty, miss_old, miss_other, miss_match, miss_noform;
     uint64_t purge_page, purge_tcg;
     /* Full flushes of the jump cache that left the table, the mapping of
@@ -168,6 +168,50 @@ static struct {
     uint8_t fp_affinity;
 } xd_sites[XD_SITES];
 _Static_assert(sizeof(xd_sites[0]) == 8, "learner slot uses existing padding");
+
+/* Why the block at a place in the machine's RAM is the recompiler's, for
+ * the vCPU profile (xd_why): noted where a block is made or given back,
+ * and kept from the start, as most of that is before a profile runs. */
+#define XD_WHY_REFUSED 16   /* its first instruction is not translated */
+#define XD_WHY_STATE   32   /* the CPU state's flags */
+static struct {
+    uint32_t at;
+    uint32_t reasons;
+} xd_whys[65536];
+
+static void xd_why_note(uint32_t at, uint32_t reason)
+{
+    unsigned i = (at ^ (at >> 16)) & (ARRAY_SIZE(xd_whys) - 1);
+
+    if (xd_whys[i].at != at) {
+        xd_whys[i].reasons = 0;
+        xd_whys[i].at = at;
+    }
+    xd_whys[i].reasons |= reason;
+}
+
+/* the instruction at eip of the (direct) block tb */
+static void xd_why_insn(const TranslationBlock *tb, uint32_t eip,
+                        uint32_t reason)
+{
+    if (tb_page_addr0(tb) != -1) {
+        xd_why_note((uint32_t)(tb_page_addr0(tb) & TARGET_PAGE_MASK) |
+                    (eip & ~TARGET_PAGE_MASK), reason);
+    }
+}
+
+const char *xd_why(uint32_t at)
+{
+    unsigned i = (at ^ (at >> 16)) & (ARRAY_SIZE(xd_whys) - 1);
+    uint32_t r = xd_whys[i].at == at ? xd_whys[i].reasons : 0;
+
+    return r & XD_SITE_IO ? "device access" :
+           r & XD_SITE_FAULT ? "faults" :
+           r & XD_SITE_BAIL ? "left to run an instruction" :
+           r & XD_SITE_LEFT ? "kept jumping to recompiler blocks" :
+           r & XD_WHY_REFUSED ? "instruction not translated" :
+           r & XD_WHY_STATE ? "CPU state" : "not known";
+}
 
 static unsigned xd_site_slot(uint32_t pc)
 {
@@ -606,6 +650,7 @@ static void xd_left(CPUX86State *env, TranslationBlock *tb, unsigned slot)
     }
     xd_stats.left++;
     xd_site_hit(xd_block_pc(tb), XD_SITE_LEFT);
+    xd_why_insn(tb, xd_block_pc(tb), XD_SITE_LEFT);
     tb_phys_invalidate_recompile(tb);
 }
 
@@ -875,6 +920,7 @@ static void xd_bail(CPUX86State *env, TranslationBlock *tb)
     CPUState *cs = env_cpu(env);
 
     xd_stats.bails++;
+    xd_why_insn(tb, env->eip, XD_SITE_BAIL);
     if (xd_site_hit(env->eip, XD_SITE_BAIL) && !(tb_cflags(tb) & CF_INVALID)) {
         tb_phys_invalidate_recompile(tb);
     }
@@ -921,6 +967,7 @@ static void xd_step_tcg(CPUX86State *env, bool always)
     env->cc_src = f->rflags & (CC_O | CC_S | CC_Z | CC_A | CC_P | CC_C);
     env->cc_op = CC_OP_EFLAGS;
     xd_stats.steps++;
+    xd_why_insn(tb, env->eip, always ? XD_SITE_IO : XD_SITE_FAULT);
     if (xd_code_write_addr >= 0) {
         xd_code_writer((uint32_t)env->eip, (uint32_t)xd_code_write_addr);
         xd_code_write_addr = -1;
@@ -1002,6 +1049,23 @@ void xd_lookup_count(int to_tcg, int cached)
  * 24 bits, under the form's number. */
 #define XD_RET_W(id) xd_ret_cache[XD_RET_IDS - 1 - (id)]
 #define XD_RET_T(i)  xd_ret_cache[XD_RET_IDS + (i)]
+
+/* Which entries of the table's second half (xd_tcg_cache_put) a block of
+ * TCG's has: a PC-relative one can be at several addresses, so the block
+ * alone does not tell. Hashed by the block's code, a few places each: the
+ * code's address over the entry's index. Every live entry of that half is
+ * noted here (an entry goes when its note does), so that invalidating the
+ * block takes its own entries only. Written by the CPU thread. */
+#define XD_TCG_WAYS 8
+static retro_atomic_64_t xd_tcg_where[1 << XD_RET_BITS] QEMU_ALIGNED(64);
+_Static_assert(XD_RET_BITS == 16, "xd_tcg_where's words hold 16 bits");
+
+static retro_atomic_64_t *xd_tcg_where_of(uintptr_t code)
+{
+    uint32_t h = (uint32_t)(code >> 4) * 0x9E3779B1u;
+
+    return &xd_tcg_where[(h >> (32 - XD_RET_BITS)) & ~(XD_TCG_WAYS - 1u)];
+}
 
 static int xd_ret_id(uint32_t flags, bool make)
 {
@@ -1238,6 +1302,42 @@ void xd_ret_cache_forget(const TranslationBlock *tb)
     }
 }
 
+/* The entry at index i of the table's second half is about to be the
+ * block's whose code is at code */
+static void xd_tcg_where_note(uintptr_t code, size_t i)
+{
+    retro_atomic_64_t *w = xd_tcg_where_of(code), *to = NULL;
+    uint64_t note = (uint64_t)code << 16 | i;
+    static unsigned int victim;
+    int n;
+
+    for (n = 0; n < XD_TCG_WAYS; n++) {
+        uint64_t was = (uint64_t)retro_atomic_load_acquire_64(&w[n]);
+        retro_atomic_64_t *e = &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) +
+                                              (was & 0xFFFF)));
+
+        if (was == note) {
+            return;
+        }
+        /* free, or its entry is gone or another block's by now */
+        if (!to && (!was || (was & 0xFFFF) == i ||
+                    !retro_atomic_load_acquire_64(&e[0]) ||
+                    (uint64_t)retro_atomic_load_acquire_64(&e[1]) !=
+                    was >> 16)) {
+            to = &w[n];
+        }
+    }
+    if (!to) {
+        uint64_t was;
+
+        to = &w[victim++ % XD_TCG_WAYS];
+        was = (uint64_t)retro_atomic_load_acquire_64(to);
+        retro_atomic_store_relaxed_64(
+            &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) + (was & 0xFFFF))), 0);
+    }
+    retro_atomic_store_release_64(to, (int64_t)note);
+}
+
 /* The same for a block of TCG's a direct block's computed jump went to:
  * the table's second half, looked in once the guest's state is the CPU
  * state's (whose flags are then always in the one form). */
@@ -1247,10 +1347,14 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     retro_atomic_64_t *e;
     int id = xd_ret_id(flags, false);
 
-    if (tb->xd_entry || id < 0) {
+    if (tb->xd_entry || id < 0 || ((uintptr_t)tb->tc.ptr >> 47)) {
         return;
     }
     xd_ret_page_mark(pc);
+    if (tb_page_addr1(tb) != -1) {
+        /* its second page moving is as good as its first one's */
+        xd_ret_page_mark((uint32_t)(pc + TARGET_PAGE_SIZE));
+    }
     /* Sticky through retained-TB recycling; only fresh TB init resets it. */
     __atomic_store_n(&tb->xd_ret, (uint8_t)0xFE, __ATOMIC_RELAXED);
     e = &XD_RET_T(2 * xd_ret_way(((size_t)1 << XD_RET_BITS) +
@@ -1258,6 +1362,10 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
                                  (uint32_t)pc,
                                  generation + ((uint64_t)id << 56)));
     retro_atomic_store_relaxed_64(&e[0], 0);
+    /* (seen by whoever invalidates the block, or its CF_INVALID is seen
+     * below) */
+    xd_tcg_where_note((uintptr_t)tb->tc.ptr,
+                      (size_t)(e - &XD_RET_T((size_t)2 << XD_RET_BITS)) / 2);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)(uintptr_t)tb->tc.ptr);
     retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +
                                                    ((uint64_t)id << 56))));
@@ -1268,14 +1376,35 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     }
 }
 
-/* A raw TCG pointer may have several virtual aliases. Never-published
- * owners need no generation retirement. Atomic byte access preserves xd_fp. */
+/* A block of TCG's was invalidated: the entries it has go, wherever they
+ * are (xd_tcg_where), and the others stay. Forgetting the whole table here
+ * made nearly every computed jump of Need for Speed Most Wanted ask the
+ * lookup: it stores into a page of its code 400 times a second (NNshi).
+ * Never-published blocks have none. Atomic byte access preserves xd_fp. */
 void xd_tcg_cache_forget(const TranslationBlock *tb)
 {
+    uintptr_t code = (uintptr_t)tb->tc.ptr;
+    retro_atomic_64_t *w;
+    int n;
+
     retro_atomic_thread_fence_seq_cst();
-    if (__atomic_load_n(&tb->xd_ret, __ATOMIC_RELAXED) == 0xFE) {
-        xd_stats.purge_tcg++;
-        xd_ret_cache_purge();
+    if (__atomic_load_n(&tb->xd_ret, __ATOMIC_RELAXED) != 0xFE) {
+        return;
+    }
+    xd_stats.purge_tcg++;
+    w = xd_tcg_where_of(code);
+    for (n = 0; n < XD_TCG_WAYS; n++) {
+        uint64_t note = (uint64_t)retro_atomic_load_acquire_64(&w[n]);
+
+        if (note && note >> 16 == code) {
+            retro_atomic_64_t *e =
+                &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) + (note & 0xFFFF)));
+
+            if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) == code) {
+                retro_atomic_store_relaxed_64(&e[0], 0);
+                xd_stats.forgets_tcg++;
+            }
+        }
     }
 }
 
@@ -1530,6 +1659,10 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
 
     if ((flags & need) != need || (flags & deny) || (cflags & cdeny) ||
         cs_base != 0 || phys_pc == -1 || !host_pc) {
+        /* (not for the single instructions TCG is given to run) */
+        if (phys_pc != -1 && !(cflags & cdeny)) {
+            xd_why_note((uint32_t)phys_pc, XD_WHY_STATE);
+        }
         return false;
     }
     /* the mirror has one set of access rights: the first seen here */
@@ -1596,6 +1729,9 @@ void xd_block_done(TranslationBlock *tb, const XDBlock *b)
 {
     if (!b) {
         xd_stats.refused++;
+        if (tb_page_addr0(tb) != -1) {
+            xd_why_note((uint32_t)tb_page_addr0(tb), XD_WHY_REFUSED);
+        }
         return;
     }
     xd_stats.blocks++;
@@ -1688,19 +1824,21 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
         xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
                     "up (%" PRIu64 " to the recompiler's blocks, %" PRIu64
                     " not kept), %" PRIu64 " times all forgotten, %" PRIu64
-                    " times one",
+                    " times one direct block's, %" PRIu64 " a recompiler "
+                    "block's",
                     xd_stats.lookups, xd_stats.lookups_tcg, xd_stats.nocache,
-                    xd_stats.purges, xd_stats.forgets);
+                    xd_stats.purges, xd_stats.forgets, xd_stats.forgets_tcg);
         xd_line(out, opaque, "CPU Core: Direct x86: computed jumps that asked: "
                     "%" PRIu64 " found no entry, %" PRIu64 " an earlier "
                     "generation's, %" PRIu64 " another block's, %" PRIu64
                     " their own, %" PRIu64 " no form for the flags; all "
                     "forgotten by %" PRIu64 " page flushes, %" PRIu64
-                    " recompiler blocks invalidated, %" PRIu64 " full flushes",
+                    " full flushes; %" PRIu64 " recompiler blocks of it "
+                    "invalidated",
                     xd_stats.miss_empty, xd_stats.miss_old, xd_stats.miss_other,
                     xd_stats.miss_match, xd_stats.miss_noform,
-                    xd_stats.purge_page, xd_stats.purge_tcg,
-                    xd_stats.purges - xd_stats.purge_page - xd_stats.purge_tcg);
+                    xd_stats.purge_page,
+                    xd_stats.purges - xd_stats.purge_page, xd_stats.purge_tcg);
         xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " full TLB flushes "
                     "left the computed jumps' table (its %u pages mapped as "
                     "they were%s); %" PRIu64 " stores into pages of code",
@@ -1831,6 +1969,11 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
 
 void xd_stats_begin(void)
 {
+}
+
+const char *xd_why(uint32_t at)
+{
+    return "not known";
 }
 
 #endif

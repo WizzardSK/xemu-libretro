@@ -472,9 +472,9 @@ static void mcpx_apu_exitfn(PCIDevice *dev)
     qatomic_set(&d->exiting, true);
     qemu_cond_signal(&d->cond);
     qemu_mutex_unlock(&d->lock);
-    bql_lock();
 
     qemu_thread_join(&d->apu_thread);
+    bql_lock();
     mcpx_apu_vp_finalize(d);
     mcpx_apu_monitor_finalize(d);
 }

@@ -44,6 +44,12 @@
 #include "xemu-xbe.h"
 #include "qemu/bswap.h"
 #include "hw/core/cpu.h"
+#include "hw/pci/pci_device.h"
+#include "block/thread-pool.h"
+#include "chardev/char.h"
+#include "net/net.h"
+#include "qemu/job.h"
+#include "qemu/rcu.h"
 #include "exec/cpu-common.h"
 #include "data/xbox_hdd.qcow2.h"
 
@@ -2538,6 +2544,8 @@ static void populate_config(const char *dvd_path)
 /* Thread function for running QEMU main loop */
 extern GMainContext *qemu_main_context;
 
+static bool machine_built = false;
+
 static void *emu_thread_func(void *opaque)
 {
     /* Build QEMU argv */
@@ -2549,13 +2557,13 @@ static void *emu_thread_func(void *opaque)
     };
     int argc = 5;
 
-    /* QEMU's machine is built once in a process and never taken down (see
-     * retro_init). The first content builds it; each one after that gets
-     * the machine the last one left stopped: its disc is put in the drive
+    /* QEMU's machine is built once in the core's life and taken down with it
+     * (lr_teardown). RetroArch unloads the core between two games; for a
+     * frontend that does not, the first content builds the machine and each
+     * one after that gets the one the last one left stopped: its disc is put in the drive
      * and the console is reset and started again, as a power cycle with
      * another disc. This thread takes over as QEMU's main thread by holding
      * the BQL, which the last one released when it ended. */
-    static bool machine_built = false;
     static char machine_image[4096]; /* the content the machine holds */
     if (!machine_built) {
         qemu_init(argc, (char **)argv);
@@ -4483,26 +4491,24 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
     info->timing.sample_rate    = 48000.0;
 }
 
-/* The core stays in memory once loaded. retro_unload_game joins only the
- * emulation thread; QEMU's other threads (RCU, vCPU, nv2a) keep running -
- * upstream never joins them either, its exit() ends them - and its atexit
- * handlers stay registered, so when the frontend unloaded the core they ran
- * on unmapped code and RetroArch crashed on close (and hung while the crash
- * was dumped). Pinned, they end with the process, as in standalone.
- * Pinned as soon as the core is loaded, not in retro_init: QEMU's RCU
- * thread starts in a constructor (util/rcu.c), and RetroArch loads a core
- * once just to read its system info, without retro_init. That load's RCU
- * thread lived on, and when the core was loaded again at the same address
- * it ran the new copy's code: two RCU threads on one queue, and QEMU
- * aborted in try_dequeue while a state was saved (NNshi's crash dump). */
-static void __attribute__((__constructor__)) lr_pin_core(void)
+/* Taking the core down (retro_deinit), so that the frontend can unload it:
+ * the next game then gets a fresh copy, another machine included. Standalone
+ * never does this, its exit() ends QEMU's threads and frees its memory; here
+ * every thread is joined, what QEMU left with the process (signal handlers,
+ * exit handlers) taken back, and the large blocks of memory freed. The small
+ * ones, the devices' structs, are not: QEMU has no way to take a machine
+ * apart. If a step does not finish the core pins itself instead, and stays
+ * in memory with its threads, as it always did before. */
+static bool lr_core_spent; /* taken down, or pinned: no machine any more */
+
+static void lr_pin_core(void)
 {
 #ifdef _WIN32
     HMODULE self;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                        GET_MODULE_HANDLE_EX_FLAG_PIN,
                        (LPCWSTR)(void *)lr_pin_core, &self);
-#elif defined(__APPLE__)
+#else
     Dl_info info;
     /* A reference that is never dropped; RTLD_NODELETE keeps the
      * object even past it */
@@ -4510,7 +4516,111 @@ static void __attribute__((__constructor__)) lr_pin_core(void)
         dlopen(info.dli_fname, RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE);
     }
 #endif
-    /* Linux and Android: linked with -z nodelete (meson.build) */
+}
+
+/* The exit functions of the devices with threads of their own */
+static void lr_exit_device(const char *type)
+{
+    Object *obj = object_resolve_path_type("", type, NULL);
+
+    if (obj) {
+        PCIDevice *dev = PCI_DEVICE(obj);
+        PCI_DEVICE_GET_CLASS(dev)->exit(dev);
+    }
+}
+
+typedef struct LrTeardown {
+    QemuSemaphore done;
+    const char *step; /* for the log, when it does not finish */
+    bool ok;
+} LrTeardown;
+
+/* The order of qemu_cleanup(), with the threads it leaves to exit() */
+static void *lr_teardown_fn(void *opaque)
+{
+    extern void qemu_libretro_run_exit_notifiers(void);
+    extern void qemu_libretro_free_ram(void);
+    extern void tcg_libretro_free_code(void);
+    extern void os_restore_signal_handling(void);
+    extern void xd_host_exit(void);
+    LrTeardown *t = opaque;
+
+    if (machine_built) {
+        AioContext *ctx = qemu_get_aio_context();
+        CPUState *cpu;
+
+        rcu_register_thread();
+        bql_lock();
+        g_main_context_push_thread_default(qemu_main_context);
+
+        qatomic_set(&t->step, "vCPU");
+        CPU_FOREACH(cpu) {
+            cpu_remove_sync(cpu);
+        }
+        qatomic_set(&t->step, "nv2a");
+        lr_exit_device("nv2a");
+        qatomic_set(&t->step, "APU");
+        lr_exit_device("mcpx-apu");
+        qatomic_set(&t->step, "exit notifiers");
+        qemu_libretro_run_exit_notifiers();
+        qatomic_set(&t->step, "block devices");
+        bdrv_drain_all_begin();
+        job_cancel_sync_all();
+        bdrv_close_all();
+        qatomic_set(&t->step, "network");
+        net_cleanup();
+        qatomic_set(&t->step, "character devices");
+        qemu_chr_cleanup();
+        qatomic_set(&t->step, "worker threads");
+        thread_pool_free_aio(ctx->thread_pool);
+        ctx->thread_pool = NULL;
+        os_restore_signal_handling();
+        g_log_set_default_handler(g_log_default_handler, NULL);
+
+        g_main_context_pop_thread_default(qemu_main_context);
+        bql_unlock();
+        rcu_unregister_thread();
+    }
+
+    qatomic_set(&t->step, "RCU");
+    rcu_stop_thread();
+    if (machine_built) {
+        qatomic_set(&t->step, "memory");
+        tcg_libretro_free_code();
+        qemu_libretro_free_ram();
+#if XD_AVAILABLE
+        xd_host_exit();
+#endif
+    }
+    t->ok = true;
+    qemu_sem_post(&t->done);
+    return NULL;
+}
+
+static void lr_teardown(void)
+{
+    /* static: a teardown that hangs still uses it */
+    static LrTeardown t;
+    static QemuThread thread;
+
+    qemu_sem_init(&t.done, 0);
+    t.step = "start";
+    qemu_thread_create(&thread, "xemu-teardown", lr_teardown_fn, &t,
+                       QEMU_THREAD_JOINABLE);
+    if (qemu_sem_timedwait(&t.done, 15000) != 0) {
+        LRLOG_ERROR("[xemu] Taking the core down hangs at: %s; the core stays "
+                    "in memory\n", qatomic_read(&t.step));
+        lr_pin_core();
+        return;
+    }
+    qemu_thread_join(&thread);
+    qemu_sem_destroy(&t.done);
+    if (!qemu_thread_join_detached(5000)) {
+        LRLOG_ERROR("[xemu] A thread still runs; the core stays in memory\n");
+        lr_pin_core();
+        return;
+    }
+    LRLOG_INFO("[xemu] The core is taken down\n");
 }
 
 RETRO_API void retro_init(void)
@@ -4556,11 +4666,19 @@ RETRO_API void retro_init(void)
     /* Initialize the GL readiness wait event early */
     extern void libretro_gl_init_wait_event(void);
     libretro_gl_init_wait_event();
+
+    if (!lr_core_spent) {
+        rcu_start_thread();
+    }
 }
 
 RETRO_API void retro_deinit(void)
 {
     LRLOG_INFO("[xemu] retro_deinit\n");
+    if (!lr_core_spent) {
+        lr_core_spent = true;
+        lr_teardown();
+    }
     game_loaded = false;
     emu_initialized = false;
     context_ready = false;
@@ -4737,9 +4855,15 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
 
     LRLOG_INFO("[xemu] retro_load_game called\n");
 
-    /* QEMU starts once in a process: its machine, devices and threads are
-     * not taken down when content is closed (the core stays loaded, see
-     * retro_init), and starting them again crashed RetroArch (NNshi). The
+    /* retro_init again on a copy that was taken down: the frontend did not
+     * unload it, or it is pinned */
+    if (lr_core_spent) {
+        load_refused("xemu: restart RetroArch to load another game");
+        return false;
+    }
+
+    /* Without the core unloaded in between (RetroArch does unload it) the
+     * machine is still there, and QEMU starts once in a core's life. The
      * next content runs on the machine that is there (emu_thread_func). On
      * Vulkan that is: the renderer was taken off RetroArch's device when the
      * content was closed (vk_park_renderer) and is put on the new one in
@@ -5150,6 +5274,17 @@ static void prof_end(void)
     __atomic_store_n(&pace_on, false, __ATOMIC_RELAXED);
 }
 
+#ifndef __ANDROID__
+/* On a thread of its own: destroying a context makes none current, and the
+ * frontend's stays current on the frontend's thread */
+static void *gl_contexts_end_fn(void *opaque)
+{
+    extern void pgraph_gl_libretro_destroy_contexts(void);
+    pgraph_gl_libretro_destroy_contexts();
+    return NULL;
+}
+#endif
+
 RETRO_API void retro_unload_game(void)
 {
     LRLOG_INFO("[xemu] retro_unload_game\n");
@@ -5165,11 +5300,22 @@ RETRO_API void retro_unload_game(void)
          * frontend destroys the device after this */
         if (use_vulkan) {
             vk_park_renderer();
+        } else if (!nv2a_libretro_switch_renderer(CONFIG_DISPLAY_RENDERER_NULL)) {
+            LRLOG_ERROR("[xemu] OpenGL: the renderer did not end\n");
         }
         emu_thread_running = false;
         qemu_system_shutdown_request(SHUTDOWN_CAUSE_HOST_SIGNAL);
         qemu_thread_join(&emu_thread);
         LRLOG_INFO("[xemu] Emulation thread joined\n");
+#ifndef __ANDROID__
+        /* the GL contexts go while the frontend's display is still open */
+        if (!use_vulkan) {
+            QemuThread thread;
+            qemu_thread_create(&thread, "xemu-gl-end", gl_contexts_end_fn,
+                               NULL, QEMU_THREAD_JOINABLE);
+            qemu_thread_join(&thread);
+        }
+#endif
         xd_stats_report();
     }
     qatomic_set(&last_run_us, 0);

@@ -124,6 +124,13 @@ void synchronize_rcu(void);
  * Reader thread registration.
  */
 void rcu_register_thread(void);
+#ifdef LIBRETRO
+/* The call_rcu thread: started by retro_init, not as the library loads (a
+ * frontend loads a core just to ask its name), ended when the core goes.
+ * Stopping runs the callbacks still queued; not with the BQL held. */
+void rcu_start_thread(void);
+void rcu_stop_thread(void);
+#endif
 void rcu_unregister_thread(void);
 
 /*

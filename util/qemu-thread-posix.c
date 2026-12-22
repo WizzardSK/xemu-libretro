@@ -336,6 +336,51 @@ void qemu_thread_atexit_remove(Notifier *notifier)
     notifier_remove(notifier);
 }
 
+#ifdef LIBRETRO
+/* The detached threads, joinable underneath: see qemu_thread_join_detached */
+typedef struct DetachedThread {
+    pthread_t thread;
+    bool done;
+    struct DetachedThread *next;
+} DetachedThread;
+
+static pthread_mutex_t detached_lock = PTHREAD_MUTEX_INITIALIZER;
+static DetachedThread *detached_threads;
+
+/* Joins the threads that are done; whether some still run */
+static bool detached_reap(void)
+{
+    DetachedThread **p = &detached_threads, *t;
+    bool left;
+
+    pthread_mutex_lock(&detached_lock);
+    while ((t = *p)) {
+        if (t->done) {
+            *p = t->next;
+            pthread_join(t->thread, NULL);
+            g_free(t);
+        } else {
+            p = &t->next;
+        }
+    }
+    left = detached_threads != NULL;
+    pthread_mutex_unlock(&detached_lock);
+    return left;
+}
+
+bool qemu_thread_join_detached(int timeout_ms)
+{
+    while (detached_reap()) {
+        if (timeout_ms <= 0) {
+            return false;
+        }
+        g_usleep(5000);
+        timeout_ms -= 5;
+    }
+    return true;
+}
+#endif
+
 static void qemu_thread_atexit_notify(void *arg)
 {
     /*
@@ -343,12 +388,20 @@ static void qemu_thread_atexit_notify(void *arg)
      * or by returning from its start routine.)
      */
     notifier_list_notify(&thread_exit, NULL);
+#ifdef LIBRETRO
+    if (arg) {
+        pthread_mutex_lock(&detached_lock);
+        ((DetachedThread *)arg)->done = true;
+        pthread_mutex_unlock(&detached_lock);
+    }
+#endif
 }
 
 typedef struct {
     void *(*start_routine)(void *);
     void *arg;
     char *name;
+    void *detached;
 } QemuThreadArgs;
 
 static void *qemu_thread_start(void *args)
@@ -356,6 +409,7 @@ static void *qemu_thread_start(void *args)
     QemuThreadArgs *qemu_thread_args = args;
     void *(*start_routine)(void *) = qemu_thread_args->start_routine;
     void *arg = qemu_thread_args->arg;
+    void *detached = qemu_thread_args->detached;
     void *r;
 
     /* Attempt to set the threads name; note that this is for debug, so
@@ -389,7 +443,7 @@ static void *qemu_thread_start(void *args)
 #pragma GCC diagnostic ignored "-Wstringop-overflow"
 #endif
 
-    pthread_cleanup_push(qemu_thread_atexit_notify, NULL);
+    pthread_cleanup_push(qemu_thread_atexit_notify, detached);
     r = start_routine(arg);
     pthread_cleanup_pop(1);
 
@@ -412,9 +466,11 @@ void qemu_thread_create(QemuThread *thread, const char *name,
         error_exit(err, __func__);
     }
 
+#ifndef LIBRETRO
     if (mode == QEMU_THREAD_DETACHED) {
         pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     }
+#endif
 
     /* Leave signal handling to the iothread.  */
     sigfillset(&set);
@@ -430,6 +486,21 @@ void qemu_thread_create(QemuThread *thread, const char *name,
     qemu_thread_args->start_routine = start_routine;
     qemu_thread_args->arg = arg;
 
+#ifdef LIBRETRO
+    if (mode == QEMU_THREAD_DETACHED) {
+        DetachedThread *t = g_new0(DetachedThread, 1);
+
+        detached_reap();
+        qemu_thread_args->detached = t;
+        pthread_mutex_lock(&detached_lock);
+        err = pthread_create(&thread->thread, &attr,
+                             qemu_thread_start, qemu_thread_args);
+        t->thread = thread->thread;
+        t->next = detached_threads;
+        detached_threads = t;
+        pthread_mutex_unlock(&detached_lock);
+    } else
+#endif
     err = pthread_create(&thread->thread, &attr,
                          qemu_thread_start, qemu_thread_args);
 

@@ -1222,9 +1222,13 @@ void pgraph_gl_init_shaders(PGRAPHState *pg)
     r->prewarm.state = -1;
 }
 
+static void shader_gen_stop(void);
+
 void pgraph_gl_finalize_shaders(PGRAPHState *pg)
 {
     PGRAPHGLState *r = pg->gl_renderer_state;
+
+    shader_gen_stop();
 
     /* What the flip services hold: the texture touch objects, the seed and
      * prewarm lists. Links in flight stay for the next GL renderer. */
@@ -1657,14 +1661,14 @@ static struct {
 static QemuMutex gen_lock;
 static QemuCond gen_cond;
 static QemuThread gen_thr;
-static bool gen_thr_up;
+static bool gen_thr_up, gen_thr_exit;
 
 static void *shader_gen_worker(void *arg)
 {
     qemu_mutex_lock(&gen_lock);
     for (;;) {
         bool did = false;
-        for (int i = 0; i < GEN_JOBS; i++) {
+        for (int i = 0; i < GEN_JOBS && !gen_thr_exit; i++) {
             if (gen_jobs[i].used && !gen_jobs[i].code) {
                 ShaderModuleCacheKey key = gen_jobs[i].key;
                 qemu_mutex_unlock(&gen_lock);
@@ -1696,11 +1700,31 @@ static void *shader_gen_worker(void *arg)
                 did = true;
             }
         }
+        if (gen_thr_exit) {
+            break;
+        }
         if (!did) {
             qemu_cond_wait(&gen_cond, &gen_lock);
         }
     }
+    qemu_mutex_unlock(&gen_lock);
     return NULL;
+}
+
+/* Ends with the renderer; what is queued waits for the next one's thread */
+static void shader_gen_stop(void)
+{
+    if (!gen_thr_up) {
+        return;
+    }
+    qemu_mutex_lock(&gen_lock);
+    gen_thr_exit = true;
+    qemu_cond_broadcast(&gen_cond);
+    qemu_mutex_unlock(&gen_lock);
+    qemu_thread_join(&gen_thr);
+    qemu_cond_destroy(&gen_cond);
+    qemu_mutex_destroy(&gen_lock);
+    gen_thr_up = gen_thr_exit = false;
 }
 
 /* Under gen_lock. True if queued (or already present). */

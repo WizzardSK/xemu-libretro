@@ -41,6 +41,8 @@ typedef struct XDFault {
 /* Whether this host has what the mirror takes; sets it up at the first
  * call. A reason for the log when not. */
 int xd_host_init(const char **why);
+/* Everything xd_host_init took, back to the host; no guest code runs. */
+void xd_host_exit(void);
 
 unsigned char *xd_mirror_base(void);
 

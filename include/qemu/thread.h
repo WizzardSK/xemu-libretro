@@ -243,6 +243,14 @@ void qemu_thread_atexit_add(struct Notifier *notifier);
  */
 void qemu_thread_atexit_remove(struct Notifier *notifier);
 
+#ifdef LIBRETRO
+/*
+ * The core's code goes away with the core, so its detached threads are waited
+ * for as well: false when one still runs after @timeout_ms.
+ */
+bool qemu_thread_join_detached(int timeout_ms);
+#endif
+
 #ifdef CONFIG_TSAN
 #include <sanitizer/tsan_interface.h>
 #endif

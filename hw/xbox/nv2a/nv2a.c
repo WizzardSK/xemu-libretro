@@ -487,10 +487,15 @@ static void nv2a_exitfn(PCIDevice *dev)
     NV2AState *d;
     d = NV2A_DEVICE(dev);
 
+    qemu_mutex_lock(&d->pfifo.lock);
     d->exiting = true;
-
     qemu_cond_broadcast(&d->pfifo.fifo_cond);
+    qemu_mutex_unlock(&d->pfifo.lock);
+
+    /* it may be waiting for the BQL, to raise an interrupt */
+    bql_unlock();
     qemu_thread_join(&d->pfifo.thread);
+    bql_lock();
 
     pgraph_destroy(&d->pgraph);
 }

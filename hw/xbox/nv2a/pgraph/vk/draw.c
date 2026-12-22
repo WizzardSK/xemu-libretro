@@ -26,6 +26,7 @@
 
 static void pump_quiesce(PGRAPHVkState *r);
 static void async_quiesce(PGRAPHVkState *r);
+static void workers_stop(void);
 static void gpl_init(PGRAPHVkState *r);
 static void gpl_finalize(PGRAPHVkState *r);
 static void destroy_framebuffer_cache(PGRAPHVkState *r);
@@ -348,6 +349,7 @@ void pgraph_vk_finalize_pipelines(PGRAPHState *pg)
 
     pump_quiesce(r);
     async_quiesce(r);
+    workers_stop();
     for (unsigned i = 0; i < r->pump.n; i++) {
         g_array_free(r->pump.retry[i], true);
     }
@@ -1021,14 +1023,17 @@ static QemuThread gpl_worker_thread;
 static QemuMutex gpl_worker_lock;
 static QemuCond gpl_worker_cond;
 static LibJob *gpl_worker_job, *gpl_worker_last;
-static bool gpl_worker_done, gpl_worker_started;
+static bool gpl_worker_done, gpl_worker_started, gpl_worker_exit;
 
 static void *gpl_worker_fn(void *opaque)
 {
     qemu_mutex_lock(&gpl_worker_lock);
     for (;;) {
-        while (!gpl_worker_job) {
+        while (!gpl_worker_job && !gpl_worker_exit) {
             qemu_cond_wait(&gpl_worker_cond, &gpl_worker_lock);
+        }
+        if (!gpl_worker_job) {
+            break;
         }
         LibJob *job = gpl_worker_job;
         qemu_mutex_unlock(&gpl_worker_lock);
@@ -1041,6 +1046,7 @@ static void *gpl_worker_fn(void *opaque)
         gpl_worker_done = true;
         qemu_cond_broadcast(&gpl_worker_cond);
     }
+    qemu_mutex_unlock(&gpl_worker_lock);
     return NULL;
 }
 
@@ -1048,10 +1054,11 @@ static void gpl_worker_submit(LibJob *job)
 {
     if (!gpl_worker_started) {
         gpl_worker_started = true;
+        gpl_worker_exit = false;
         qemu_mutex_init(&gpl_worker_lock);
         qemu_cond_init(&gpl_worker_cond);
         qemu_thread_create(&gpl_worker_thread, "vk-pipe", gpl_worker_fn, NULL,
-                           QEMU_THREAD_DETACHED);
+                           QEMU_THREAD_JOINABLE);
     }
     lib_job_link(job);
 
@@ -1364,14 +1371,17 @@ static unsigned pump_w, pump_r, pump_d; /* queued, compiled, drained */
 static QemuThread pump_thread;
 static QemuMutex pump_lock;
 static QemuCond pump_cond;
-static bool pump_started;
+static bool pump_started, pump_exit;
 
 static void *pump_worker_fn(void *opaque)
 {
     qemu_mutex_lock(&pump_lock);
     for (;;) {
-        while (pump_r == pump_w) {
+        while (pump_r == pump_w && !pump_exit) {
             qemu_cond_wait(&pump_cond, &pump_lock);
+        }
+        if (pump_r == pump_w) {
+            break;
         }
         LibJob *job = &pump_jobs[pump_r % PUMP_RING];
         qemu_mutex_unlock(&pump_lock);
@@ -1381,6 +1391,7 @@ static void *pump_worker_fn(void *opaque)
         pump_r++;
         qemu_cond_broadcast(&pump_cond);
     }
+    qemu_mutex_unlock(&pump_lock);
     return NULL;
 }
 
@@ -1435,10 +1446,11 @@ static void pump_submit(LibJob *job)
     lib_job_link(job); /* ring slots never move */
     if (!pump_started) {
         pump_started = true;
+        pump_exit = false;
         qemu_mutex_init(&pump_lock);
         qemu_cond_init(&pump_cond);
         qemu_thread_create(&pump_thread, "vk-libpump", pump_worker_fn, NULL,
-                           QEMU_THREAD_DETACHED);
+                           QEMU_THREAD_JOINABLE);
     }
     qemu_mutex_lock(&pump_lock);
     pump_w++;
@@ -1487,7 +1499,9 @@ static struct {
 static uint64_t async_seq;
 static QemuMutex async_lock;
 static QemuCond async_cond, async_done_cond;
-static bool async_started;
+static bool async_started, async_exit;
+static QemuThread async_threads[ASYNC_WORKERS];
+static int async_nthreads;
 
 #ifdef LIBRETRO
 extern int xemu_libretro_async_pipelines;
@@ -1513,6 +1527,9 @@ static void *async_worker_fn(void *opaque)
             }
         }
         if (next < 0) {
+            if (async_exit) {
+                break;
+            }
             qemu_cond_wait(&async_cond, &async_lock);
             continue;
         }
@@ -1525,6 +1542,7 @@ static void *async_worker_fn(void *opaque)
         async_jobs[next].phase = ASYNC_DONE;
         qemu_cond_broadcast(&async_done_cond);
     }
+    qemu_mutex_unlock(&async_lock);
     return NULL;
 }
 
@@ -1534,14 +1552,52 @@ static void async_start(void)
         return;
     }
     async_started = true;
+    async_exit = false;
     qemu_mutex_init(&async_lock);
     qemu_cond_init(&async_cond);
     qemu_cond_init(&async_done_cond);
-    int workers = MIN(ASYNC_WORKERS, MAX(1, (int)g_get_num_processors() / 2));
-    for (int i = 0; i < workers; i++) {
-        QemuThread thread;
-        qemu_thread_create(&thread, "vk-async", async_worker_fn, NULL,
-                           QEMU_THREAD_DETACHED);
+    async_nthreads = MIN(ASYNC_WORKERS,
+                         MAX(1, (int)g_get_num_processors() / 2));
+    for (int i = 0; i < async_nthreads; i++) {
+        qemu_thread_create(&async_threads[i], "vk-async", async_worker_fn,
+                           NULL, QEMU_THREAD_JOINABLE);
+    }
+}
+
+static void worker_join(bool *started, bool *stop, QemuMutex *lock,
+                        QemuCond *cond, QemuThread *threads, int n)
+{
+    if (!*started) {
+        return;
+    }
+    qemu_mutex_lock(lock);
+    *stop = true;
+    qemu_cond_broadcast(cond);
+    qemu_mutex_unlock(lock);
+    for (int i = 0; i < n; i++) {
+        qemu_thread_join(&threads[i]);
+    }
+    qemu_cond_destroy(cond);
+    qemu_mutex_destroy(lock);
+    *started = false;
+}
+
+/* The workers end with the renderer, after the quiesces, and the next one
+ * starts its own: none is left running when the core is unloaded. */
+static void workers_stop(void)
+{
+    bool async_ran = async_started;
+
+    worker_join(&gpl_worker_started, &gpl_worker_exit, &gpl_worker_lock,
+                &gpl_worker_cond, &gpl_worker_thread, 1);
+    gpl_worker_last = NULL;
+    worker_join(&pump_started, &pump_exit, &pump_lock, &pump_cond,
+                &pump_thread, 1);
+    pump_w = pump_r = pump_d = 0;
+    worker_join(&async_started, &async_exit, &async_lock, &async_cond,
+                async_threads, async_nthreads);
+    if (async_ran) {
+        qemu_cond_destroy(&async_done_cond);
     }
 }
 

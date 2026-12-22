@@ -935,7 +935,18 @@ static void qemu_run_exit_notifiers(void)
 {
     BQL_LOCK_GUARD();
     notifier_list_notify(&exit_notifiers, NULL);
+#ifdef LIBRETRO
+    /* once: when the core is taken down, not again as its code goes */
+    notifier_list_init(&exit_notifiers);
+#endif
 }
+
+#ifdef LIBRETRO
+void qemu_libretro_run_exit_notifiers(void)
+{
+    qemu_run_exit_notifiers();
+}
+#endif
 
 void qemu_init_subsystems(void)
 {

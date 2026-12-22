@@ -47,6 +47,17 @@ static void early_context_init(void)
     glo_set_current(g_nv2a_context_display);
 }
 
+#ifdef LIBRETRO
+/* When the content closes, while the frontend's GL display is still there,
+ * after the renderer has ended; on a thread with no context current */
+void pgraph_gl_libretro_destroy_contexts(void)
+{
+    glo_context_destroy(g_nv2a_context_display);
+    glo_context_destroy(g_nv2a_context_render);
+    g_nv2a_context_display = g_nv2a_context_render = NULL;
+}
+#endif
+
 static void pgraph_gl_init(NV2AState *d, Error **errp)
 {
     PGRAPHState *pg = &d->pgraph;

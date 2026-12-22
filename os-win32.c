@@ -55,6 +55,13 @@ void os_setup_early_signal_handling(void)
     atexit(os_undo_timer_resolution);
 }
 
+#ifdef LIBRETRO
+void os_restore_signal_handling(void)
+{
+    SetConsoleCtrlHandler(qemu_ctrl_handler, FALSE);
+}
+#endif
+
 void os_set_line_buffering(void)
 {
     setbuf(stdout, NULL);

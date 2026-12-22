@@ -2784,6 +2784,30 @@ static void reclaim_ramblock(RAMBlock *block)
     g_free(block);
 }
 
+#ifdef LIBRETRO
+/* The guest's memory back to the host, when the machine is taken down for
+ * good: every thread that could touch it has ended. The blocks' own structs
+ * stay, the devices still point to them. */
+void qemu_libretro_free_ram(void)
+{
+    RAMBlock *block;
+
+    QLIST_FOREACH(block, &ram_list.blocks, next) {
+        if (!block->host || (block->flags & RAM_PREALLOC) || block->fd >= 0) {
+            continue;
+        }
+#if XD_AVAILABLE
+        if (xd_ram_block_free(block->host, block->max_length)) {
+            block->host = NULL;
+            continue;
+        }
+#endif
+        qemu_anon_ram_free(block->host, block->max_length);
+        block->host = NULL;
+    }
+}
+#endif
+
 void qemu_ram_free(RAMBlock *block)
 {
     g_autofree char *name = NULL;

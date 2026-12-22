@@ -54,6 +54,11 @@ static void termsig_handler(int signal, siginfo_t *info, void *c)
     qemu_system_killed(info->si_signo, info->si_pid);
 }
 
+#ifdef LIBRETRO
+static struct sigaction old_termsig[3];
+static bool termsig_ours;
+#endif
+
 void os_setup_signal_handling(void)
 {
     struct sigaction act;
@@ -61,10 +66,38 @@ void os_setup_signal_handling(void)
     memset(&act, 0, sizeof(act));
     act.sa_sigaction = termsig_handler;
     act.sa_flags = SA_SIGINFO;
+#ifdef LIBRETRO
+    sigaction(SIGINT,  &act, &old_termsig[0]);
+    sigaction(SIGHUP,  &act, &old_termsig[1]);
+    sigaction(SIGTERM, &act, &old_termsig[2]);
+    termsig_ours = true;
+#else
     sigaction(SIGINT,  &act, NULL);
     sigaction(SIGHUP,  &act, NULL);
     sigaction(SIGTERM, &act, NULL);
+#endif
 }
+
+#ifdef LIBRETRO
+/* The frontend's own handlers back, before the code of these goes away */
+void os_restore_signal_handling(void)
+{
+    static const int sigs[] = { SIGINT, SIGHUP, SIGTERM };
+
+    if (!termsig_ours) {
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        struct sigaction now;
+        if (!sigaction(sigs[i], NULL, &now) &&
+            (now.sa_flags & SA_SIGINFO) &&
+            now.sa_sigaction == termsig_handler) {
+            sigaction(sigs[i], &old_termsig[i], NULL);
+        }
+    }
+    termsig_ours = false;
+}
+#endif
 
 void os_set_proc_name(const char *s)
 {

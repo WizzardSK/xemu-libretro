@@ -919,3 +919,25 @@ size_t tcg_code_capacity(void)
 
     return capacity;
 }
+
+#ifdef LIBRETRO
+/* The code buffer back to the host, once no thread runs guest code any more */
+void tcg_libretro_free_code(void)
+{
+    /* tcg_region_init took the last guard page off the size */
+    size_t size = region.total_size + qemu_real_host_page_size();
+
+    if (!region.start_aligned) {
+        return;
+    }
+#ifdef _WIN32
+    VirtualFree(region.start_aligned, 0, MEM_RELEASE);
+#else
+    munmap(region.start_aligned, size);
+    if (tcg_splitwx_diff) {
+        munmap((char *)region.start_aligned + tcg_splitwx_diff, size);
+    }
+#endif
+    region.start_aligned = NULL;
+}
+#endif

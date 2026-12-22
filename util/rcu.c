@@ -278,6 +278,11 @@ retry:
     return node;
 }
 
+#ifdef LIBRETRO
+static QemuThread rcu_thread;
+static bool rcu_thread_running, rcu_thread_exit;
+#endif
+
 static void *call_rcu_thread(void *opaque)
 {
     struct rcu_head *node;
@@ -297,6 +302,12 @@ static void *call_rcu_thread(void *opaque)
             if (n) {
                 break;
             }
+#ifdef LIBRETRO
+            if (qatomic_read(&rcu_thread_exit)) {
+                rcu_unregister_thread();
+                return NULL;
+            }
+#endif
 
 #if defined(CONFIG_MALLOC_TRIM)
             malloc_trim(4 * 1024 * 1024);
@@ -424,7 +435,9 @@ void rcu_remove_force_rcu_notifier(Notifier *n)
 
 static void rcu_init_complete(void)
 {
+#ifndef LIBRETRO
     QemuThread thread;
+#endif
 
     qemu_mutex_init(&rcu_registry_lock);
     qemu_mutex_init(&rcu_sync_lock);
@@ -435,11 +448,35 @@ static void rcu_init_complete(void)
     /* The caller is assumed to have BQL, so the call_rcu thread
      * must have been quiescent even after forking, just recreate it.
      */
+#ifndef LIBRETRO
     qemu_thread_create(&thread, "call_rcu", call_rcu_thread,
                        NULL, QEMU_THREAD_DETACHED);
+#endif
 
     rcu_register_thread();
 }
+
+#ifdef LIBRETRO
+void rcu_start_thread(void)
+{
+    if (!rcu_thread_running) {
+        rcu_thread_exit = false;
+        qemu_thread_create(&rcu_thread, "call_rcu", call_rcu_thread,
+                           NULL, QEMU_THREAD_JOINABLE);
+        rcu_thread_running = true;
+    }
+}
+
+void rcu_stop_thread(void)
+{
+    if (rcu_thread_running) {
+        qatomic_set(&rcu_thread_exit, true);
+        qemu_event_set(&rcu_call_ready_event);
+        qemu_thread_join(&rcu_thread);
+        rcu_thread_running = false;
+    }
+}
+#endif
 
 static int atfork_depth = 1;
 
@@ -453,7 +490,7 @@ void rcu_disable_atfork(void)
     atfork_depth--;
 }
 
-#ifdef CONFIG_POSIX
+#if defined(CONFIG_POSIX) && !defined(LIBRETRO)
 static void rcu_init_lock(void)
 {
     if (atfork_depth < 1) {
@@ -488,7 +525,7 @@ static void rcu_init_child(void)
 static void __attribute__((__constructor__)) rcu_init(void)
 {
     smp_mb_global_init();
-#ifdef CONFIG_POSIX
+#if defined(CONFIG_POSIX) && !defined(LIBRETRO)
     pthread_atfork(rcu_init_lock, rcu_init_unlock, rcu_init_child);
 #endif
     rcu_init_complete();

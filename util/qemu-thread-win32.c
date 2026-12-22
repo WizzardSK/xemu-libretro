@@ -269,7 +269,55 @@ static __thread QemuThreadData *qemu_thread_data;
 static void run_main_thread_exit(void)
 {
     notifier_list_notify(&main_thread_exit, NULL);
+#ifdef LIBRETRO
+    /* once: qemu_thread_join_detached, then atexit with the DLL */
+    notifier_list_init(&main_thread_exit);
+#endif
 }
+
+#ifdef LIBRETRO
+/* The detached threads' handles: see qemu_thread_join_detached */
+typedef struct DetachedThread {
+    HANDLE handle;
+    struct DetachedThread *next;
+} DetachedThread;
+
+static SRWLOCK detached_lock = SRWLOCK_INIT;
+static DetachedThread *detached_threads;
+
+/* Drops the threads that have ended; whether some still run */
+static bool detached_reap(void)
+{
+    DetachedThread **p = &detached_threads, *t;
+    bool left;
+
+    AcquireSRWLockExclusive(&detached_lock);
+    while ((t = *p)) {
+        if (WaitForSingleObject(t->handle, 0) == WAIT_OBJECT_0) {
+            *p = t->next;
+            CloseHandle(t->handle);
+            g_free(t);
+        } else {
+            p = &t->next;
+        }
+    }
+    left = detached_threads != NULL;
+    ReleaseSRWLockExclusive(&detached_lock);
+    return left;
+}
+
+bool qemu_thread_join_detached(int timeout_ms)
+{
+    while (detached_reap()) {
+        if (timeout_ms <= 0) {
+            return false;
+        }
+        Sleep(5);
+        timeout_ms -= 5;
+    }
+    return true;
+}
+#endif
 
 void qemu_thread_atexit_add(Notifier *notifier)
 {
@@ -400,6 +448,18 @@ void qemu_thread_create(QemuThread *thread, const char *name,
             fflush(stderr);
         }
     }
+#ifdef LIBRETRO
+    if (mode == QEMU_THREAD_DETACHED) {
+        DetachedThread *t = g_new0(DetachedThread, 1);
+
+        detached_reap();
+        t->handle = hThread;
+        AcquireSRWLockExclusive(&detached_lock);
+        t->next = detached_threads;
+        detached_threads = t;
+        ReleaseSRWLockExclusive(&detached_lock);
+    } else
+#endif
     CloseHandle(hThread);
 
     thread->data = data;

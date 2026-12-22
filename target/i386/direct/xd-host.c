@@ -100,6 +100,7 @@ static struct {
 } xd;
 
 static int xd_os_setup(void);
+static void xd_os_teardown(void);
 static void *xd_os_ram_alloc(XDRam *r, size_t size);
 static void xd_os_ram_free(XDRam *r);
 static int xd_os_map(unsigned char *at, const XDRam *r, size_t off, int w);
@@ -125,6 +126,26 @@ int xd_host_init(const char **why)
         *why = xd.state > 0 ? NULL : xd.why;
     }
     return xd.state > 0;
+}
+
+void xd_host_exit(void)
+{
+    int i;
+
+    if (xd.state <= 0) {
+        return;
+    }
+    xd_mirror_flush();
+    for (i = 0; i < xd.nram; i++) {
+        if (xd.ram[i].size) {
+            xd_os_ram_free(&xd.ram[i]);
+        }
+    }
+    xd_os_teardown();
+    free((void *)xd.vstate);
+    free(xd.mlist);
+    free((void *)xd.shown);
+    memset(&xd, 0, sizeof(xd));
 }
 
 unsigned char *xd_mirror_base(void)
@@ -675,6 +696,27 @@ static int xd_os_setup(void)
     return 1;
 }
 
+/* The handlers that were there, unless someone has replaced these since */
+static void xd_sig_restore(int sig, const struct sigaction *old)
+{
+    struct sigaction now;
+
+    if (!sigaction(sig, NULL, &now) && (now.sa_flags & SA_SIGINFO) &&
+        now.sa_sigaction == xd_segv) {
+        sigaction(sig, old, NULL);
+    }
+}
+
+static void xd_os_teardown(void)
+{
+    xd_sig_restore(SIGSEGV, &xd_old_segv);
+    xd_sig_restore(SIGBUS, &xd_old_bus);
+    xd_sig_restore(SIGFPE, &xd_old_fpe);
+    munmap(xd.reserve, (size_t)XD_PAGES * 4096u + 2 * (size_t)XD_GUARD);
+    close(xd_void_fd);
+    xd_void_fd = -1;
+}
+
 static void *xd_os_ram_alloc(XDRam *r, size_t size)
 {
     void *p;
@@ -798,6 +840,8 @@ static LONG CALLBACK xd_veh(EXCEPTION_POINTERS *ep)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+static PVOID xd_veh_handle;
+
 static int xd_os_setup(void)
 {
     HMODULE k = GetModuleHandleA("kernelbase.dll");
@@ -821,11 +865,31 @@ static int xd_os_setup(void)
         return 0;
     }
     xd.base = xd.reserve + XD_GUARD;
-    if (!AddVectoredExceptionHandler(1, xd_veh)) {
+    xd_veh_handle = AddVectoredExceptionHandler(1, xd_veh);
+    if (!xd_veh_handle) {
         xd.why = "no exception handler";
         return 0;
     }
     return 1;
+}
+
+/* The views are gone; the reservation is in as many placeholders as pages
+ * have been shown, each with an allocation of its own */
+static void xd_os_teardown(void)
+{
+    size_t len = (size_t)XD_PAGES * 4096u + 2 * (size_t)XD_GUARD;
+    unsigned char *at = xd.reserve, *end = xd.reserve + len;
+    MEMORY_BASIC_INFORMATION mi;
+
+    RemoveVectoredExceptionHandler(xd_veh_handle);
+    while (at < end && VirtualQuery(at, &mi, sizeof(mi)) && mi.RegionSize) {
+        unsigned char *next = (unsigned char *)mi.BaseAddress + mi.RegionSize;
+
+        if (mi.State == MEM_RESERVE) {
+            VirtualFree(mi.AllocationBase, 0, MEM_RELEASE);
+        }
+        at = next;
+    }
 }
 
 static void *xd_os_ram_alloc(XDRam *r, size_t size)
@@ -931,6 +995,10 @@ static int xd_os_setup(void)
 {
     xd.why = "not on this host";
     return 0;
+}
+
+static void xd_os_teardown(void)
+{
 }
 
 static void *xd_os_ram_alloc(XDRam *r, size_t size)

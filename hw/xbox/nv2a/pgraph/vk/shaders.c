@@ -692,12 +692,17 @@ static void vk_spec_compile_state(const ShaderState *st)
     }
 }
 
+static bool vk_spec_exit;
+
 static void *vk_spec_worker_fn(void *opaque)
 {
     qemu_mutex_lock(&vk_spec_lock);
     for (;;) {
-        while (vk_spec_r == vk_spec_w) {
+        while (vk_spec_r == vk_spec_w && !vk_spec_exit) {
             qemu_cond_wait(&vk_spec_cond, &vk_spec_lock);
+        }
+        if (vk_spec_r == vk_spec_w) {
+            break;
         }
         ShaderState st =
             vk_spec_pending[vk_spec_r % ARRAY_SIZE(vk_spec_pending)];
@@ -719,6 +724,7 @@ static void *vk_spec_worker_fn(void *opaque)
         vk_known_record(h, false);
         qemu_mutex_lock(&vk_spec_lock);
     }
+    qemu_mutex_unlock(&vk_spec_lock);
     return NULL;
 }
 
@@ -747,8 +753,8 @@ static void vk_spec_release_adopted(uint64_t h)
 }
 
 /* Before glslang goes away (finalize): drop what is queued, freeing its
- * track slots, and wait for the compile in progress. The worker stays,
- * idle, for the next Vulkan renderer. */
+ * track slots, wait for the compile in progress and end the worker. The next
+ * Vulkan renderer starts its own. */
 static void vk_spec_quiesce(void)
 {
     if (!vk_spec_started) {
@@ -764,7 +770,13 @@ static void vk_spec_quiesce(void)
             vk_spec_track[i].phase = 0;
         }
     }
+    vk_spec_exit = true;
+    qemu_cond_broadcast(&vk_spec_cond);
     qemu_mutex_unlock(&vk_spec_lock);
+    qemu_thread_join(&vk_spec_thread);
+    qemu_cond_destroy(&vk_spec_cond);
+    qemu_mutex_destroy(&vk_spec_lock);
+    vk_spec_started = false;
 }
 
 /* Whether the state is tracked: queued now, or already. */
@@ -772,10 +784,11 @@ static bool vk_spec_queue(uint64_t h, const ShaderState *st)
 {
     if (!vk_spec_started) {
         vk_spec_started = true;
+        vk_spec_exit = false;
         qemu_mutex_init(&vk_spec_lock);
         qemu_cond_init(&vk_spec_cond);
         qemu_thread_create(&vk_spec_thread, "vk-firstmeet", vk_spec_worker_fn,
-                           NULL, QEMU_THREAD_DETACHED);
+                           NULL, QEMU_THREAD_JOINABLE);
     }
     qemu_mutex_lock(&vk_spec_lock);
     bool tracked = vk_spec_find(h) >= 0;

@@ -315,6 +315,9 @@ void xemu_lr_prof_start(void)
     prof_bases = g_array_new(FALSE, TRUE, sizeof(uintptr_t));
     g_array_set_size(prof_bases, 1);
     prof_stop = 0;
+    if (xd_active) {
+        xd_stats_begin();
+    }
     prof_start_us = g_get_monotonic_time();
     prof_thread = CreateThread(NULL, 0, prof_fn, NULL, 0, NULL);
     if (prof_thread) {
@@ -405,7 +408,7 @@ static void prof_report(ProfTarget *t, XemuLrProfLog log, FILE *f)
         if (xd_active) {
             /* CPU Core: Direct x86. Samples: of the translated code's,
              * those in its blocks ("direct" lines: per guest block). The
-             * xd lines count since the content started. */
+             * xd lines count since the profile started. */
             fprintf(f, "# jit_direct %" PRIu64 " jit_recompiler %" PRIu64
                     "\n", t->jit_direct,
                     t->jit - t->jit_direct - t->jit_unknown);
@@ -426,6 +429,33 @@ static void prof_report(ProfTarget *t, XemuLrProfLog log, FILE *f)
                         e->count);
             }
             g_array_free(direct, TRUE);
+        }
+        if (xd_active && t == &prof_vcpu) {
+            /* the blocks only ever seen as the recompiler's: why, the
+             * samples by reason and the hottest ones */
+            GHashTable *why = g_hash_table_new(g_str_hash, g_str_equal);
+            unsigned shown = 0;
+            for (unsigned i = 0; i < guest->len; i++) {
+                ProfEntry *e = &g_array_index(guest, ProfEntry, i);
+                const char *w = xd_why((uint32_t)e->key);
+                if (g_hash_table_lookup(t->direct,
+                                        GSIZE_TO_POINTER((gsize)e->key))) {
+                    continue;
+                }
+                g_hash_table_insert(why, (gpointer)w, GSIZE_TO_POINTER(
+                    GPOINTER_TO_SIZE(g_hash_table_lookup(why, w)) +
+                    (gsize)e->count));
+                if (shown++ < 60) {
+                    fprintf(f, "why 0x%08" PRIx64 " %" PRIu64 " %s\n",
+                            e->key, e->count, w);
+                }
+            }
+            g_hash_table_iter_init(&it, why);
+            while (g_hash_table_iter_next(&it, &k, &v)) {
+                fprintf(f, "# recompiler blocks, %s: %" PRIu64 " samples\n",
+                        (char *)k, (uint64_t)GPOINTER_TO_SIZE(v));
+            }
+            g_hash_table_destroy(why);
         }
         for (unsigned i = 0; i < host->len; i++) {
             ProfEntry *e = &g_array_index(host, ProfEntry, i);

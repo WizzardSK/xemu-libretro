@@ -110,6 +110,9 @@ static uint8_t xd_ret_pages[1 << 17];
 static uint32_t xd_ret_flags[XD_RET_IDS];
 static int xd_ret_ids;
 
+bool xd_stats_on;
+uint64_t xd_stores_beside, xd_pages_precise, xd_pages_dear;
+
 /* What the core did, for the tests (xd_stats_report): counted where a
  * block is made or a fault is taken, never where a block runs. */
 static struct {
@@ -117,7 +120,30 @@ static struct {
     uint64_t flushes, kept;
     uint64_t lookups, lookups_tcg, purges, nocache;
     uint64_t fp_blocks, fp_fills, fp_refused, fp_calls, bails, others;
-    uint64_t forgets;
+    uint64_t forgets, forgets_tcg;
+    /* Why a computed jump asked the lookup (xd_ret_miss): its block's
+     * entry empty, there from an earlier generation, another block's, or
+     * the block's after all; no form of flags for it. And what forgot
+     * the whole table: a TLB page flush (the rest are full flushes of the
+     * jump cache); and blocks of TCG's in it that were invalidated. */
+    uint64_t miss_empty, miss_old, miss_other, miss_match, miss_noform;
+    uint64_t purge_page, purge_tcg;
+    /* Full flushes of the jump cache that left the table, the mapping of
+     * every page it has blocks at being what it was; and stores into a
+     * page of code (stepped by TCG), for xd_code_writers */
+    uint64_t flush_kept, code_writes;
+    /* Blocks asked for that may have no floating-point instructions, by
+     * why (xd_block_prepare), and the control words of the last one */
+    uint64_t nofp_flags, nofp_x87, nofp_pending, nofp_sse, nofp_other, fp_ok;
+    uint32_t nofp_fpuc, nofp_fpus, nofp_mxcsr;
+    /* States loaded with the division by zero unmasked, and stored after
+     * one had happened */
+    uint64_t fp_zm, fp_ze;
+    /* Blocks invalidated, by what (xd_inval_note), direct ones of them;
+     * 4-8 split the CPU's stores by where they came from (xd_code_store) */
+    uint64_t inval[9], inval_direct[9];
+    /* Calls of xd_code_store, by where the store came from */
+    uint64_t store_from[5];
     /* x87 stack: loads with the register a push takes in use (the
      * recompiler does not check it, the host's x87 does), and stack faults
      * the host's x87 noted in blocks (overflows of them) */
@@ -142,6 +168,50 @@ static struct {
     uint8_t fp_affinity;
 } xd_sites[XD_SITES];
 _Static_assert(sizeof(xd_sites[0]) == 8, "learner slot uses existing padding");
+
+/* Why the block at a place in the machine's RAM is the recompiler's, for
+ * the vCPU profile (xd_why): noted where a block is made or given back,
+ * and kept from the start, as most of that is before a profile runs. */
+#define XD_WHY_REFUSED 16   /* its first instruction is not translated */
+#define XD_WHY_STATE   32   /* the CPU state's flags */
+static struct {
+    uint32_t at;
+    uint32_t reasons;
+} xd_whys[65536];
+
+static void xd_why_note(uint32_t at, uint32_t reason)
+{
+    unsigned i = (at ^ (at >> 16)) & (ARRAY_SIZE(xd_whys) - 1);
+
+    if (xd_whys[i].at != at) {
+        xd_whys[i].reasons = 0;
+        xd_whys[i].at = at;
+    }
+    xd_whys[i].reasons |= reason;
+}
+
+/* the instruction at eip of the (direct) block tb */
+static void xd_why_insn(const TranslationBlock *tb, uint32_t eip,
+                        uint32_t reason)
+{
+    if (tb_page_addr0(tb) != -1) {
+        xd_why_note((uint32_t)(tb_page_addr0(tb) & TARGET_PAGE_MASK) |
+                    (eip & ~TARGET_PAGE_MASK), reason);
+    }
+}
+
+const char *xd_why(uint32_t at)
+{
+    unsigned i = (at ^ (at >> 16)) & (ARRAY_SIZE(xd_whys) - 1);
+    uint32_t r = xd_whys[i].at == at ? xd_whys[i].reasons : 0;
+
+    return r & XD_SITE_IO ? "device access" :
+           r & XD_SITE_FAULT ? "faults" :
+           r & XD_SITE_BAIL ? "left to run an instruction" :
+           r & XD_SITE_LEFT ? "kept jumping to recompiler blocks" :
+           r & XD_WHY_REFUSED ? "instruction not translated" :
+           r & XD_WHY_STATE ? "CPU state" : "not known";
+}
 
 static unsigned xd_site_slot(uint32_t pc)
 {
@@ -580,6 +650,7 @@ static void xd_left(CPUX86State *env, TranslationBlock *tb, unsigned slot)
     }
     xd_stats.left++;
     xd_site_hit(xd_block_pc(tb), XD_SITE_LEFT);
+    xd_why_insn(tb, xd_block_pc(tb), XD_SITE_LEFT);
     tb_phys_invalidate_recompile(tb);
 }
 
@@ -707,6 +778,9 @@ static int xd_fp_fill(CPUX86State *env)
         memcpy(img + XD_FX_XMM + 16 * i, &env->xmm_regs[i], 16);
     }
     stw_le_p(img + XD_FX_FCW, env->fpuc | XD_FCW_ZM);
+    if (!(env->fpuc & XD_FCW_ZM)) {
+        xd_stats.fp_zm++;
+    }
     stl_le_p(img + XD_FX_MXCSR, env->mxcsr);
     xd_stats.fp_fills++;
     return 1;
@@ -723,6 +797,7 @@ static void xd_fp_spill(CPUX86State *env)
         /* A division by zero the guest has unmasked: pending (ES, B), as
          * the recompiler's own leave it, so that the recompiler runs what
          * follows and raises it. With the hardware FPU it raises none. */
+        xd_stats.fp_ze++;
         if (!g_config.perf.hard_fpu) {
             env->fpus |= 0x8080;
         }
@@ -762,6 +837,82 @@ static void xd_fp_leave(CPUX86State *env)
 /* An instruction a block found it may not run when it came to it (the
  * guest's state is the CPU state's, EIP the instruction's): TCG runs it;
  * its blocks end before it once that has happened a few times. */
+/* The guest-physical pages whose blocks writes that are not the CPU's
+ * ([0]) and the CPU's stores ([1]) invalidate most, direct-mapped */
+#define XD_INVAL_PAGES 256
+static struct {
+    uint32_t page;
+    uint64_t count;
+} xd_inval_pages[2][XD_INVAL_PAGES];
+
+void xd_inval_note(int src, uint32_t page, bool direct)
+{
+    if (src < 0 || src > 8) {
+        src = 0;
+    }
+    xd_stats.inval[src]++;
+    xd_stats.inval_direct[src] += direct;
+    if (src == 1 || src >= 4) {
+        int w = src != 1;
+        unsigned int i = (page ^ (page >> 8)) & (XD_INVAL_PAGES - 1);
+
+        if (xd_inval_pages[w][i].page != page) {
+            xd_inval_pages[w][i].page = page;
+            xd_inval_pages[w][i].count = 0;
+        }
+        xd_inval_pages[w][i].count++;
+    }
+}
+
+/* Which instructions store into pages of code (KOTOR throws blocks away
+ * all the time): direct-mapped counts by the store's EIP, the last
+ * address each stored to; for the profile */
+#define XD_CODE_WRITERS 512
+static struct {
+    uint32_t eip, addr;
+    uint64_t count;
+} xd_code_writers[XD_CODE_WRITERS];
+static int64_t xd_code_write_addr = -1;
+
+void xd_code_writer(uint32_t eip, uint32_t addr)
+{
+    unsigned int i = (eip ^ (eip >> 9)) & (XD_CODE_WRITERS - 1);
+
+    if (xd_code_writers[i].eip != eip) {
+        xd_code_writers[i].eip = eip;
+        xd_code_writers[i].count = 0;
+    }
+    xd_code_writers[i].count++;
+    xd_code_writers[i].addr = addr;
+}
+
+/* A store of the CPU's into a page of code (notdirty_write), ra the host
+ * address it came from: which code made it. Returns where it came from:
+ * 0 a recompiler block, 1 a direct block, 2 no return address (the page
+ * walker's probe, a helper without one), 3 a PC-relative block, 4 code
+ * that is not a block's. The EIP noted for 2 and 4 is the CPU state's. */
+int xd_code_store(uint32_t addr, uintptr_t ra)
+{
+    TranslationBlock *w = ra ? tcg_tb_lookup(ra) : NULL;
+    uint32_t eip;
+    int from;
+
+    if (w && !(tb_cflags(w) & CF_PCREL)) {
+        from = w->xd_entry ? 1 : 0;
+        eip = (uint32_t)w->pc;
+    } else {
+        from = !ra ? 2 : w ? 3 : 4;
+        eip = current_cpu ? (uint32_t)cpu_env(current_cpu)->eip : 0;
+    }
+    xd_stats.store_from[from]++;
+    if (from != 1) {
+        /* tagged in the top bits' place the guest's code never is at */
+        xd_code_writer(from == 0 ? eip : (eip & 0x0fffffff) |
+                       (uint32_t)(from + 0xc) << 28, addr);
+    }
+    return from;
+}
+
 static void xd_bail(CPUX86State *env, TranslationBlock *tb) G_NORETURN;
 
 static void xd_bail(CPUX86State *env, TranslationBlock *tb)
@@ -769,6 +920,7 @@ static void xd_bail(CPUX86State *env, TranslationBlock *tb)
     CPUState *cs = env_cpu(env);
 
     xd_stats.bails++;
+    xd_why_insn(tb, env->eip, XD_SITE_BAIL);
     if (xd_site_hit(env->eip, XD_SITE_BAIL) && !(tb_cflags(tb) & CF_INVALID)) {
         tb_phys_invalidate_recompile(tb);
     }
@@ -815,6 +967,11 @@ static void xd_step_tcg(CPUX86State *env, bool always)
     env->cc_src = f->rflags & (CC_O | CC_S | CC_Z | CC_A | CC_P | CC_C);
     env->cc_op = CC_OP_EFLAGS;
     xd_stats.steps++;
+    xd_why_insn(tb, env->eip, always ? XD_SITE_IO : XD_SITE_FAULT);
+    if (xd_code_write_addr >= 0) {
+        xd_code_writer((uint32_t)env->eip, (uint32_t)xd_code_write_addr);
+        xd_code_write_addr = -1;
+    }
     if (xd_site_hit(env->eip, always ? XD_SITE_IO : XD_SITE_FAULT)) {
         /* Its blocks end before it from now on. This one is not kept to
          * be found again by its bytes (tb-maint.c): it would come back
@@ -861,6 +1018,11 @@ static void xd_fault_enter(CPUX86State *env)
          * it, and no different from any other page */
         xd_stats.dirtied++;
         flags = 0;
+    } else if (f->write && (flags & TLB_NOTDIRTY)) {
+        /* a store into a page of code: TCG runs it, and what it stores
+         * over goes */
+        xd_stats.code_writes++;
+        xd_code_write_addr = guest;
     }
     if (flags == 0 && host) {
         if (!xd_pt_note(env, (uint32_t)guest, host)) {
@@ -978,6 +1140,7 @@ void xd_ret_cache_flush_all(CPUState *cpu)
             }
         }
         if (i == xd_ret_nlist) {
+            xd_stats.flush_kept++;
             return;
         }
     }
@@ -990,6 +1153,7 @@ void xd_ret_cache_purge_page(unsigned long long vaddr)
 
     if (vaddr > UINT32_MAX ||
         (xd_ret_pages[page >> 3] & (1u << (page & 7)))) {
+        xd_stats.purge_page++;
         xd_ret_cache_purge();
     }
 }
@@ -1019,6 +1183,43 @@ void xd_ret_cache_purge(void)
         for (i = 0; i < (size_t)2 << XD_RET_BITS; i++) {
             retro_atomic_store_relaxed_64(&XD_RET_T(2 * i), 0);
         }
+    }
+}
+
+/* Why the computed jump to pc asked the lookup, for the profile: what
+ * the table held where the block's entry goes (generation as read before
+ * the lookup; tcg: the block is the recompiler's, in the second half) */
+void xd_ret_miss(uint64_t generation, vaddr pc, uint32_t flags, bool tcg)
+{
+    int id = xd_ret_id(flags, false);
+    size_t i;
+    uint64_t key;
+
+    if (id < 0) {
+        xd_stats.miss_noform++;
+        return;
+    }
+    i = XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS);
+    if (tcg) {
+        i += (size_t)1 << XD_RET_BITS;
+    }
+    key = (uint64_t)retro_atomic_load_acquire_64(&XD_RET_T(2 * i));
+    if ((uint32_t)key != (uint32_t)pc) {
+        uint64_t key2 = (uint64_t)retro_atomic_load_acquire_64(
+                            &XD_RET_T(2 * (i ^ 1)));
+
+        if ((uint32_t)key2 == (uint32_t)pc || !key) {
+            key = key2 ? key2 : key;
+        }
+    }
+    if (!key) {
+        xd_stats.miss_empty++;
+    } else if ((uint32_t)key != (uint32_t)pc) {
+        xd_stats.miss_other++;
+    } else if (key == (pc | (generation + ((uint64_t)id << 56)))) {
+        xd_stats.miss_match++;
+    } else {
+        xd_stats.miss_old++;
     }
 }
 
@@ -1190,6 +1391,7 @@ void xd_tcg_cache_forget(const TranslationBlock *tb)
     if (__atomic_load_n(&tb->xd_ret, __ATOMIC_RELAXED) != 0xFE) {
         return;
     }
+    xd_stats.purge_tcg++;
     w = xd_tcg_where_of(code);
     for (n = 0; n < XD_TCG_WAYS; n++) {
         uint64_t note = (uint64_t)retro_atomic_load_acquire_64(&w[n]);
@@ -1200,6 +1402,7 @@ void xd_tcg_cache_forget(const TranslationBlock *tb)
 
             if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) == code) {
                 retro_atomic_store_relaxed_64(&e[0], 0);
+                xd_stats.forgets_tcg++;
             }
         }
     }
@@ -1456,6 +1659,10 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
 
     if ((flags & need) != need || (flags & deny) || (cflags & cdeny) ||
         cs_base != 0 || phys_pc == -1 || !host_pc) {
+        /* (not for the single instructions TCG is given to run) */
+        if (phys_pc != -1 && !(cflags & cdeny)) {
+            xd_why_note((uint32_t)phys_pc, XD_WHY_STATE);
+        }
         return false;
     }
     /* the mirror has one set of access rights: the first seen here */
@@ -1491,6 +1698,24 @@ bool xd_block_prepare(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
         (cpu_env(cpu)->features[FEAT_1_EDX] & xd_fp_cpuid) == xd_fp_cpuid &&
         xd_fp_allowed(cpu_env(cpu))) {
         b->fp = XD_FP_X87 | (flags & HF_OSFXSR_MASK ? XD_FP_SSE : 0);
+        xd_stats.fp_ok++;
+    } else {
+        CPUX86State *env = cpu_env(cpu);
+
+        if (flags & (HF_EM_MASK | HF_TS_MASK)) {
+            xd_stats.nofp_flags++;
+        } else if (((env->fpuc | XD_FCW_ZM) & XD_FCW_MASKS) != XD_FCW_MASKS) {
+            xd_stats.nofp_x87++;
+        } else if (env->fpus & 0x80) {
+            xd_stats.nofp_pending++;
+        } else if ((env->mxcsr & XD_MXCSR_MASKS) != XD_MXCSR_MASKS) {
+            xd_stats.nofp_sse++;
+        } else {
+            xd_stats.nofp_other++;
+        }
+        xd_stats.nofp_fpuc = env->fpuc;
+        xd_stats.nofp_fpus = env->fpus;
+        xd_stats.nofp_mxcsr = env->mxcsr;
     }
     return true;
 }
@@ -1504,6 +1729,9 @@ void xd_block_done(TranslationBlock *tb, const XDBlock *b)
 {
     if (!b) {
         xd_stats.refused++;
+        if (tb_page_addr0(tb) != -1) {
+            xd_why_note((uint32_t)tb_page_addr0(tb), XD_WHY_REFUSED);
+        }
         return;
     }
     xd_stats.blocks++;
@@ -1543,6 +1771,7 @@ static void G_GNUC_PRINTF(3, 4) xd_line(void (*out)(void *, const char *),
 
 void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
 {
+    xd_stats_on = false;
     if (!xd_active) {
         return;
     }
@@ -1574,6 +1803,20 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     xd_stats.fp_blocks, xd_stats.fp_fills,
                     xd_stats.fp_refused, xd_stats.fp_calls, xd_stats.bails,
                     xd_stats.others);
+        xd_line(out, opaque, "CPU Core: Direct x86: floating point allowed in "
+                    "%" PRIu64 " blocks asked for; not in %" PRIu64
+                    " for CR0 (EM, TS), %" PRIu64 " for an x87 exception "
+                    "unmasked, %" PRIu64 " for one pending, %" PRIu64
+                    " for an SSE exception unmasked, %" PRIu64 " otherwise; "
+                    "the last with FCW 0x%04x, FSW 0x%04x, MXCSR 0x%08x",
+                    xd_stats.fp_ok, xd_stats.nofp_flags, xd_stats.nofp_x87,
+                    xd_stats.nofp_pending, xd_stats.nofp_sse,
+                    xd_stats.nofp_other, xd_stats.nofp_fpuc,
+                    xd_stats.nofp_fpus, xd_stats.nofp_mxcsr);
+        xd_line(out, opaque, "CPU Core: Direct x86: division by zero unmasked "
+                    "in %" PRIu64 " of the floating-point states loaded, %"
+                    PRIu64 " stored after one", xd_stats.fp_zm,
+                    xd_stats.fp_ze);
         xd_line(out, opaque, "CPU Core: Direct x86: x87 stack: loaded %" PRIu64
                     " times with the register a push takes in use; %" PRIu64
                     " stack faults in blocks, %" PRIu64 " of them overflows",
@@ -1581,10 +1824,120 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
         xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " computed jumps looked "
                     "up (%" PRIu64 " to the recompiler's blocks, %" PRIu64
                     " not kept), %" PRIu64 " times all forgotten, %" PRIu64
-                    " times one",
+                    " times one direct block's, %" PRIu64 " a recompiler "
+                    "block's",
                     xd_stats.lookups, xd_stats.lookups_tcg, xd_stats.nocache,
-                    xd_stats.purges, xd_stats.forgets);
+                    xd_stats.purges, xd_stats.forgets, xd_stats.forgets_tcg);
+        xd_line(out, opaque, "CPU Core: Direct x86: computed jumps that asked: "
+                    "%" PRIu64 " found no entry, %" PRIu64 " an earlier "
+                    "generation's, %" PRIu64 " another block's, %" PRIu64
+                    " their own, %" PRIu64 " no form for the flags; all "
+                    "forgotten by %" PRIu64 " page flushes, %" PRIu64
+                    " full flushes; %" PRIu64 " recompiler blocks of it "
+                    "invalidated",
+                    xd_stats.miss_empty, xd_stats.miss_old, xd_stats.miss_other,
+                    xd_stats.miss_match, xd_stats.miss_noform,
+                    xd_stats.purge_page,
+                    xd_stats.purges - xd_stats.purge_page, xd_stats.purge_tcg);
+        xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " full TLB flushes "
+                    "left the computed jumps' table (its %u pages mapped as "
+                    "they were%s); %" PRIu64 " stores into pages of code",
+                    xd_stats.flush_kept, xd_ret_nlist,
+                    xd_ret_list_full ? ", too many to check" : "",
+                    xd_stats.code_writes);
+        xd_line(out, opaque, "CPU Core: Direct x86: blocks invalidated (direct "
+                    "ones): %" PRIu64 " (%" PRIu64 ") by writes not the CPU's, "
+                    "%" PRIu64 " (%" PRIu64 ") by the CPU's stores, %" PRIu64
+                    " (%" PRIu64 ") given back, %" PRIu64 " (%" PRIu64
+                    ") otherwise",
+                    xd_stats.inval[1], xd_stats.inval_direct[1],
+                    xd_stats.inval[2] + xd_stats.inval[4] + xd_stats.inval[5] +
+                    xd_stats.inval[6] + xd_stats.inval[7] + xd_stats.inval[8],
+                    xd_stats.inval_direct[2] + xd_stats.inval_direct[4] +
+                    xd_stats.inval_direct[5] + xd_stats.inval_direct[6] +
+                    xd_stats.inval_direct[7] + xd_stats.inval_direct[8],
+                    xd_stats.inval[3], xd_stats.inval_direct[3],
+                    xd_stats.inval[0], xd_stats.inval_direct[0]);
+        xd_line(out, opaque, "CPU Core: Direct x86: the CPU's stores into code "
+                    "(blocks invalidated, direct ones) from recompiler blocks "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), direct blocks "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), no return address "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), PC-relative blocks "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 "), code not a block's "
+                    "%" PRIu64 " (%" PRIu64 ", %" PRIu64 ")",
+                    xd_stats.store_from[0], xd_stats.inval[4], xd_stats.inval_direct[4],
+                    xd_stats.store_from[1], xd_stats.inval[5], xd_stats.inval_direct[5],
+                    xd_stats.store_from[2], xd_stats.inval[6], xd_stats.inval_direct[6],
+                    xd_stats.store_from[3], xd_stats.inval[7], xd_stats.inval_direct[7],
+                    xd_stats.store_from[4], xd_stats.inval[8], xd_stats.inval_direct[8]);
+        xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " stores beside "
+                    "the code of pages that lose only the blocks a store "
+                    "overlaps, %" PRIu64 " times a page became one, %" PRIu64
+                    " times one went back for too many stores",
+                    xd_stores_beside, xd_pages_precise, xd_pages_dear);
+        for (int w = 0; w < 2; w++) {
+            unsigned int i, k, best;
+            bool used[XD_INVAL_PAGES] = { false };
+
+            for (k = 0; k < 6; k++) {
+                best = XD_INVAL_PAGES;
+                for (i = 0; i < XD_INVAL_PAGES; i++) {
+                    if (!used[i] && xd_inval_pages[w][i].count &&
+                        (best == XD_INVAL_PAGES ||
+                         xd_inval_pages[w][i].count >
+                         xd_inval_pages[w][best].count)) {
+                        best = i;
+                    }
+                }
+                if (best == XD_INVAL_PAGES) {
+                    break;
+                }
+                used[best] = true;
+                xd_line(out, opaque, "CPU Core: Direct x86: blocks invalidated "
+                            "by %s at physical page 0x%05x000: %" PRIu64,
+                            w ? "the CPU's stores" : "writes not the CPU's",
+                            xd_inval_pages[w][best].page,
+                            xd_inval_pages[w][best].count);
+            }
+        }
+        {
+            /* the stores' top instructions */
+            unsigned int i, k, best;
+            bool used[XD_CODE_WRITERS] = { false };
+
+            for (k = 0; k < 10; k++) {
+                best = XD_CODE_WRITERS;
+                for (i = 0; i < XD_CODE_WRITERS; i++) {
+                    if (!used[i] && xd_code_writers[i].count &&
+                        (best == XD_CODE_WRITERS ||
+                         xd_code_writers[i].count > xd_code_writers[best].count)) {
+                        best = i;
+                    }
+                }
+                if (best == XD_CODE_WRITERS) {
+                    break;
+                }
+                used[best] = true;
+                /* xd_code_store's tags: 0xe the CPU state's EIP for a
+                 * store with no return address, 0xf for one from code
+                 * that is not a block's, 0xd a PC-relative block's */
+                xd_line(out, opaque, "CPU Core: Direct x86: store into code "
+                            "by 0x%08x x%" PRIu64 ", last to 0x%08x",
+                            xd_code_writers[best].eip,
+                            xd_code_writers[best].count,
+                            xd_code_writers[best].addr);
+            }
+        }
     }
+}
+
+void xd_stats_begin(void)
+{
+    memset(&xd_stats, 0, sizeof(xd_stats));
+    xd_stores_beside = xd_pages_precise = xd_pages_dear = 0;
+    memset(xd_inval_pages, 0, sizeof(xd_inval_pages));
+    memset(xd_code_writers, 0, sizeof(xd_code_writers));
+    xd_stats_on = true;
 }
 
 static void xd_stats_info(void *opaque, const char *line)
@@ -1612,6 +1965,15 @@ void xd_stats_report(void)
 
 void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
 {
+}
+
+void xd_stats_begin(void)
+{
+}
+
+const char *xd_why(uint32_t at)
+{
+    return "not known";
 }
 
 #endif

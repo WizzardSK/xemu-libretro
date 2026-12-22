@@ -28,6 +28,11 @@ void xd_stats_report(void);
 /* The same counts, a line at a time through out (the vCPU profile);
  * nothing unless the direct core runs. */
 void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque);
+/* A profile starts: the counters from zero. */
+void xd_stats_begin(void);
+/* Why the block at this place in RAM (its tb_page_addr0) is the
+ * recompiler's, in a few words. */
+const char *xd_why(uint32_t at);
 
 #if XD_AVAILABLE
 

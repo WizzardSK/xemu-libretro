@@ -649,8 +649,8 @@ const void *xd_lookup_tb_ptr(CPUArchState *env, TranslationBlock *from)
         xd_recover_fp_site(env, from, tb, s.pc, s.flags, s.cs_base, s.cflags)) {
         return tcg_code_gen_epilogue;
     }
-    if (!tb->xd_entry && xd_left_by_lookup(env, from, tb, s)) {
-        return tcg_code_gen_epilogue;
+    if (!tb->xd_entry) {
+        xd_left_by_lookup(env, from);
     }
     xd_lookup_count(!tb->xd_entry,
                     s.cflags == cpu->tcg_cflags &&

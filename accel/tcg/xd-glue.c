@@ -32,7 +32,6 @@
  */
 #include "qemu/osdep.h"
 #include "qemu/error-report.h"
-#include "qemu/timer.h"
 #include "cpu.h"
 #include "exec/cpu-common.h"
 #include "exec/translation-block.h"
@@ -117,7 +116,7 @@ uint64_t xd_stores_beside, xd_pages_precise, xd_pages_dear;
 /* What the core did, for the tests (xd_stats_report): counted where a
  * block is made or a fault is taken, never where a block runs. */
 static struct {
-    uint64_t blocks, insns, refused, maps, dirtied, steps, sites, left, retaken;
+    uint64_t blocks, insns, refused, maps, dirtied, steps, sites, left;
     uint64_t flushes, kept;
     uint64_t lookups, lookups_tcg, purges, nocache;
     uint64_t fp_blocks, fp_fills, fp_refused, fp_calls, bails, others;
@@ -167,22 +166,8 @@ static struct {
     uint8_t n;
     uint8_t reasons;
     uint8_t fp_affinity;
-    uint8_t retakes;    /* times taken back from TCG (xd_retake) */
-    uint32_t since;     /* when it went to TCG for XD_SITE_LEFT, ms */
 } xd_sites[XD_SITES];
-
-/* A block that went to TCG only as it kept leaving for TCG's blocks is
- * taken back when another direct block is about to follow it there: what it
- * left for may be a direct block again, or was used in another part of the
- * game. So often, and the first time this long (ms) after it went, then
- * twice as long each time (25.6 s the last). */
-#define XD_RETAKES     8
-#define XD_RETAKE_WAIT 200
-
-static uint32_t xd_ms(void)
-{
-    return (uint32_t)(get_clock() / 1000000);
-}
+_Static_assert(sizeof(xd_sites[0]) == 8, "learner slot uses existing padding");
 
 /* Why the block at a place in the machine's RAM is the recompiler's, for
  * the vCPU profile (xd_why): noted where a block is made or given back,
@@ -252,7 +237,6 @@ static bool xd_site_hit(uint32_t pc, enum XDSiteReason reason)
         xd_sites[i].n = 0;
         xd_sites[i].reasons = 0;
         xd_sites[i].fp_affinity = 0;
-        xd_sites[i].retakes = 0;
     }
     /* A later real fault must remain authoritative even when an advisory
      * handoff already promoted the PC. Never lose it at the saturated count. */
@@ -263,7 +247,6 @@ static bool xd_site_hit(uint32_t pc, enum XDSiteReason reason)
     if (reason == XD_SITE_LEFT || reason == XD_SITE_IO ||
         ++xd_sites[i].n >= XD_SITE_MAX) {
         xd_sites[i].n = XD_SITE_TCG;
-        xd_sites[i].since = xd_ms();
         xd_stats.sites++;
         return true;
     }
@@ -335,14 +318,10 @@ bool xd_reuse_allowed(CPUState *cpu, const TranslationBlock *tb, vaddr pc,
         return true;
     }
     i = xd_site_slot(pc);
-    if (xd_sites[i].pc != pc) {
-        return true;
-    }
     /* An older kept TCG owner can predate the recovered policy. Regenerate
      * it rather than resurrecting it by unchanged guest bytes alone. */
-    return !(xd_sites[i].fp_affinity &&
-             !(xd_sites[i].reasons & ~XD_SITE_LEFT)) &&
-           !(xd_sites[i].retakes && xd_sites[i].n != XD_SITE_TCG);
+    return !(xd_sites[i].pc == pc && xd_sites[i].fp_affinity &&
+             !(xd_sites[i].reasons & ~XD_SITE_LEFT));
 }
 
 /* The option is taken as it is when the machine is first made: its RAM
@@ -593,107 +572,53 @@ static uint64_t xd_clock(CPUState *cs)
  * for it, until what runs together is of one kind. Later proven FP arrivals
  * may recover LEFT-only promotions; fault and I/O reasons remain authoritative. */
 #define XD_LEAVE_EVERY 2000
-/* The recompiler's block that way out slot of from is linked to, if it is
- * the one for the CPU's state now (*s), or NULL */
-static TranslationBlock *xd_left_link(CPUX86State *env, TranslationBlock *from,
-                                      unsigned slot, TCGTBCPUState *s)
-{
-    CPUState *cpu = env_cpu(env);
-    TranslationBlock *target;
-    uintptr_t link;
-
-    if (slot >= 2 || !from || !from->xd_entry ||
-        (tb_cflags(from) & CF_INVALID)) {
-        return NULL;
-    }
-    link = (uintptr_t)retro_atomic_load_acquire_64(&from->jmp_dest[slot]);
-    /* Bit0 closes insertion while its origin is invalidated. Never turn a
-     * tagged or absent link into a borrowed destination pointer. */
-    if (!link || (link & 1)) {
-        return NULL;
-    }
-    target = (TranslationBlock *)link;
-    if (target->xd_entry || (tb_cflags(target) & CF_INVALID)) {
-        return NULL;
-    }
-    *s = cpu->cc->tcg_ops->get_tb_cpu_state(cpu);
-    s->cflags = curr_cflags(cpu);
-    /* Match the lookup's exact/default context and its optional Boost ANY
-     * fallback before borrowing a linked destination as recovery evidence. */
-    if (tb_cflags(target) != s->cflags || target->cs_base != s->cs_base ||
-        (target->flags != s->flags &&
-         !(xemu_cpu_boost && target->flags == (s->flags | XEMU_TB_CF_ANY))) ||
-        (!(tb_cflags(target) & CF_PCREL) && target->pc != s->pc)) {
-        return NULL;
-    }
-    return target;
-}
-
 static bool xd_recover_fp_link(CPUX86State *env, TranslationBlock *from,
                                unsigned slot)
 {
     CPUState *cpu = env_cpu(env);
     TranslationBlock *target;
+    uintptr_t link;
     TCGTBCPUState s;
 
-    if (!cpu->neg.xd_fp_left || cpu->neg.xd_fp_live) {
+    if (slot >= 2 || !from || !from->xd_entry ||
+        (tb_cflags(from) & CF_INVALID) || !cpu->neg.xd_fp_left ||
+        cpu->neg.xd_fp_live) {
         return false;
     }
-    target = xd_left_link(env, from, slot, &s);
+    link = (uintptr_t)retro_atomic_load_acquire_64(&from->jmp_dest[slot]);
+    /* Bit0 closes insertion while its origin is invalidated. Never turn a
+     * tagged or absent link into a borrowed destination pointer. */
+    if (!link || (link & 1)) {
+        return false;
+    }
+    target = (TranslationBlock *)link;
+    if (target->xd_entry || (tb_cflags(target) & CF_INVALID)) {
+        return false;
+    }
+    s = cpu->cc->tcg_ops->get_tb_cpu_state(cpu);
+    s.cflags = curr_cflags(cpu);
+    /* Match the lookup's exact/default context and its optional Boost ANY
+     * fallback before borrowing a linked destination as recovery evidence. */
+    if (tb_cflags(target) != s.cflags || target->cs_base != s.cs_base ||
+        (target->flags != s.flags &&
+         !(xemu_cpu_boost && target->flags == (s.flags | XEMU_TB_CF_ANY))) ||
+        (!(tb_cflags(target) & CF_PCREL) && target->pc != s.pc)) {
+        return false;
+    }
     /* No jump lock is held: native invalidation unlinks all incoming jumps,
      * including the current fixed stub's future post-callback continuation.
      * Return normally through its now-reset jump and ordinary CPU epilogue. */
-    return target && xd_recover_fp_site(env, from, target, s.pc, s.flags,
-                                        s.cs_base, s.cflags);
+    return xd_recover_fp_site(env, from, target, s.pc, s.flags, s.cs_base,
+                               s.cflags);
 }
 
-/* Instead of giving up a direct block that keeps leaving for target, TCG's
- * block at the CPU's state now: target taken back, if it went to TCG for
- * no other reason (XD_RETAKES). It is invalid then. */
-static bool xd_retake(CPUX86State *env, TranslationBlock *target,
-                      const TCGTBCPUState *s)
-{
-    unsigned i;
-
-    if (!target || target->xd_entry || (tb_cflags(target) & CF_INVALID) ||
-        !xd_site_context(env_cpu(env), s->pc, s->flags, s->cs_base,
-                         s->cflags)) {
-        return false;
-    }
-    i = xd_site_slot(s->pc);
-    if (xd_sites[i].pc != s->pc || xd_sites[i].n != XD_SITE_TCG ||
-        xd_sites[i].reasons != XD_SITE_LEFT || tb_io_insn_known(s->pc) ||
-        xd_sites[i].retakes >= XD_RETAKES ||
-        xd_ms() - xd_sites[i].since <
-        (uint32_t)XD_RETAKE_WAIT << xd_sites[i].retakes) {
-        return false;
-    }
-    xd_sites[i].retakes++;
-    xd_sites[i].n = 0;
-    xd_sites[i].reasons = 0;
-    xd_stats.retaken++;
-    tb_phys_invalidate_recompile(target);
-    return true;
-}
-
-/* the counts of a block's ways out start again */
-static void xd_left_restart(uint8_t *meta)
-{
-    stl_le_p(meta, XD_LEAVES);
-    stl_le_p(meta + 4, XD_LEAVES);
-    stl_le_p(meta + 8, XD_LEAVES);
-}
-
-/* tb has left by slot XD_LEAVES times; for a computed jump, to target at
- * *s. Returns whether that is invalid now. */
-static bool xd_left_for(CPUX86State *env, TranslationBlock *tb, unsigned slot,
-                        TranslationBlock *target, TCGTBCPUState *s)
+static void xd_left(CPUX86State *env, TranslationBlock *tb, unsigned slot)
 {
     uint8_t *meta = (uint8_t *)tb->tc.ptr + tb->tc.size - XD_META_SIZE;
     uint64_t now = xd_clock(env_cpu(env));
 
     if (tb_cflags(tb) & CF_INVALID) {
-        return false;
+        return;
     }
     if (slot < 2) {
         xd_recover_fp_link(env, tb, slot);
@@ -710,42 +635,27 @@ static bool xd_left_for(CPUX86State *env, TranslationBlock *tb, unsigned slot,
          * runs many times slower than the host does, and what leaving
          * costs (the state stored and loaded) is paid wherever the last
          * direct block before the recompiler's is. */
-        xd_left_restart(meta);
-        return false;
+        stl_le_p(meta, XD_LEAVES);
+        stl_le_p(meta + 4, XD_LEAVES);
+        stl_le_p(meta + 8, XD_LEAVES);
+        return;
     }
     if (now - ldq_le_p(meta + 12) >= (uint64_t)XD_LEAVES * XD_LEAVE_EVERY) {
         /* now and then: the counts start again */
-        xd_left_restart(meta);
+        stl_le_p(meta, XD_LEAVES);
+        stl_le_p(meta + 4, XD_LEAVES);
+        stl_le_p(meta + 8, XD_LEAVES);
         stq_le_p(meta + 12, now);
-        return false;
-    }
-    if (slot < 2) {
-        target = xd_left_link(env, tb, slot, s);
-    }
-    if (xd_retake(env, target, s)) {
-        xd_left_restart(meta);
-        stq_le_p(meta + 12, now);
-        return true;
+        return;
     }
     xd_stats.left++;
     xd_site_hit(xd_block_pc(tb), XD_SITE_LEFT);
     xd_why_insn(tb, xd_block_pc(tb), XD_SITE_LEFT);
     tb_phys_invalidate_recompile(tb);
-    return false;
 }
 
-/* (called by the blocks, for their direct ways out) */
-static void xd_left(CPUX86State *env, TranslationBlock *tb, unsigned slot)
-{
-    TCGTBCPUState s = { 0 };
-
-    xd_left_for(env, tb, slot, NULL, &s);
-}
-
-/* The computed jumps' part of that, for xd_lookup_tb_ptr(), to target at s.
- * Returns whether target is invalid now. */
-bool xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb,
-                       TranslationBlock *target, TCGTBCPUState s)
+/* The computed jumps' part of that, for xd_lookup_tb_ptr(). */
+void xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb)
 {
     uint8_t *count = (uint8_t *)tb->tc.ptr + tb->tc.size - XD_META_SIZE + 8;
     uint32_t n = ldl_le_p(count);
@@ -753,10 +663,9 @@ bool xd_left_by_lookup(CPUArchState *env, TranslationBlock *tb,
     if (n) {
         stl_le_p(count, n - 1);
         if (n == 1) {
-            return xd_left_for(env, tb, XD_LEFT_COMPUTED, target, &s);
+            xd_left(env, tb, XD_LEFT_COMPUTED);
         }
     }
-    return false;
 }
 
 static XDAddr xd_addr(const void *p)
@@ -1872,11 +1781,11 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     PRIu64 " pages mapped, %" PRIu64 " instructions run by "
                     "the recompiler at %" PRIu64 " sites; %" PRIu64
                     " clean pages dirtied, %" PRIu64 " blocks given back, %"
-                    PRIu64 " of those taken again, %" PRIu64 " flushes of every page, %" PRIu64 " kept",
+                    PRIu64 " flushes of every page, %" PRIu64 " kept",
                     xd_stats.blocks, xd_stats.insns, xd_stats.refused,
                     xd_stats.maps, xd_stats.steps, xd_stats.sites,
-                    xd_stats.dirtied, xd_stats.left, xd_stats.retaken,
-                    xd_stats.flushes, xd_stats.kept);
+                    xd_stats.dirtied, xd_stats.left, xd_stats.flushes,
+                    xd_stats.kept);
         {
             unsigned long fails, full, err;
 

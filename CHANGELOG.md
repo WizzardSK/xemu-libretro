@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Savestates: the audio DSPs' place in their eight-frame cycle is saved too. Without it the sound could be garbled after a load with APU DSP on, depending on when the state was loaded (NNshi). States saved before this still load, but do not have it; states saved from now on do not load in older builds.
 - Direct x86: the table of computed jumps keeps two entries per slot, as most lookups found another block's there (NNshi: 2.0 of 2.6 million in Half-Life 2). A full TLB flush leaves it when its pages are mapped where they were (Half-Life 2 forgot it about 31 times a second), and an invalidated recompiler block takes only its own entries out (Need for Speed: Most Wanted forgot the whole table 400 times a second).
 - Direct x86: floating-point code runs directly also while the game has the x87's division by zero exception unmasked; it all went to the recompiler (NNshi: 12113 of 16488 blocks in Need for Speed: Most Wanted). A division by zero is kept pending and raised by the recompiler.
 - Direct x86: a page of code the game writes data beside at a high rate (from 256 writes a second) loses only the blocks a write overlaps, not all of its blocks at each write (NNshi: Knights of the Old Republic's matrix code). Such a page goes back to normal when that costs more than it saves.

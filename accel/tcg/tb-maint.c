@@ -204,10 +204,14 @@ struct PageDesc {
      * few (a block that goes leaves its bits until the page is empty) */
     uint64_t code_lines;
     /* writes beside the blocks that took them all: since when (us), how
-     * many; and, once the page is precise, writes that took none */
+     * many, and how many a second when the page became precise */
     int64_t whole_since;
-    uint32_t whole, beside;
-    bool precise;
+    uint32_t whole, whole_rate;
+    /* writes of a precise page that took none, since when (us) */
+    uint32_t beside;
+    int64_t beside_since;
+    /* only the blocks a write overlaps go; and: that cost more once */
+    bool precise, dear;
 #endif
 };
 
@@ -216,14 +220,18 @@ struct PageDesc {
  * page is writable at full speed again: right for most pages, which are
  * written many times once their code has run (Half-Life 2, NFS). A page
  * that holds code and data the game uses in turns (KOTOR's matrix code)
- * has its blocks thrown away and translated again thousands of times a
- * second, though. A page that lost them PAGE_WHOLE_MAX times within
+ * has its blocks thrown away and translated again hundreds or thousands of
+ * times a second, though. A page that lost them PAGE_WHOLE_MAX times within
  * PAGE_WHOLE_US to writes beside them is precise: only the blocks a write
- * overlaps go, as in upstream, and its writes stay on the slow path. After
- * PAGE_BESIDE_MAX of those it has to show that again. */
-#define PAGE_WHOLE_MAX  64
-#define PAGE_WHOLE_US   16000
-#define PAGE_BESIDE_MAX (1u << 19)
+ * overlaps go, as in upstream, and its writes stay on the slow path. With
+ * more than PAGE_BESIDE_COST of those for each time the blocks went before,
+ * that is the dearer way: the page goes back, and has to lose its blocks
+ * within PAGE_WHOLE_DEAR_US to be precise again. */
+#define PAGE_WHOLE_MAX     64
+#define PAGE_WHOLE_US      250000
+#define PAGE_WHOLE_DEAR_US 16000
+#define PAGE_BESIDE_CHECK  4096
+#define PAGE_BESIDE_COST   128
 
 /* The lines (64ths of a page) from byte first to byte last of a page */
 static inline uint64_t page_lines(unsigned int first, unsigned int last)
@@ -713,6 +721,10 @@ static void tb_remove_all_1(int level, void **lp)
         for (i = 0; i < V_L2_SIZE; ++i) {
             page_lock(&pd[i]);
             pd[i].first_tb = (uintptr_t)NULL;
+#ifdef XBOX
+            pd[i].precise = pd[i].dear = false;
+            pd[i].whole = 0;
+#endif
             page_unlock(&pd[i]);
         }
     } else {
@@ -1307,13 +1319,17 @@ tb_invalidate_phys_page_range__locked(CPUState *cpu,
     if (!precise && !overlaps) {
         int64_t now = g_get_monotonic_time();
 
-        if (now - p->whole_since > PAGE_WHOLE_US) {
+        if (now - p->whole_since >
+            (p->dear ? PAGE_WHOLE_DEAR_US : PAGE_WHOLE_US)) {
             p->whole_since = now;
             p->whole = 0;
         }
         if (++p->whole >= PAGE_WHOLE_MAX) {
+            p->whole_rate = p->whole * 1000000ull /
+                            MAX(now - p->whole_since, 1);
             p->precise = true;
             p->beside = 0;
+            p->beside_since = now;
 #if XD_AVAILABLE
             xd_pages_precise++;
 #endif
@@ -1400,9 +1416,21 @@ void tb_invalidate_phys_range_fast(CPUState *cpu, ram_addr_t start,
 #if XD_AVAILABLE
             xd_stores_beside++;
 #endif
-            if (++p->beside >= PAGE_BESIDE_MAX) {
-                p->precise = false;
-                p->whole = 0;
+            if (++p->beside >= PAGE_BESIDE_CHECK) {
+                int64_t now = g_get_monotonic_time();
+                uint64_t rate = PAGE_BESIDE_CHECK * 1000000ull /
+                                MAX(now - p->beside_since, 1);
+
+                if (rate > (uint64_t)p->whole_rate * PAGE_BESIDE_COST) {
+                    p->precise = false;
+                    p->dear = true;
+                    p->whole = 0;
+#if XD_AVAILABLE
+                    xd_pages_dear++;
+#endif
+                }
+                p->beside = 0;
+                p->beside_since = now;
             }
             return;
         }

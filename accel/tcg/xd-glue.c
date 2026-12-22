@@ -111,7 +111,7 @@ static uint32_t xd_ret_flags[XD_RET_IDS];
 static int xd_ret_ids;
 
 bool xd_stats_on;
-uint64_t xd_stores_beside, xd_pages_precise;
+uint64_t xd_stores_beside, xd_pages_precise, xd_pages_dear;
 
 /* What the core did, for the tests (xd_stats_report): counted where a
  * block is made or a fault is taken, never where a block runs. */
@@ -1670,8 +1670,9 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
                     xd_stats.store_from[4], xd_stats.inval[8], xd_stats.inval_direct[8]);
         xd_line(out, opaque, "CPU Core: Direct x86: %" PRIu64 " stores beside "
                     "the code of pages that lose only the blocks a store "
-                    "overlaps, %" PRIu64 " times a page became one",
-                    xd_stores_beside, xd_pages_precise);
+                    "overlaps, %" PRIu64 " times a page became one, %" PRIu64
+                    " times one went back for too many stores",
+                    xd_stores_beside, xd_pages_precise, xd_pages_dear);
         for (int w = 0; w < 2; w++) {
             unsigned int i, k, best;
             bool used[XD_INVAL_PAGES] = { false };
@@ -1731,7 +1732,7 @@ void xd_stats_lines(void (*out)(void *opaque, const char *line), void *opaque)
 void xd_stats_begin(void)
 {
     memset(&xd_stats, 0, sizeof(xd_stats));
-    xd_stores_beside = xd_pages_precise = 0;
+    xd_stores_beside = xd_pages_precise = xd_pages_dear = 0;
     memset(xd_inval_pages, 0, sizeof(xd_inval_pages));
     memset(xd_code_writers, 0, sizeof(xd_code_writers));
     xd_stats_on = true;

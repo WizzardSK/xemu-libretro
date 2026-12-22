@@ -789,6 +789,12 @@ void tb_flush__exclusive_or_serial(void)
     CPU_FOREACH(cpu) {
         tcg_flush_jmp_cache(cpu);
     }
+#if XD_AVAILABLE
+    if (xd_active) {
+        /* (which may keep the computed jumps' table, when no page moved) */
+        xd_ret_cache_purge();
+    }
+#endif
 
     qht_reset_size(&tb_ctx.htable, CODE_GEN_HTABLE_SIZE);
     qht_reset_size(&tb_ctx.inv_htable, CODE_GEN_HTABLE_SIZE);

@@ -97,7 +97,11 @@ static uint32_t xd_mxcsr_mask;
  * forgets every entry, from any thread. */
 #define XD_RET_BITS 16
 #define XD_RET_IDS 64
-static retro_atomic_64_t xd_ret_cache[XD_RET_IDS + (4 << XD_RET_BITS)];
+/* Two ways: an address's entry is at its index or at the index's pair
+ * (index ^ 1), which the generated code finds by flipping bit 4 of the
+ * entry's address - so the table is aligned to a pair. */
+static retro_atomic_64_t xd_ret_cache[XD_RET_IDS + (4 << XD_RET_BITS)]
+    QEMU_ALIGNED(64);
 /* The guest pages a block of the table was ever at, a bit each: a page
  * the guest flushes from its TLB (it does that to pages of data, a few
  * times a frame) takes the table's blocks with it only when it has some.
@@ -866,6 +870,23 @@ void xd_lookup_count(int to_tcg, int cached)
 #define XD_RET_W(id) xd_ret_cache[XD_RET_IDS - 1 - (id)]
 #define XD_RET_T(i)  xd_ret_cache[XD_RET_IDS + (i)]
 
+/* Which entries of the table's second half (xd_tcg_cache_put) a block of
+ * TCG's has: a PC-relative one can be at several addresses, so the block
+ * alone does not tell. Hashed by the block's code, a few places each: the
+ * code's address over the entry's index. Every live entry of that half is
+ * noted here (an entry goes when its note does), so that invalidating the
+ * block takes its own entries only. Written by the CPU thread. */
+#define XD_TCG_WAYS 8
+static retro_atomic_64_t xd_tcg_where[1 << XD_RET_BITS] QEMU_ALIGNED(64);
+_Static_assert(XD_RET_BITS == 16, "xd_tcg_where's words hold 16 bits");
+
+static retro_atomic_64_t *xd_tcg_where_of(uintptr_t code)
+{
+    uint32_t h = (uint32_t)(code >> 4) * 0x9E3779B1u;
+
+    return &xd_tcg_where[(h >> (32 - XD_RET_BITS)) & ~(XD_TCG_WAYS - 1u)];
+}
+
 static int xd_ret_id(uint32_t flags, bool make)
 {
     int i;
@@ -883,11 +904,66 @@ static int xd_ret_id(uint32_t flags, bool make)
     return xd_ret_ids++;
 }
 
+/* The guest-physical page (+1) each page of xd_ret_pages was at when a
+ * block there went into the table, and those pages in a list: a full
+ * flush of the TLB leaves the table when every one of them is still
+ * where it was (a game flushes the whole TLB many times a second, and
+ * hardly ever moves its code). The CPU thread's. */
+#define XD_RET_CHECK_MAX 8192
+static uint32_t xd_ret_phys[1 << 20];
+/* ... as of which forgetting of the table (a page is looked up again
+ * after one, not at every entry made) */
+static uint16_t xd_ret_phys_epoch[1 << 20];
+static uint16_t xd_ret_epoch;
+static uint32_t xd_ret_list[XD_RET_CHECK_MAX];
+static unsigned int xd_ret_nlist;
+static bool xd_ret_list_full;
+
 static void xd_ret_page_mark(vaddr pc)
 {
     uint32_t page = (uint32_t)pc >> 12;
+    hwaddr phys;
 
+    if (!(xd_ret_pages[page >> 3] & (1u << (page & 7)))) {
+        if (xd_ret_nlist < XD_RET_CHECK_MAX) {
+            xd_ret_list[xd_ret_nlist++] = page;
+        } else {
+            xd_ret_list_full = true;
+        }
+    }
     xd_ret_pages[page >> 3] |= 1u << (page & 7);
+    if (xd_ret_phys[page] && xd_ret_phys_epoch[page] == xd_ret_epoch) {
+        return;
+    }
+    phys = current_cpu ? cpu_get_phys_page_debug(current_cpu,
+                                                 (vaddr)page << 12)
+                       : (hwaddr)-1;
+    xd_ret_phys[page] = phys == (hwaddr)-1 ? 0 : (uint32_t)(phys >> 12) + 1;
+    xd_ret_phys_epoch[page] = xd_ret_epoch;
+}
+
+/* A full flush of the TLB (the jump cache's, tcg_flush_jmp_cache): the
+ * table is forgotten unless every page it has blocks at is mapped where
+ * it was */
+void xd_ret_cache_flush_all(CPUState *cpu)
+{
+    unsigned int i;
+
+    if (!xd_ret_list_full && cpu) {
+        for (i = 0; i < xd_ret_nlist; i++) {
+            uint32_t page = xd_ret_list[i];
+            hwaddr phys = cpu_get_phys_page_debug(cpu, (vaddr)page << 12);
+
+            if (phys == (hwaddr)-1 ||
+                (uint32_t)(phys >> 12) + 1 != xd_ret_phys[page]) {
+                break;
+            }
+        }
+        if (i == xd_ret_nlist) {
+            return;
+        }
+    }
+    xd_ret_cache_purge();
 }
 
 void xd_ret_cache_purge_page(unsigned long long vaddr)
@@ -906,6 +982,7 @@ void xd_ret_cache_purge(void)
     bool wrapped = false;
 
     xd_stats.purges++;
+    xd_ret_epoch++;
     for (id = 0; id < XD_RET_IDS; id++) {
         uint64_t was = (uint64_t)retro_atomic_fetch_add_64(
                            &XD_RET_W(id), (int64_t)1 << 32);
@@ -927,6 +1004,26 @@ void xd_ret_cache_purge(void)
     }
 }
 
+/* Of the two ways for pc at index i (of a half), the one to fill: the one
+ * pc already has, else one whose entry is from an earlier generation or
+ * empty, else the second (the first keeps the address that came first) */
+static size_t xd_ret_way(size_t i, uint32_t pc, uint64_t key_hi)
+{
+    uint64_t k0 = (uint64_t)retro_atomic_load_acquire_64(&XD_RET_T(2 * i));
+    uint64_t k1 = (uint64_t)retro_atomic_load_acquire_64(&XD_RET_T(2 * (i ^ 1)));
+
+    if ((uint32_t)k0 == pc && (k0 >> 32) == (key_hi >> 32)) {
+        return i;
+    }
+    if ((uint32_t)k1 == pc && (k1 >> 32) == (key_hi >> 32)) {
+        return i ^ 1;
+    }
+    if (!k0 || (k0 >> 32) != (key_hi >> 32)) {
+        return i;
+    }
+    return i ^ 1;
+}
+
 uint64_t xd_ret_cache_generation(void)
 {
     return (uint64_t)retro_atomic_load_acquire_64(&XD_RET_W(0));
@@ -943,7 +1040,9 @@ void xd_ret_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     }
     /* the code first: a key that matches has its code */
     xd_ret_page_mark(pc);
-    e = &XD_RET_T(2 * XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS));
+    e = &XD_RET_T(2 * xd_ret_way(XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS),
+                                 (uint32_t)pc,
+                                 generation + ((uint64_t)id << 56)));
     retro_atomic_store_relaxed_64(&e[0], 0);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)((uintptr_t)tb->tc.ptr +
                                                    tb->xd_entry));
@@ -968,17 +1067,56 @@ void xd_ret_cache_forget(const TranslationBlock *tb)
 {
     uint32_t pc = xd_block_pc(tb);
     retro_atomic_64_t *e;
+    size_t way;
 
     if (tb->xd_ret >= XD_RET_IDS) {
         return;
     }
-    e = &XD_RET_T(2 * XD_RET_INDEX(pc, tb->xd_ret, XD_RET_BITS));
     retro_atomic_thread_fence_seq_cst();
-    if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) ==
-        (uint64_t)((uintptr_t)tb->tc.ptr + tb->xd_entry)) {
-        retro_atomic_store_relaxed_64(&e[0], 0);
-        xd_stats.forgets++;
+    for (way = 0; way < 2; way++) {
+        e = &XD_RET_T(2 * (XD_RET_INDEX(pc, tb->xd_ret, XD_RET_BITS) ^ way));
+        if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) ==
+            (uint64_t)((uintptr_t)tb->tc.ptr + tb->xd_entry)) {
+            retro_atomic_store_relaxed_64(&e[0], 0);
+            xd_stats.forgets++;
+        }
     }
+}
+
+/* The entry at index i of the table's second half is about to be the
+ * block's whose code is at code */
+static void xd_tcg_where_note(uintptr_t code, size_t i)
+{
+    retro_atomic_64_t *w = xd_tcg_where_of(code), *to = NULL;
+    uint64_t note = (uint64_t)code << 16 | i;
+    static unsigned int victim;
+    int n;
+
+    for (n = 0; n < XD_TCG_WAYS; n++) {
+        uint64_t was = (uint64_t)retro_atomic_load_acquire_64(&w[n]);
+        retro_atomic_64_t *e = &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) +
+                                              (was & 0xFFFF)));
+
+        if (was == note) {
+            return;
+        }
+        /* free, or its entry is gone or another block's by now */
+        if (!to && (!was || (was & 0xFFFF) == i ||
+                    !retro_atomic_load_acquire_64(&e[0]) ||
+                    (uint64_t)retro_atomic_load_acquire_64(&e[1]) !=
+                    was >> 16)) {
+            to = &w[n];
+        }
+    }
+    if (!to) {
+        uint64_t was;
+
+        to = &w[victim++ % XD_TCG_WAYS];
+        was = (uint64_t)retro_atomic_load_acquire_64(to);
+        retro_atomic_store_relaxed_64(
+            &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) + (was & 0xFFFF))), 0);
+    }
+    retro_atomic_store_release_64(to, (int64_t)note);
 }
 
 /* The same for a block of TCG's a direct block's computed jump went to:
@@ -990,15 +1128,25 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     retro_atomic_64_t *e;
     int id = xd_ret_id(flags, false);
 
-    if (tb->xd_entry || id < 0) {
+    if (tb->xd_entry || id < 0 || ((uintptr_t)tb->tc.ptr >> 47)) {
         return;
     }
     xd_ret_page_mark(pc);
+    if (tb_page_addr1(tb) != -1) {
+        /* its second page moving is as good as its first one's */
+        xd_ret_page_mark((uint32_t)(pc + TARGET_PAGE_SIZE));
+    }
     /* Sticky through retained-TB recycling; only fresh TB init resets it. */
     __atomic_store_n(&tb->xd_ret, (uint8_t)0xFE, __ATOMIC_RELAXED);
-    e = &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) +
-                       XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS)));
+    e = &XD_RET_T(2 * xd_ret_way(((size_t)1 << XD_RET_BITS) +
+                                 XD_RET_INDEX((uint32_t)pc, id, XD_RET_BITS),
+                                 (uint32_t)pc,
+                                 generation + ((uint64_t)id << 56)));
     retro_atomic_store_relaxed_64(&e[0], 0);
+    /* (seen by whoever invalidates the block, or its CF_INVALID is seen
+     * below) */
+    xd_tcg_where_note((uintptr_t)tb->tc.ptr,
+                      (size_t)(e - &XD_RET_T((size_t)2 << XD_RET_BITS)) / 2);
     retro_atomic_store_relaxed_64(&e[1], (int64_t)(uintptr_t)tb->tc.ptr);
     retro_atomic_store_release_64(&e[0], (int64_t)(pc | (generation +
                                                    ((uint64_t)id << 56))));
@@ -1009,13 +1157,33 @@ void xd_tcg_cache_put(uint64_t generation, vaddr pc, uint32_t flags,
     }
 }
 
-/* A raw TCG pointer may have several virtual aliases. Never-published
- * owners need no generation retirement. Atomic byte access preserves xd_fp. */
+/* A block of TCG's was invalidated: the entries it has go, wherever they
+ * are (xd_tcg_where), and the others stay. Forgetting the whole table here
+ * made nearly every computed jump of Need for Speed Most Wanted ask the
+ * lookup: it stores into a page of its code 400 times a second (NNshi).
+ * Never-published blocks have none. Atomic byte access preserves xd_fp. */
 void xd_tcg_cache_forget(const TranslationBlock *tb)
 {
+    uintptr_t code = (uintptr_t)tb->tc.ptr;
+    retro_atomic_64_t *w;
+    int n;
+
     retro_atomic_thread_fence_seq_cst();
-    if (__atomic_load_n(&tb->xd_ret, __ATOMIC_RELAXED) == 0xFE) {
-        xd_ret_cache_purge();
+    if (__atomic_load_n(&tb->xd_ret, __ATOMIC_RELAXED) != 0xFE) {
+        return;
+    }
+    w = xd_tcg_where_of(code);
+    for (n = 0; n < XD_TCG_WAYS; n++) {
+        uint64_t note = (uint64_t)retro_atomic_load_acquire_64(&w[n]);
+
+        if (note && note >> 16 == code) {
+            retro_atomic_64_t *e =
+                &XD_RET_T(2 * (((size_t)1 << XD_RET_BITS) + (note & 0xFFFF)));
+
+            if ((uint64_t)retro_atomic_load_acquire_64(&e[1]) == code) {
+                retro_atomic_store_relaxed_64(&e[0], 0);
+            }
+        }
     }
 }
 

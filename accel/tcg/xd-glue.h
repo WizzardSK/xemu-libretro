@@ -33,6 +33,8 @@ void xd_chain(TranslationBlock *tb, int n, const TranslationBlock *next);
  * before the block was looked up, so an entry made across a purge is
  * dead. */
 void xd_ret_cache_purge(void);
+/* ... on a full flush of the TLB: unless its pages are mapped as they were */
+void xd_ret_cache_flush_all(CPUState *cpu);
 /* ... when the guest flushes the page at vaddr from its TLB: only if a
  * block of the table is (or ever was) at an address in it. The CPU
  * thread's. */

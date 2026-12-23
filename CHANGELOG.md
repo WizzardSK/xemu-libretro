@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- Vulkan: the core calls the device's own entry points. It loaded them only through the Vulkan loader, so every command of a frame went through the loader's dispatch first. In parallel-xbox the same change came with about 1.3 fps more in NNshi's DW3 scene (his bisect).
 - Android: a disc at a saf:// path is in the drive again. QEMU dropped its path before the VFS driver saw it ("no URI given"), so the drive stayed empty and the Xbox started its dashboard.
 - Android: an Xbox disc image opened through Android's storage access (a saf:// path, as RetroArch hands over a game from a folder picked in its file browser) boots again. The check whether an image is an Xbox disc read it with fopen, which cannot open such a path, so the image was taken for a Chihiro game and the machine stopped at the Xbox logo (SecondarySamuel). The Patch Manager reads the game's title from such an image too, so its patches load.
 - Vulkan on GPUs without the point-size feature for geometry shaders (shaderTessellationAndGeometryPointSize), such as Adreno's driver on Android handhelds: the core starts there now, where RetroArch closed when a game was started (SecondarySamuel, AYN Thor). Points drawn in the polygon mode for points are one pixel there; GPUs with the feature get the same shaders as before.

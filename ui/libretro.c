@@ -186,7 +186,15 @@ static bool emu_started_vulkan = false;
 static bool emu_started_chihiro = false;
 static char emu_started_image[4096];
 static QemuThread emu_thread;
-static volatile bool emu_thread_running = false;
+static bool emu_thread_running;
+#ifdef _WIN32
+/* The Vulkan machine outlives content. Keep its QEMU/GLib owner thread
+ * alive too. One close acknowledgement per successfully submitted game. */
+static bool emu_worker_created;
+static bool emu_worker_session_pending;
+static QemuSemaphore emu_worker_parked;
+static QemuSemaphore emu_worker_resume;
+#endif
 
 /* When retro_run last started, and whether the machine is stopped because
  * it did not come: the frontend's menu or pause. The guest's vblank comes
@@ -2557,6 +2565,12 @@ static void *emu_thread_func(void *opaque)
      * the BQL, which the last one released when it ended. */
     static bool machine_built = false;
     static char machine_image[4096]; /* the content the machine holds */
+#ifdef _WIN32
+    /* Immutable for the lifetime of the worker: the core already refuses
+     * switching renderers while the same machine is alive. */
+    const bool keep_worker = use_vulkan;
+start_content:
+#endif
     if (!machine_built) {
         qemu_init(argc, (char **)argv);
 
@@ -2585,6 +2599,9 @@ static void *emu_thread_func(void *opaque)
         extern void qemu_libretro_clear_shutdown_request(void);
         Error *err = NULL;
 
+#ifdef _WIN32
+        if (!keep_worker) {
+#endif
         bql_lock();
         /* xemu's main loop runs on the thread's default GLib context
          * (g_main_context_get_thread_default, util/main-loop.c), which
@@ -2593,6 +2610,11 @@ static void *emu_thread_func(void *opaque)
          * second content (NNshi's dump). The thread before this one popped
          * it when it ended, which also gave up its ownership. */
         g_main_context_push_thread_default(qemu_main_context);
+#ifdef _WIN32
+        }
+        /* A parked worker reacquires the BQL below. Its GLib thread context
+         * is still installed; do not push a second reference. */
+#endif
         /* A Chihiro has no disc drive: its game is in its media board's
          * memory, where another one is put (the same one stays as it is).
          * Asked before anything touches the DVD path, which the machine
@@ -2651,7 +2673,7 @@ static void *emu_thread_func(void *opaque)
     extern bool runstate_is_running(void);
 
     /* Run main loop */
-    while (emu_thread_running) {
+    while (qatomic_read(&emu_thread_running)) {
         /* Check for reset requests */
         ShutdownCause reset_request = qemu_reset_requested_consume();
         if (reset_request) {
@@ -2671,7 +2693,7 @@ static void *emu_thread_func(void *opaque)
         
         /* Check for shutdown requests */
         if (qemu_shutdown_requested_get()) {
-            emu_thread_running = false;
+            qatomic_set(&emu_thread_running, false);
             break;
         }
 
@@ -2747,6 +2769,22 @@ static void *emu_thread_func(void *opaque)
     if (opt_hdd_trim && !xemu_chihiro_mode()) {
         hdd_trim();
     }
+
+#ifdef _WIN32
+    if (keep_worker) {
+        /* vm_shutdown above already stopped the vCPUs and drained and
+         * flushed block I/O. Do not hold the BQL while waiting for a disc. */
+        bql_unlock();
+        LRLOG_INFO("[xemu] switch: emulator owner parked, tid=%lu\n",
+                   (unsigned long)qemu_get_thread_id());
+        qemu_sem_post(&emu_worker_parked);
+        qemu_sem_wait(&emu_worker_resume);
+        bql_lock();
+        LRLOG_INFO("[xemu] switch: reusing emulator owner, tid=%lu\n",
+                   (unsigned long)qemu_get_thread_id());
+        goto start_content;
+    }
+#endif
 
     /* The main loop's GLib context goes to the next content's thread, which
      * cannot take it while this one still owns it as its default */
@@ -5036,13 +5074,29 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     populate_config(opt_dvd_path);
 
     /* Start emulation thread */
-    emu_thread_running = true;
+    qatomic_set(&emu_thread_running, true);
     emu_started_once = true;
     emu_started_vulkan = use_vulkan;
     emu_started_chihiro = chihiro;
     snprintf(emu_started_image, sizeof(emu_started_image), "%s", content);
-    qemu_thread_create(&emu_thread, "xemu-emu", emu_thread_func,
-                       NULL, QEMU_THREAD_JOINABLE);
+#ifdef _WIN32
+    if (use_vulkan) {
+        emu_worker_session_pending = true;
+        if (emu_worker_created) {
+            qemu_sem_post(&emu_worker_resume);
+        } else {
+            qemu_sem_init(&emu_worker_parked, 0);
+            qemu_sem_init(&emu_worker_resume, 0);
+            emu_worker_created = true;
+            qemu_thread_create(&emu_thread, "xemu-emu", emu_thread_func,
+                               NULL, QEMU_THREAD_DETACHED);
+        }
+    } else
+#endif
+    {
+        qemu_thread_create(&emu_thread, "xemu-emu", emu_thread_func,
+                           NULL, QEMU_THREAD_JOINABLE);
+    }
 
     game_loaded = true;
 
@@ -5160,13 +5214,30 @@ RETRO_API void retro_unload_game(void)
         prof_end();
     }
 
-    if (emu_thread_running) {
+#ifdef _WIN32
+    if (emu_worker_session_pending) {
+        /* Park the graphics device before the frontend destroys it, in the
+         * same order as the original close path. */
+        if (qatomic_read(&emu_thread_running)) {
+            if (use_vulkan) {
+                vk_park_renderer();
+            }
+            qatomic_set(&emu_thread_running, false);
+            qemu_system_shutdown_request(SHUTDOWN_CAUSE_HOST_SIGNAL);
+        }
+        /* Also consume the acknowledgement if the guest stopped itself. */
+        qemu_sem_wait(&emu_worker_parked);
+        emu_worker_session_pending = false;
+        xd_stats_report();
+    } else
+#endif
+    if (qatomic_read(&emu_thread_running)) {
         /* while the guest still runs: the switch needs its CPU, and the
          * frontend destroys the device after this */
         if (use_vulkan) {
             vk_park_renderer();
         }
-        emu_thread_running = false;
+        qatomic_set(&emu_thread_running, false);
         qemu_system_shutdown_request(SHUTDOWN_CAUSE_HOST_SIGNAL);
         qemu_thread_join(&emu_thread);
         LRLOG_INFO("[xemu] Emulation thread joined\n");

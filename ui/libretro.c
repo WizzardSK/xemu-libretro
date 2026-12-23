@@ -2983,6 +2983,7 @@ struct xiso_file {
     FILE *f;
     ChdDiscFile *chd; /* a CHD's disc, in place of f */
     int64_t base;
+    struct retro_vfs_file_handle *vfs; /* a saf:// or other URI, through the frontend's VFS */
 };
 
 static bool xiso_file_read(void *ctx, int64_t off, size_t len, void *buf)
@@ -2990,6 +2991,11 @@ static bool xiso_file_read(void *ctx, int64_t off, size_t len, void *buf)
     struct xiso_file *x = ctx;
     if (x->chd) {
         return chd_disc_file_read(x->chd, (uint64_t)(x->base + off), buf, len);
+    }
+    if (x->vfs) {
+        /* RetroArch's seek returns 0 rather than the position */
+        return xemu_libretro_vfs->seek(x->vfs, x->base + off, RETRO_VFS_SEEK_POSITION_START) >= 0 &&
+               xemu_libretro_vfs->read(x->vfs, buf, len) == (int64_t)len;
     }
     return fseeko(x->f, (off_t)(x->base + off), SEEK_SET) == 0 &&
            fread(buf, 1, len, x->f) == len;
@@ -3011,13 +3017,16 @@ static bool xiso_title(const char *image, uint32_t *title_id, char **title_name,
     static const int64_t offsets[] = { 0, 0x18300000, 0xFD90000, 0x2080000 };
     ChdDiscFile *chd = chd_disc_path_is_chd(image) ? chd_disc_file_open(image)
                                                    : NULL;
-    FILE *f = chd_disc_path_is_chd(image) ? NULL : fopen(image, "rb");
-    if (!f && !chd) {
+    struct retro_vfs_file_handle *vfs = !chd && strstr(image, "://") && xemu_libretro_vfs
+        ? xemu_libretro_vfs->open(image, RETRO_VFS_FILE_ACCESS_READ, RETRO_VFS_FILE_ACCESS_HINT_NONE)
+        : NULL;
+    FILE *f = chd || vfs || strstr(image, "://") ? NULL : fopen(image, "rb");
+    if (!f && !chd && !vfs) {
         return false;
     }
     bool ok = false;
     for (size_t i = 0; i < ARRAY_SIZE(offsets) && !ok; i++) {
-        struct xiso_file x = { f, chd, offsets[i] };
+        struct xiso_file x = { f, chd, offsets[i], vfs };
         uint32_t sector, size;
         uint8_t hdr[0x120], cert[0xB0];
         if (!xiso_find_xbe(xiso_file_read, &x, &sector, &size) ||
@@ -3043,6 +3052,8 @@ static bool xiso_title(const char *image, uint32_t *title_id, char **title_name,
     }
     if (chd) {
         chd_disc_file_close(chd);
+    } else if (vfs) {
+        xemu_libretro_vfs->close(vfs);
     } else {
         fclose(f);
     }
@@ -3365,7 +3376,7 @@ static void patch_manager_load(const char *image, bool chihiro)
     GDir *d = dir ? g_dir_open(dir, 0, NULL) : NULL;
     patch_title_id = 0;
     g_clear_pointer(&patch_title_norm, g_free);
-    if (!chihiro && image && image[0] && !strstr(image, "://") &&
+    if (!chihiro && image && image[0] &&
         xiso_title(image, &title_id, &title_name, &regions, &version)) {
         g_autofree char *title_norm = patch_name_norm(title_name);
         patch_title_id = title_id;

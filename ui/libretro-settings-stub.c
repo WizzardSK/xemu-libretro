@@ -12,6 +12,7 @@
 #include <assert.h>
 
 #include "block/chd-disc.h"
+#include "ui/libretro.h"
 #include "xemu-config.h"
 #include "xemu-settings.h"
 
@@ -119,6 +120,10 @@ void xemu_settings_reset_keyboard_mapping(void)
  * decides them: an Xbox disc (XISO, or a Redump image's game partition)
  * boots an Xbox, any other image a Chihiro. In the core the image is the
  * loaded content (sys.files.dvd_path). */
+/* ui/libretro.c: the frontend's VFS, if it has one - a saf:// or content://
+ * path (Android's Play Store RetroArch) can only be read through it */
+extern struct retro_vfs_interface *xemu_libretro_vfs;
+
 bool xemu_media_is_xbox_disc(const char *path)
 {
     static const char magic[] = "MICROSOFT*XBOX*MEDIA";
@@ -139,6 +144,28 @@ bool xemu_media_is_xbox_disc(const char *path)
                    memcmp(buf, magic, sizeof(buf)) == 0;
         }
         chd_disc_file_close(chd);
+        return disc;
+    }
+    /* Through the VFS: fopen cannot open such a path, and the image was
+     * taken for a Chihiro game, which hung at the Xbox logo */
+    if (strstr(path, "://")) {
+        struct retro_vfs_file_handle *h = xemu_libretro_vfs
+            ? xemu_libretro_vfs->open(path, RETRO_VFS_FILE_ACCESS_READ,
+                                      RETRO_VFS_FILE_ACCESS_HINT_NONE)
+            : NULL;
+        bool disc = false;
+        for (int i = 0; h && i < 2 && !disc; i++) {
+            char buf[sizeof(magic) - 1];
+            /* RetroArch's seek returns 0 rather than the position: only a
+             * negative value is an error */
+            disc = xemu_libretro_vfs->seek(h, partitions[i] + 0x10000,
+                                           RETRO_VFS_SEEK_POSITION_START) >= 0 &&
+                   xemu_libretro_vfs->read(h, buf, sizeof(buf)) == (int64_t)sizeof(buf) &&
+                   memcmp(buf, magic, sizeof(buf)) == 0;
+        }
+        if (h) {
+            xemu_libretro_vfs->close(h);
+        }
         return disc;
     }
     FILE *f = fopen(path, "rb");

@@ -155,6 +155,8 @@ static int coroutine_fn lrvfs_co_preadv(BlockDriverState *bs, int64_t offset,
         .protocol_name       = scheme, \
         .instance_size       = sizeof(BDRVLibretroVFSState), \
         .bdrv_parse_filename = lrvfs_parse_filename, \
+        /* else bdrv_fill_options drops the filename parse_filename put in */ \
+        .bdrv_needs_filename = true, \
         .bdrv_open           = lrvfs_open, \
         .bdrv_close          = lrvfs_close, \
         .bdrv_co_getlength   = lrvfs_co_getlength, \

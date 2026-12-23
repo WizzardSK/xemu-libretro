@@ -51,6 +51,10 @@ typedef struct {
 typedef struct GenGeomGlslOptions {
     bool vulkan;
     bool locations;
+    /* The device lacks shaderTessellationAndGeometryPointSize (Adreno's
+     * driver): the shader leaves gl_PointSize alone, so points that polygon
+     * mode POINT emits are one pixel. Off, the text is as before. */
+    bool no_point_size;
 } GenGeomGlslOptions;
 
 void pgraph_glsl_set_geom_state(PGRAPHState *pg, GeomState *geom);

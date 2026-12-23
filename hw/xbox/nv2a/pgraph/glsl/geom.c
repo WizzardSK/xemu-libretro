@@ -532,12 +532,14 @@ MString *pgraph_glsl_gen_geom(const GeomState *state, GenGeomGlslOptions opts)
         provoking_index = "index";
     }
     const char *hp_attr = hp_keep ? "gs" : "v_";
+    const char *point_size = opts.no_point_size ? "" :
+        "  gl_PointSize = gl_in[index].gl_PointSize;\n";
 
     mstring_append_fmt(
         output,
         "void emit_vertex(int index, mat4 pz) {\n"
         "  gl_Position = %sindex%s;\n"
-        "  gl_PointSize = gl_in[index].gl_PointSize;\n"
+        "%s"
         "  vtxD0 = %svtxD0[%s];\n"
         "  vtxD1 = %svtxD1[%s];\n"
         "  vtxB0 = %svtxB0[%s];\n"
@@ -553,7 +555,7 @@ MString *pgraph_glsl_gen_geom(const GeomState *state, GenGeomGlslOptions opts)
         "  triMZ = (isnan(pz[3].x) || isinf(pz[3].x)) ? 0.0 : pz[3].x;\n"
         "  EmitVertex();\n"
         "}\n",
-        pos_pre, pos_post,
+        pos_pre, pos_post, point_size,
         hp_attr, provoking_index,
         hp_attr, provoking_index,
         hp_attr, provoking_index,
@@ -643,7 +645,7 @@ MString *pgraph_glsl_gen_geom(const GeomState *state, GenGeomGlslOptions opts)
             "uniform int gsKeepWinding;\n"
             "void emit_wide_vertex(int index, mat4 pz, vec4 pos) {\n"
             "  gl_Position = pos;\n"
-            "  gl_PointSize = gl_in[index].gl_PointSize;\n"
+            "%s"
             "  vtxD0 = v_vtxD0[%s];\n"
             "  vtxD1 = v_vtxD1[%s];\n"
             "  vtxB0 = v_vtxB0[%s];\n"
@@ -684,6 +686,7 @@ MString *pgraph_glsl_gen_geom(const GeomState *state, GenGeomGlslOptions opts)
             "  emit_wide_vertex(i1, pz, vec4((s1 - off) * p1.w, p1.zw));\n"
             "  EndPrimitive();\n"
             "}\n",
+            point_size,
             provoking_index, provoking_index, provoking_index, provoking_index,
             pos_pre, pos_post, pos_pre, pos_post);
     }

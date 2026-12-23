@@ -1289,7 +1289,8 @@ static bool xemu_vk_create_device(struct retro_vulkan_context *context,
     XEMU_VK_FEATURE(occlusionQueryPrecise, true);
     XEMU_VK_FEATURE(samplerAnisotropy, false);
     XEMU_VK_FEATURE(shaderClipDistance, true);
-    XEMU_VK_FEATURE(shaderTessellationAndGeometryPointSize, true);
+    /* optional, as in create_logical_device (Adreno's driver lacks it) */
+    XEMU_VK_FEATURE(shaderTessellationAndGeometryPointSize, false);
     XEMU_VK_FEATURE(wideLines, false);
 #undef XEMU_VK_FEATURE
     if (!renderer_features) {

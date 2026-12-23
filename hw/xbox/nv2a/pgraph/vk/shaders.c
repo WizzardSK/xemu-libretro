@@ -284,6 +284,11 @@ get_and_ref_shader_module_for_key(PGRAPHVkState *r,
     return module->module_info;
 }
 
+/* The device has no shaderTessellationAndGeometryPointSize: geometry
+ * shaders leave gl_PointSize alone (GenGeomGlslOptions.no_point_size). Set
+ * at init, read by the render thread and the seeding worker. */
+static bool vk_spec_no_point_size;
+
 /* The modules of a state's pipeline, each referenced once: geometry (NULL
  * when the state needs none), vertex, and fragment when psh is given. */
 void pgraph_vk_ref_state_modules(PGRAPHVkState *r, const ShaderState *st,
@@ -299,6 +304,7 @@ void pgraph_vk_ref_state_modules(PGRAPHVkState *r, const ShaderState *st,
         key.kind = VK_SHADER_STAGE_GEOMETRY_BIT;
         key.geom.state = st->geom;
         key.geom.glsl_opts.vulkan = true;
+        key.geom.glsl_opts.no_point_size = vk_spec_no_point_size;
         *geom = get_and_ref_shader_module_for_key(r, &key);
     } else {
         *geom = NULL;
@@ -669,7 +675,8 @@ static void vk_spec_compile_state(const ShaderState *st)
     int n = 0;
     bool need_gs = pgraph_glsl_need_geom(&st->geom);
     if (need_gs) {
-        GenGeomGlslOptions o = { .vulkan = true };
+        GenGeomGlslOptions o = { .vulkan = true,
+                                 .no_point_size = vk_spec_no_point_size };
         jobs[n].stage = GLSLANG_STAGE_GEOMETRY;
         jobs[n].code = pgraph_glsl_gen_geom(&st->geom, o);
         n++;
@@ -1199,6 +1206,9 @@ void pgraph_vk_init_shaders(PGRAPHState *pg)
         (r->device_props.limits.maxPushConstantsSize >=
          MAX_UNIFORM_ATTR_VALUES_SIZE);
     vk_spec_push_constants = r->use_push_constants_for_uniform_attrs;
+    vk_spec_no_point_size =
+        !r->enabled_physical_device_features
+             .shaderTessellationAndGeometryPointSize;
     qemu_event_init(&r->seed_writeback_complete, false);
     r->seed_writeback_pending = false;
 }

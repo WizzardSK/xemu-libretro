@@ -521,7 +521,9 @@ static bool create_logical_device(PGRAPHState *pg, Error **errp)
         F(pipelineStatisticsQuery, false),
         F(samplerAnisotropy, false),
         F(shaderClipDistance, true),
-        F(shaderTessellationAndGeometryPointSize, true),
+        /* Optional: Adreno's driver lacks it; geometry shaders then leave
+         * the point size alone (GenGeomGlslOptions.no_point_size). */
+        F(shaderTessellationAndGeometryPointSize, false),
         F(wideLines, false),
         #undef F
         // clang-format on

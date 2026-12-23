@@ -793,6 +793,12 @@ static bool adopt_frontend_device(PGRAPHState *pg, Error **errp)
     }
 
     r->device = s->device;
+    /*
+     * The device's own entry points: after volkLoadInstance alone every
+     * device call (each vkCmd* of a frame) went through the loader's
+     * dispatch trampoline. Set before the renderer's workers start.
+     */
+    volkLoadDevice(r->device);
     r->queue = s->queue;
     r->enabled_physical_device_features = s->features;
     r->debug_utils_extension_enabled = false;

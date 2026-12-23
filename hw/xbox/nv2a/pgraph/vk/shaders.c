@@ -158,10 +158,13 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
                                        &binding->psh.module_info->uniforms };
     /* The uniform blocks are dynamic (their offsets go with the bind), so
      * the set is written again only for what it names itself: textures,
-     * the blend copy, the buffer and the blocks' sizes. */
+     * the blend copy, the buffer and the blocks' sizes. The buffer changes
+     * at every slot rotation (rotate_slot swaps the device buffers), while
+     * the set index runs on until everything has settled. */
     bool need_set_write =
         r->shader_bindings_changed || r->texture_bindings_changed ||
         r->descriptor_set_index == 0 ||
+        r->ubo_set_buffer != r->storage_buffers[BUFFER_UNIFORM].buffer ||
         r->ubo_set_range[0] != layouts[0]->total_size ||
         r->ubo_set_range[1] != layouts[1]->total_size;
 
@@ -204,7 +207,8 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
         r->uniforms_changed = false;
     }
 
-    if (!need_set_write) {
+    if (!need_set_write &&
+        r->ubo_set_buffer == r->storage_buffers[BUFFER_UNIFORM].buffer) {
         nv2a_profile_inc_counter(NV2A_PROF_DESCRIPTOR_SET_KEPT);
         return;
     }
@@ -219,6 +223,7 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
             .range = layouts[i]->total_size,
         };
         r->ubo_set_range[i] = layouts[i]->total_size;
+        r->ubo_set_buffer = ubo_buffer_infos[i].buffer;
         descriptor_writes[i] = (VkWriteDescriptorSet){
             .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
             .dstSet = r->descriptor_sets[r->descriptor_set_index],

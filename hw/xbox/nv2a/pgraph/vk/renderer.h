@@ -796,6 +796,7 @@ typedef struct PGRAPHVkState {
     /* The uniform block sizes the current descriptor set was written with
      * (its blocks are dynamic: the offsets above go with each bind). */
     VkDeviceSize ubo_set_range[2];
+    VkBuffer ubo_set_buffer;
     bool uniforms_changed;
     /* Tracked uniforms (shaders.c): the vertex uniform values; the last
      * values written into each module's UBO allocation, keyed by module

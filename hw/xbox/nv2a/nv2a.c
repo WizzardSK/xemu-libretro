@@ -414,6 +414,7 @@ static void nv2a_reset(NV2AState *d)
 
     memset(d->pfifo.regs, 0, sizeof(d->pfifo.regs));
     memset(d->pgraph.regs_, 0, sizeof(d->pgraph.regs_));
+    d->pgraph.regs_change_gen++;
     memset(d->pvideo.regs, 0, sizeof(d->pvideo.regs));
 
     d->pcrtc.start = 0;
@@ -583,6 +584,8 @@ static int nv2a_post_load(void *opaque, int version_id)
     /* The switch registers come back with the snapshot; the subchannel they
      * were loaded for does not. */
     d->pgraph.ctx_switch_subchannel = -1;
+    /* The registers were replaced behind pgraph_reg_w. */
+    d->pgraph.regs_change_gen++;
     if (version_id < 5) {
         d->pgraph.vsh_carry_fog[0] = 0.0f;
         d->pgraph.vsh_carry_fog[1] = 0.0f;

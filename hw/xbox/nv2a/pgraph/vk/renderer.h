@@ -459,6 +459,23 @@ typedef struct VkSamplerCacheKey {
 /* initial size; the table doubles when three quarters full */
 #define VK_SAMPLER_CACHE_SIZE 512
 
+/* A guest RAM range no live or owing parked surface overlapped (surface.c). */
+typedef struct SurfaceNoOverlapRange {
+    hwaddr start, size;
+    uint64_t gen;
+} SurfaceNoOverlapRange;
+
+typedef struct PshUniformInputs {
+    bool valid;
+    const ShaderModuleInfo *module;
+    uint64_t regs_gen;
+    bool two_side_light_en;
+    bool triangles;
+    unsigned int zeta_format, z_format, anti_aliasing;
+    unsigned int surface_scale_factor;
+    float tex_scale[4];
+} PshUniformInputs;
+
 typedef struct PGRAPHVkState {
     uint32_t vk_api_version;
     VkInstance instance;
@@ -776,6 +793,9 @@ typedef struct PGRAPHVkState {
 
     // FIXME: Merge these into a structure
     size_t uniform_buffer_offsets[2];
+    /* The uniform block sizes the current descriptor set was written with
+     * (its blocks are dynamic: the offsets above go with each bind). */
+    VkDeviceSize ubo_set_range[2];
     bool uniforms_changed;
     /* Tracked uniforms (shaders.c): the vertex uniform values; the last
      * values written into each module's UBO allocation, keyed by module
@@ -785,6 +805,16 @@ typedef struct PGRAPHVkState {
     VshUniformSource vsh_uni_src;
     UniformCache uni_cache;
     const ShaderModuleInfo *uni_last_pushed[2];
+    /* What the pixel shader uniform values were last computed from
+     * (shaders.c): with the same module, no register changed and these
+     * fields equal, the values, already in the module's UBO allocation,
+     * would come out the same, and the draw skips computing them. */
+    PshUniformInputs psh_uni_inputs;
+    /* Counts additions to the surface lists and parked surfaces coming to
+     * owe content; the ranges below hold for the count they were found at. */
+    uint64_t surface_set_gen;
+    SurfaceNoOverlapRange no_overlap_ranges[8];
+    unsigned int no_overlap_next;
 
     VkQueryPool query_pool;
     int max_queries_in_flight; // FIXME: Move out to constant

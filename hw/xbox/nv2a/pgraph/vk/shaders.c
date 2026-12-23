@@ -36,7 +36,7 @@ static void create_descriptor_pool(PGRAPHState *pg)
 
     VkDescriptorPoolSize pool_sizes[] = {
         {
-            .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+            .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
             .descriptorCount = 2 * num_sets,
         },
         {
@@ -70,16 +70,18 @@ static void create_descriptor_set_layout(PGRAPHState *pg)
 
     VkDescriptorSetLayoutBinding bindings[3 + NV2A_MAX_TEXTURES];
 
+    /* Dynamic: the uniform blocks' place in the buffer is given when the
+     * set is bound, so new uniform values need no new descriptor set. */
     bindings[0] = (VkDescriptorSetLayoutBinding){
         .binding = VSH_UBO_BINDING,
         .descriptorCount = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
         .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
     };
     bindings[1] = (VkDescriptorSetLayoutBinding){
         .binding = PSH_UBO_BINDING,
         .descriptorCount = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
         .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
     };
     for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
@@ -151,14 +153,22 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
         r->uniforms_changed ||
         !r->storage_buffers[BUFFER_UNIFORM_STAGING].buffer_offset;
 
-    if (!(r->shader_bindings_changed || r->texture_bindings_changed ||
-          (r->descriptor_set_index == 0) || need_uniform_write)) {
-        return; // Nothing changed
-    }
-
     ShaderBinding *binding = r->shader_binding;
     ShaderUniformLayout *layouts[] = { &binding->vsh.module_info->uniforms,
                                        &binding->psh.module_info->uniforms };
+    /* The uniform blocks are dynamic (their offsets go with the bind), so
+     * the set is written again only for what it names itself: textures,
+     * the blend copy, the buffer and the blocks' sizes. */
+    bool need_set_write =
+        r->shader_bindings_changed || r->texture_bindings_changed ||
+        r->descriptor_set_index == 0 ||
+        r->ubo_set_range[0] != layouts[0]->total_size ||
+        r->ubo_set_range[1] != layouts[1]->total_size;
+
+    if (!(need_set_write || need_uniform_write)) {
+        return; // Nothing changed
+    }
+
     VkDeviceSize ubo_buffer_total_size = 0;
     for (int i = 0; i < ARRAY_SIZE(layouts); i++) {
         ubo_buffer_total_size += layouts[i]->total_size;
@@ -172,9 +182,12 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
     bool need_descriptor_write_reset =
         (r->descriptor_set_index >= ARRAY_SIZE(r->descriptor_sets));
 
-    if (need_descriptor_write_reset || need_ubo_staging_buffer_reset) {
+    if ((need_set_write && need_descriptor_write_reset) ||
+        need_ubo_staging_buffer_reset) {
         pgraph_vk_finish(pg, VK_FINISH_REASON_NEED_BUFFER_SPACE);
         need_uniform_write = true;
+        /* the finish started over at the first set */
+        need_set_write = true;
     }
 
     VkWriteDescriptorSet descriptor_writes[3 + NV2A_MAX_TEXTURES];
@@ -191,21 +204,27 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
         r->uniforms_changed = false;
     }
 
+    if (!need_set_write) {
+        nv2a_profile_inc_counter(NV2A_PROF_DESCRIPTOR_SET_KEPT);
+        return;
+    }
+
     assert(r->descriptor_set_index < ARRAY_SIZE(r->descriptor_sets));
 
     VkDescriptorBufferInfo ubo_buffer_infos[2];
     for (int i = 0; i < ARRAY_SIZE(layouts); i++) {
         ubo_buffer_infos[i] = (VkDescriptorBufferInfo){
             .buffer = r->storage_buffers[BUFFER_UNIFORM].buffer,
-            .offset = r->uniform_buffer_offsets[i],
+            .offset = 0, /* the dynamic offset gives the place */
             .range = layouts[i]->total_size,
         };
+        r->ubo_set_range[i] = layouts[i]->total_size;
         descriptor_writes[i] = (VkWriteDescriptorSet){
             .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
             .dstSet = r->descriptor_sets[r->descriptor_set_index],
             .dstBinding = i == 0 ? VSH_UBO_BINDING : PSH_UBO_BINDING,
             .dstArrayElement = 0,
-            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
             .descriptorCount = 1,
             .pBufferInfo = &ubo_buffer_infos[i],
         };
@@ -397,6 +416,7 @@ static void shader_module_cache_entry_init(Lru *lru, LruNode *node,
         r, module->key.kind, mstring_get_str(code));
     /* A recycled address must not find the previous module's values. */
     uniform_cache_forget(&r->uni_cache, (uintptr_t)module->module_info);
+    r->psh_uni_inputs.valid = false;
     pgraph_vk_ref_shader_module(module->module_info);
     mstring_unref(code);
 }
@@ -974,6 +994,7 @@ void pgraph_vk_uniform_sources_invalidate(PGRAPHVkState *r)
     r->uni_last_pushed[0] = NULL;
     r->uni_last_pushed[1] = NULL;
     uniform_cache_invalidate(&r->uni_cache);
+    r->psh_uni_inputs.valid = false;
 }
 
 static void vk_upload_uniform(void *opaque, const UniformInfo *info, int loc,
@@ -998,8 +1019,7 @@ static bool vk_apply_uniform_updates(PGRAPHVkState *r,
                                vk_upload_uniform, layout);
 }
 
-static void set_psh_texscale_values(PGRAPHState *pg,
-                                    PshUniformValues *psh_values)
+static void get_psh_texscale_values(PGRAPHState *pg, float tex_scale[4])
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
@@ -1014,8 +1034,47 @@ static void set_psh_texscale_values(PGRAPHState *pg,
             scale = 1.0;
         }
 
-        psh_values->texScale[i] = scale;
+        tex_scale[i] = scale;
     }
+}
+
+/* True when the pixel shader uniform values would come out as they did for
+ * the last draw (see psh_uni_inputs); otherwise records the inputs they are
+ * about to be computed from. pgraph_glsl_set_psh_uniform_values reads,
+ * besides the registers: two_side_light_en, whether the primitive is a
+ * triangle type, the surface's zeta format and anti-aliasing and the
+ * internal resolution; the texture scales come from the bound textures. */
+static bool psh_uniform_inputs_same(PGRAPHState *pg,
+                                    const ShaderModuleInfo *module,
+                                    const float tex_scale[4])
+{
+    PGRAPHVkState *r = pg->vk_renderer_state;
+    PshUniformInputs *in = &r->psh_uni_inputs;
+    bool triangles = pg->primitive_mode >= PRIM_TYPE_TRIANGLES;
+
+    if (in->valid && in->module == module &&
+        in->regs_gen == pg->regs_change_gen &&
+        in->two_side_light_en == pg->two_side_light_en &&
+        in->triangles == triangles &&
+        in->zeta_format == pg->surface_shape.zeta_format &&
+        in->z_format == pg->surface_shape.z_format &&
+        in->anti_aliasing == pg->surface_shape.anti_aliasing &&
+        in->surface_scale_factor == pg->surface_scale_factor &&
+        !memcmp(in->tex_scale, tex_scale, sizeof(in->tex_scale))) {
+        return true;
+    }
+
+    in->valid = true;
+    in->module = module;
+    in->regs_gen = pg->regs_change_gen;
+    in->two_side_light_en = pg->two_side_light_en;
+    in->triangles = triangles;
+    in->zeta_format = pg->surface_shape.zeta_format;
+    in->z_format = pg->surface_shape.z_format;
+    in->anti_aliasing = pg->surface_shape.anti_aliasing;
+    in->surface_scale_factor = pg->surface_scale_factor;
+    memcpy(in->tex_scale, tex_scale, sizeof(in->tex_scale));
+    return false;
 }
 
 /* Uniform sections tracked by their pgraph dirty markers
@@ -1035,14 +1094,22 @@ static void update_shader_uniforms_tracked(PGRAPHState *pg)
         binding->vsh.uniform_locs, &r->vsh_uni_src.values, VshUniform__COUNT,
         binding->vsh.module_info, pgraph_vsh_uniform_section);
 
-    PshUniformValues psh_values;
-    pgraph_glsl_set_psh_uniform_values(pg, binding->psh.uniform_locs,
-                                       &psh_values);
-    set_psh_texscale_values(pg, &psh_values);
-    changed |= vk_apply_uniform_updates(
-        r, &binding->psh.module_info->uniforms, PshUniformInfo,
-        binding->psh.uniform_locs, &psh_values, PshUniform__COUNT,
-        binding->psh.module_info, NULL);
+    /* Unchanged inputs: the module's UBO allocation already holds these
+     * values (only this path writes it), nothing to compute or compare. */
+    float tex_scale[4];
+    get_psh_texscale_values(pg, tex_scale);
+    if (psh_uniform_inputs_same(pg, binding->psh.module_info, tex_scale)) {
+        nv2a_profile_inc_counter(NV2A_PROF_PSH_UNIFORMS_SKIPPED);
+    } else {
+        PshUniformValues psh_values;
+        pgraph_glsl_set_psh_uniform_values(pg, binding->psh.uniform_locs,
+                                           &psh_values);
+        memcpy(psh_values.texScale, tex_scale, sizeof(tex_scale));
+        changed |= vk_apply_uniform_updates(
+            r, &binding->psh.module_info->uniforms, PshUniformInfo,
+            binding->psh.uniform_locs, &psh_values, PshUniform__COUNT,
+            binding->psh.module_info, NULL);
+    }
 
     /* The UBO offsets hold the last pushed modules' blocks: a module
      * switch re-pushes even with equal fields. */

@@ -169,7 +169,7 @@ static bool check_surface_overlaps_range(const SurfaceBinding *surface,
     return !(surface->vram_addr >= range_end || range_start >= surface_end);
 }
 
-static void parked_materialize_range(NV2AState *d, hwaddr start,
+static bool parked_materialize_range(NV2AState *d, hwaddr start,
                                      hwaddr size);
 static void parked_owed_settled(NV2AState *d, SurfaceBinding *s);
 static bool check_invalid_surface_is_compatibile(SurfaceBinding *surface,
@@ -185,17 +185,40 @@ bool (pgraph_vk_download_surfaces_in_range_if_dirty)(PGRAPHState *pg,
     SurfaceBinding *surface;
     bool downloaded = false;
 
+    /* Vertex and texture ranges seldom lie under any target, yet were
+     * checked against every live and parked one on each draw. A range
+     * found to overlap none stays so until a surface is added or a parked
+     * one comes to owe content (surface_set_gen): removals and settled
+     * debts only shrink the set. */
+    for (int i = 0; i < ARRAY_SIZE(r->no_overlap_ranges); i++) {
+        const SurfaceNoOverlapRange *c = &r->no_overlap_ranges[i];
+        if (c->gen == r->surface_set_gen && c->size &&
+            start >= c->start && start + size <= c->start + c->size) {
+            nv2a_profile_inc_counter(NV2A_PROF_SURF_RANGE_SKIPPED);
+            return false;
+        }
+    }
+
     /* A texture is built from this RAM: settle its owed lazy writebacks,
      * first, as a parked image is older than any live target over it. */
-    parked_materialize_range(container_of(pg, NV2AState, pgraph), start,
-                             size);
+    bool overlap = parked_materialize_range(
+        container_of(pg, NV2AState, pgraph), start, size);
     QTAILQ_FOREACH(surface, &r->surfaces, entry) {
         if (check_surface_overlaps_range(surface, start, size)) {
+            overlap = true;
             downloaded |= surface->draw_dirty;
             /* not the macro: the site stays the caller's */
             (pgraph_vk_surface_download_if_dirty)(
                 container_of(pg, NV2AState, pgraph), surface);
         }
+    }
+    if (!overlap && size) {
+        SurfaceNoOverlapRange *c =
+            &r->no_overlap_ranges[r->no_overlap_next++ %
+                                  ARRAY_SIZE(r->no_overlap_ranges)];
+        c->start = start;
+        c->size = size;
+        c->gen = r->surface_set_gen;
     }
     return downloaded;
 }
@@ -867,6 +890,7 @@ static void invalidate_surface(NV2AState *d, SurfaceBinding *surface)
 
     QTAILQ_REMOVE(&r->surfaces, surface, entry);
     QTAILQ_INSERT_HEAD(&r->invalid_surfaces, surface, entry);
+    r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
 }
 
 void pgraph_vk_surface_ensure_attachment_layout(PGRAPHState *pg,
@@ -903,19 +927,23 @@ static void parked_materialize(NV2AState *d, SurfaceBinding *s)
     parked_owed_settled(d, s);
 }
 
-static void parked_materialize_range(NV2AState *d, hwaddr start,
+/* True when a parked eviction owed content in the range. */
+static bool parked_materialize_range(NV2AState *d, hwaddr start,
                                      hwaddr size)
 {
     PGRAPHVkState *r = d->pgraph.vk_renderer_state;
     SurfaceBinding *s, *prev;
+    bool any = false;
     /* oldest first: invalid_surfaces is head-inserted */
     QTAILQ_FOREACH_REVERSE_SAFE(s, &r->invalid_surfaces, entry, prev) {
         if (s->writeback_owed && check_surface_overlaps_range(s, start, size)) {
+            any = true;
             parked_materialize(d, s);
             /* a texture read this RAM: proven live, stay eager */
             pgraph_writeback_learn_live(&d->pgraph, s->vram_addr, s->size);
         }
     }
+    return any;
 }
 
 static void parked_supersede_owed(PGRAPHVkState *r, hwaddr addr,
@@ -1004,6 +1032,7 @@ static void evict_surface(NV2AState *d, SurfaceBinding *s)
         parked_supersede_owed(r, s->vram_addr, s->size);
         /* Nothing is owed if RAM already holds the content. */
         s->writeback_owed = s->draw_dirty;
+        r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
     }
     invalidate_surface(d, s);
 }
@@ -2645,8 +2674,10 @@ static void handoff_run(NV2AState *d, SurfaceBinding *t, HandoffSrc *hs,
             } else {
                 parked_supersede_owed(r, s->vram_addr, s->size);
                 s->writeback_owed = s->draw_dirty;
+                r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
             }
             QTAILQ_INSERT_HEAD(&r->surfaces, s, entry);
+            r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
             invalidate_surface(d, s);
         } else if (inside && s->writeback_owed) {
             parked_owed_settled(d, s);
@@ -2664,6 +2695,7 @@ static void surface_put(NV2AState *d, SurfaceBinding *surface)
     register_cpu_access_callback(d, surface);
 
     QTAILQ_INSERT_HEAD(&r->surfaces, surface, entry);
+    r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
 }
 
 /* The parked image a texture at addr can be taken from: the newest owed
@@ -2783,10 +2815,12 @@ SurfaceBinding *pgraph_vk_surface_build_from(NV2AState *d,
     /* newer than every source: it was made from them */
     surface->draw_time = pg->draw_time;
     surface->writeback_owed = surface->draw_dirty;
+    r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
     if (surface->writeback_owed) {
         register_cpu_access_callback(d, surface);
     }
     QTAILQ_INSERT_HEAD(&r->invalid_surfaces, surface, entry);
+    r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
     return surface;
 }
 
@@ -3956,6 +3990,7 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
                 (!color && r->color_binding) ? r->color_binding->width : 0,
                 (!color && r->color_binding) ? r->color_binding->height : 0);
             QTAILQ_INSERT_HEAD(&r->surfaces, handoff_old, entry);
+            r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
             evict_surface(d, handoff_old);
         }
         for (int i = 0; i < hn; i++) {
@@ -4031,6 +4066,7 @@ static void update_surface_part(NV2AState *d, bool upload, bool color)
                 surface_kind_switch(pg, kind_src, surface);
                 /* its content now lives in the new view: nothing owed */
                 QTAILQ_INSERT_HEAD(&r->surfaces, kind_src, entry);
+                r->surface_set_gen++; /* see pgraph_vk_download_surfaces_in_range_if_dirty */
                 kind_src->draw_dirty = false;
                 kind_src->download_pending = false;
                 kind_src->writeback_owed = false;

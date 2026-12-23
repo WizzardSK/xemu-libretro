@@ -336,6 +336,11 @@ typedef struct PGRAPHState {
 
     uint32_t regs_[0x2000];
     DECLARE_BITMAP(regs_dirty, 0x2000 / sizeof(uint32_t));
+    /* Counts the register writes that changed a value (pgraph_reg_w), and
+     * reset and snapshot loads, which replace the whole file: equal counts
+     * mean no register changed in between. Never cleared, unlike regs_dirty,
+     * so a consumer keeps its own last count. */
+    uint64_t regs_change_gen;
     /* The shader-relevant fields of the registers the dirty map can only
      * flag whole, as they stood when the current shader state was built. */
     uint32_t shader_reg_snap[9];
@@ -461,6 +466,7 @@ static inline void pgraph_reg_w(PGRAPHState *pg, unsigned int r, uint32_t v)
     assert(r % 4 == 0);
     if (pg->regs_[r] != v) {
         bitmap_set(pg->regs_dirty, r / sizeof(uint32_t), 1);
+        pg->regs_change_gen++;
     }
     pg->regs_[r] = v;
 }

@@ -10394,7 +10394,7 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_CPU_CORE_LABEL_DE NULL
 #define XEMU_CPU_CORE_INFO_0_DE NULL
 #define OPTION_VAL_RECOMPILER_DE NULL
-#define OPTION_VAL_DIRECT_DE NULL
+#define OPTION_VAL_DIRECT_DE "Direct x86 (experimentell)"
 #define XEMU_CPU_BOOST_LABEL_DE "CPU-Boost (Neustart)"
 #define XEMU_CPU_BOOST_INFO_0_DE "Schnellere Ausführungspfade für die Gast-CPU und den Audioprozessor: native SSE-Befehle und ein größerer Sprung-Cache. Bei Problemen mit einem Spiel deaktivieren. Wird beim Starten des Inhalts übernommen."
 #define XEMU_HARD_FPU_LABEL_DE "Hardware-FPU-Emulation (Neustart)"
@@ -10406,7 +10406,7 @@ struct retro_core_options_v2 options_da = {
 #define XEMU_NETWORK_BACKEND_LABEL_DE "Netzwerk-Backend"
 #define XEMU_NETWORK_BACKEND_INFO_0_DE NULL
 #define OPTION_VAL_NAT_DE NULL
-#define OPTION_VAL_UDP_DE NULL
+#define OPTION_VAL_UDP_DE "UDP-Tunnel"
 #define XEMU_SKIP_BOOT_ANIM_LABEL_DE "Startanimation überspringen"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_DE "Die Xbox-Startanimation überspringen."
 #define XEMU_LANGUAGE_LABEL_DE "Systemsprache"

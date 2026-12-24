@@ -1473,7 +1473,8 @@ static void apply_uniform_updates(PGRAPHGLState *r, const UniformInfo *info,
     /* Only judge this function's own calls. */
     (void)glGetError();
     uniform_cache_apply(&r->uni_cache, cs, r->vsh_uni_src.gen, info, locs,
-                        values, count, sections, gl_upload_uniform, &prog);
+                        values, count, sections, gl_upload_uniform, &prog,
+                        NULL);
     GLenum e = glGetError();
     if (e != GL_NO_ERROR) {
         fprintf(stderr, "uniform error 0x%x prog=%u\n", e, prog);

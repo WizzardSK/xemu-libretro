@@ -51,6 +51,11 @@ typedef struct VshUniformSource {
     unsigned int gen[UNISEC__COUNT];
     bool valid;
     bool ff_valid;
+    /* The constant rows written since the previous generation of
+     * UNISEC_VSHC (c_rows_n of them in c_rows), -1 after a full fill: a
+     * program that holds that previous generation takes only these. */
+    uint8_t c_rows[NV2A_VERTEXSHADER_CONSTANTS];
+    int c_rows_n;
 } VshUniformSource;
 
 /* Refill the live fields, and the tracked sections written since. */
@@ -87,6 +92,21 @@ void uniform_cache_invalidate(UniformCache *c);
 
 typedef void (*UniformUploadFn)(void *opaque, const UniformInfo *info,
                                 int loc, const void *value);
+/* One element (row) of an array field. */
+typedef void (*UniformUploadRowFn)(void *opaque, const UniformInfo *info,
+                                   int loc, int row, const void *value);
+
+/* The rows of one array field changed since the generation before the
+ * current one of its section: a slot at that generation compares and
+ * uploads only them (the vertex shader constants, of which a draw usually
+ * changes a few of 192). */
+typedef struct UniformRows {
+    int field;
+    const uint8_t *rows;
+    int n; /* -1: not known, the whole field */
+    size_t row_size;
+    UniformUploadRowFn upload_row;
+} UniformRows;
 
 /* Give a program the fields that differ from what slot holds (every field
  * when slot is -1), calling upload for each; sections, if given, skips the
@@ -96,6 +116,6 @@ bool uniform_cache_apply(UniformCache *c, int slot,
                          const unsigned int *src_gen, const UniformInfo *info,
                          const int *locs, const void *values, size_t count,
                          const int8_t *sections, UniformUploadFn upload,
-                         void *opaque);
+                         void *opaque, const UniformRows *rows);
 
 #endif

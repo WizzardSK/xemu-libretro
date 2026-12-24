@@ -991,6 +991,23 @@ static void vk_upload_uniform(void *opaque, const UniformInfo *info, int loc,
                  info->size * info->count / 4);
 }
 
+static void vk_upload_uniform_row(void *opaque, const UniformInfo *info,
+                                  int loc, int row, const void *value)
+{
+    ShaderUniformLayout *layout = opaque;
+    ShaderUniform *u = &layout->uniforms[loc - 1];
+    const size_t row_size = info->size * info->count / NV2A_VERTEXSHADER_CONSTANTS;
+    if (u->stride != row_size) {
+        /* padded layout: the whole field, from the row's array */
+        uniform_copy(layout, loc, (char *)value - row * row_size, 4,
+                     info->size * info->count / 4);
+        return;
+    }
+    char *p = (char *)uniform_ptr(layout, loc) + (size_t)row * row_size;
+    assert(p + row_size <= (char *)layout->allocation + layout->total_size);
+    memcpy(p, value, row_size);
+}
+
 /* Per-field compare+copy into the module's UBO allocation. Returns
  * whether the allocation content changed (= a re-push is needed). */
 static bool vk_apply_uniform_updates(PGRAPHVkState *r,
@@ -1001,9 +1018,17 @@ static bool vk_apply_uniform_updates(PGRAPHVkState *r,
                                      const int8_t *sections)
 {
     int cs = uniform_cache_slot(&r->uni_cache, (uintptr_t)mod);
+    UniformRows rows = {
+        .field = VshUniform_c,
+        .rows = r->vsh_uni_src.c_rows,
+        .n = r->vsh_uni_src.c_rows_n,
+        .row_size = sizeof(r->vsh_uni_src.values.c[0]),
+        .upload_row = vk_upload_uniform_row,
+    };
     return uniform_cache_apply(&r->uni_cache, cs, r->vsh_uni_src.gen, info,
                                locs, values, count, sections,
-                               vk_upload_uniform, layout);
+                               vk_upload_uniform, layout,
+                               sections ? &rows : NULL);
 }
 
 static void set_psh_texscale_values(PGRAPHState *pg,

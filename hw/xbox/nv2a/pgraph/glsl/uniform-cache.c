@@ -43,14 +43,29 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
     bool ff = state->is_fixed_function;
     bool dirty[UNISEC__COUNT] = { false };
 
+    bool c_full = !src->valid;
     if (!src->valid) {
         /* First fill: every section, whatever its write marker. */
         dirty[UNISEC_VSHC] = true;
+        src->c_rows_n = -1;
         dirty[UNISEC_PP] = true;
         dirty[UNISEC_FOGP] = true;
     } else {
-        dirty[UNISEC_VSHC] = memchr(pg->vsh_constants_dirty, 1,
-                                    sizeof(pg->vsh_constants_dirty)) != NULL;
+        /* Each written row copied on its own instead of all 192 */
+        int n = 0;
+        for (int i = 0; i < NV2A_VERTEXSHADER_CONSTANTS; i++) {
+            if (pg->vsh_constants_dirty[i]) {
+                memcpy(src->values.c[i], pg->vsh_constants[i],
+                       sizeof(src->values.c[i]));
+                src->c_rows[n++] = i;
+            }
+        }
+        dirty[UNISEC_VSHC] = n > 0;
+        if (n) {
+            /* kept as long as the generation is: a draw without writes
+             * leaves the rows of the current one */
+            src->c_rows_n = n;
+        }
         dirty[UNISEC_PP] = pg->point_params_dirty;
         dirty[UNISEC_FOGP] = pg->fog_params_dirty;
     }
@@ -72,6 +87,9 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
         int s = pgraph_vsh_uniform_section[i];
         fill_locs[i] = s == UNISEC_LIVE ? binding_locs[i] :
                        dirty[s] ? 0 : -1;
+    }
+    if (!c_full) {
+        fill_locs[VshUniform_c] = -1; /* the written rows are in already */
     }
     pgraph_glsl_set_vsh_uniform_values(pg, state, fill_locs, &src->values);
 
@@ -148,7 +166,7 @@ bool uniform_cache_apply(UniformCache *c, int slot,
                          const unsigned int *src_gen, const UniformInfo *info,
                          const int *locs, const void *values, size_t count,
                          const int8_t *sections, UniformUploadFn upload,
-                         void *opaque)
+                         void *opaque, const UniformRows *rows)
 {
     UniformCacheEntry *e = slot >= 0 ? &c->e[slot] : NULL;
     char *cache = e ? (char *)&e->v : NULL;
@@ -173,6 +191,24 @@ bool uniform_cache_apply(UniformCache *c, int slot,
         }
         const void *value = (const char *)values + info[i].val_offs;
         size_t sz = info[i].size * info[i].count;
+        if (rows && (int)i == rows->field && rows->n >= 0 && sections &&
+            cache_valid && e->sec_valid &&
+            e->sec_gen[(int)sections[i]] + 1 == src_gen[(int)sections[i]]) {
+            /* The slot holds the previous generation: only the rows
+             * written since can differ. */
+            for (int k = 0; k < rows->n; k++) {
+                size_t off = rows->rows[k] * rows->row_size;
+                const char *v = (const char *)value + off;
+                char *h = cache + info[i].val_offs + off;
+                if (memcmp(h, v, rows->row_size) == 0) {
+                    continue;
+                }
+                memcpy(h, v, rows->row_size);
+                rows->upload_row(opaque, &info[i], locs[i], rows->rows[k], v);
+                changed = true;
+            }
+            continue;
+        }
         if (cache_valid && memcmp(cache + info[i].val_offs, value, sz) == 0) {
             continue;
         }

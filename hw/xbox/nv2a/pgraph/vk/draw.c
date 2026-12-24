@@ -22,7 +22,15 @@
 #include "qemu/fast-hash.h"
 #include "ui/xemu-settings.h"
 #include "renderer.h"
+#include "../stages.h"
 #include <math.h>
+
+#define STAGE(id, stmt) \
+    do { \
+        bool st_ = nv2a_stage_push(NV2A_STAGE_##id); \
+        stmt; \
+        nv2a_stage_pop(st_); \
+    } while (0)
 
 static void pump_quiesce(PGRAPHVkState *r);
 static void async_quiesce(PGRAPHVkState *r);
@@ -807,7 +815,7 @@ static bool check_render_pass_dirty(PGRAPHState *pg)
 }
 
 // Quickly check for any state changes that would require more analysis
-static bool check_pipeline_dirty(PGRAPHState *pg)
+static bool check_pipeline_dirty_unstaged(PGRAPHState *pg)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
@@ -843,6 +851,14 @@ static bool check_pipeline_dirty(PGRAPHState *pg)
     nv2a_profile_inc_counter(NV2A_PROF_PIPELINE_NOTDIRTY);
 
     return false;
+}
+
+static bool check_pipeline_dirty(PGRAPHState *pg)
+{
+    bool st_ = nv2a_stage_push(NV2A_STAGE_STATE_CHECK);
+    bool r_ = check_pipeline_dirty_unstaged(pg);
+    nv2a_stage_pop(st_);
+    return r_;
 }
 
 static void init_pipeline_key(PGRAPHState *pg, PipelineKey *key)
@@ -2208,7 +2224,7 @@ void pgraph_vk_prewarm_shaders(NV2AState *d)
 
 /* The pipeline of the state bound. False when it has to wait for its libraries
  * (asynchronous pipelines), which it queues if may_queue. */
-static bool build_pipeline(PGRAPHState *pg, bool may_queue)
+static bool build_pipeline_unstaged(PGRAPHState *pg, bool may_queue)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
@@ -2556,6 +2572,14 @@ static bool build_pipeline(PGRAPHState *pg, bool may_queue)
     return true;
 }
 
+static bool build_pipeline(PGRAPHState *pg, bool may_queue)
+{
+    bool st_ = nv2a_stage_push(NV2A_STAGE_PIPELINE);
+    bool r_ = build_pipeline_unstaged(pg, may_queue);
+    nv2a_stage_pop(st_);
+    return r_;
+}
+
 
 static bool create_pipeline_skippable(PGRAPHState *pg);
 
@@ -2577,7 +2601,7 @@ static bool create_pipeline_skippable(PGRAPHState *pg)
     NV2AState *d = container_of(pg, NV2AState, pgraph);
     PGRAPHVkState *r = pg->vk_renderer_state;
 
-    pgraph_vk_bind_textures(d);
+    STAGE(TEXTURES, pgraph_vk_bind_textures(d););
     pg->tex_units_rt = 0;
     pg->tex_units_zeta = 0;
     pg->tex_units_y16 = 0;
@@ -3044,7 +3068,7 @@ static void rotate_slot(PGRAPHVkState *r, bool staged)
     r->command_buffer = r->slot_main[r->slot];
 }
 
-void pgraph_vk_finish(PGRAPHState *pg, FinishReason finish_reason)
+static void pgraph_vk_finish_unstaged(PGRAPHState *pg, FinishReason finish_reason)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
@@ -3174,6 +3198,13 @@ void pgraph_vk_finish(PGRAPHState *pg, FinishReason finish_reason)
 
     NV2AState *d = container_of(pg, NV2AState, pgraph);
     pgraph_vk_process_pending_reports_internal(d);
+}
+
+void pgraph_vk_finish(PGRAPHState *pg, FinishReason finish_reason)
+{
+    bool st_ = nv2a_stage_push(NV2A_STAGE_FINISH);
+    pgraph_vk_finish_unstaged(pg, finish_reason);
+    nv2a_stage_pop(st_);
 }
 
 /* GPU busy time of the frame, for the eager policy (surface.c): timestamps
@@ -3811,7 +3842,7 @@ static void blend_dest_copy(PGRAPHState *pg)
                          0, 0, NULL, 0, NULL, 2, post);
 }
 
-static bool begin_pre_draw(PGRAPHState *pg)
+static bool begin_pre_draw_unstaged(PGRAPHState *pg)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
 
@@ -3858,13 +3889,21 @@ static bool begin_pre_draw(PGRAPHState *pg)
     }
     if (!pg->clearing) {
         blend_dest_ensure(pg);
-        pgraph_vk_update_descriptor_sets(pg);
+        STAGE(DESCRIPTORS, pgraph_vk_update_descriptor_sets(pg););
     }
     pgraph_vk_ensure_command_buffer(pg);
     if (r->framebuffer == VK_NULL_HANDLE) {
         create_frame_buffer(pg);
     }
     return true;
+}
+
+static bool begin_pre_draw(PGRAPHState *pg)
+{
+    bool st_ = nv2a_stage_push(NV2A_STAGE_PRE_DRAW);
+    bool r_ = begin_pre_draw_unstaged(pg);
+    nv2a_stage_pop(st_);
+    return r_;
 }
 
 static float clamp_line_width_to_device_limits(PGRAPHState *pg, float width)
@@ -4031,7 +4070,7 @@ void pgraph_vk_draw_end(NV2AState *d)
         return;
     }
 
-    pgraph_vk_flush_draw(d);
+    STAGE(FLUSH, pgraph_vk_flush_draw(d););
     pgraph_vsh_carryover_update(pg);
 
     if (vk_cost_probe_active(pg)) {
@@ -4426,7 +4465,7 @@ void pgraph_vk_clear_surface(NV2AState *d, uint32_t parameter)
     pgraph_vk_begin_debug_marker(r, r->command_buffer,
         RGBA_BLUE, "Clear %08" HWADDR_PRIx,
         binding->vram_addr);
-    begin_draw(pg);
+    STAGE(RECORD, begin_draw(pg););
 
     // FIXME: What does hardware do when min >= max?
     // FIXME: What does hardware do when min >= surface size?
@@ -4475,7 +4514,7 @@ void pgraph_vk_clear_surface(NV2AState *d, uint32_t parameter)
             pgraph_get_clear_color(pg, blend_constants);
             vkCmdSetScissor(r->command_buffer, 0, 1, &clear_rect.rect);
             vkCmdSetBlendConstants(r->command_buffer, blend_constants);
-            vkCmdDraw(r->command_buffer, 3, 1, 0, 0);
+            STAGE(RECORD, vkCmdDraw(r->command_buffer, 3, 1, 0, 0););
             /* The clear set the blend constants: re-emit at the next draw. */
             r->dyn_last.valid = false;
         }
@@ -4506,7 +4545,7 @@ void pgraph_vk_clear_surface(NV2AState *d, uint32_t parameter)
         vkCmdClearAttachments(r->command_buffer, num_attachments, attachments,
                               1, &clear_rect);
     }
-    end_draw(pg);
+    STAGE(RECORD, end_draw(pg););
     pgraph_vk_end_debug_marker(r, r->command_buffer);
 
     pg->clearing = false;
@@ -4597,7 +4636,7 @@ static void bind_vertex_buffer(PGRAPHState *pg, uint16_t inline_map,
 
 static void bind_inline_vertex_buffer(PGRAPHState *pg, VkDeviceSize offset)
 {
-    bind_vertex_buffer(pg, 0xffff, offset);
+    STAGE(RECORD, bind_vertex_buffer(pg, 0xffff, offset););
 }
 
 void pgraph_vk_set_surface_dirty(PGRAPHState *pg, bool color, bool zeta)
@@ -4939,16 +4978,16 @@ void pgraph_vk_flush_draw(NV2AState *d)
         assert(pg->inline_buffer_length == 0);
         assert(pg->inline_array_length == 0);
 
-        pgraph_vk_bind_vertex_attributes(d, pg->draw_arrays_min_start,
+        STAGE(VTX_ATTR, pgraph_vk_bind_vertex_attributes(d, pg->draw_arrays_min_start,
                                          pg->draw_arrays_max_count - 1, false,
-                                         0, pg->draw_arrays_max_count - 1);
+                                         0, pg->draw_arrays_max_count - 1););
         uint32_t min_element = INT_MAX;
         uint32_t max_element = 0;
         for (int i = 0; i < pg->draw_arrays_length; i++) {
             min_element = MIN(pg->draw_arrays_start[i], min_element);
             max_element = MAX(max_element, pg->draw_arrays_start[i] + pg->draw_arrays_count[i]);
         }
-        sync_vertex_ram_buffer(pg);
+        STAGE(VTX_UPLOAD, sync_vertex_ram_buffer(pg););
         VertexBufferRemap remap =
             remap_unaligned_attributes(pg, min_element, max_element);
 
@@ -4956,19 +4995,19 @@ void pgraph_vk_flush_draw(NV2AState *d)
             NV2A_VK_DGROUP_END();
             return;
         }
-        copy_remapped_attributes_to_inline_buffer(pg, remap, max_element);
+        STAGE(VTX_UPLOAD, copy_remapped_attributes_to_inline_buffer(pg, remap, max_element););
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Draw Arrays");
-        begin_draw(pg);
-        bind_vertex_buffer(pg, remap.attributes, 0);
+        STAGE(RECORD, begin_draw(pg););
+        STAGE(RECORD, bind_vertex_buffer(pg, remap.attributes, 0););
         for (int i = 0; i < pg->draw_arrays_length; i++) {
             uint32_t start = pg->draw_arrays_start[i],
                      count = pg->draw_arrays_count[i];
             NV2A_VK_DPRINTF("- [%d] Start:%d Count:%d", i, start, count);
-            vkCmdDraw(r->command_buffer, count, 1, start, 0);
+            STAGE(RECORD, vkCmdDraw(r->command_buffer, count, 1, start, 0););
             xemu_cost_add_verts(count, vcost_milli, vbytes_milli);
         }
-        end_draw(pg);
+        STAGE(RECORD, end_draw(pg););
         pgraph_vk_end_debug_marker(r, r->command_buffer);
 
         NV2A_VK_DGROUP_END();
@@ -4991,10 +5030,10 @@ void pgraph_vk_flush_draw(NV2AState *d)
             max_element = MAX(pg->inline_elements[i], max_element);
             min_element = MIN(pg->inline_elements[i], min_element);
         }
-        pgraph_vk_bind_vertex_attributes(
+        STAGE(VTX_ATTR, pgraph_vk_bind_vertex_attributes(
             d, min_element, max_element, false, 0,
-            pg->inline_elements[pg->inline_elements_length - 1]);
-        sync_vertex_ram_buffer(pg);
+            pg->inline_elements[pg->inline_elements_length - 1]););
+        STAGE(VTX_UPLOAD, sync_vertex_ram_buffer(pg););
         VertexBufferRemap remap =
             remap_unaligned_attributes(pg, min_element, max_element + 1);
 
@@ -5002,21 +5041,21 @@ void pgraph_vk_flush_draw(NV2AState *d)
             NV2A_VK_DGROUP_END();
             return;
         }
-        copy_remapped_attributes_to_inline_buffer(pg, remap, max_element + 1);
+        STAGE(VTX_UPLOAD, copy_remapped_attributes_to_inline_buffer(pg, remap, max_element + 1););
         VkDeviceSize buffer_offset = pgraph_vk_update_index_buffer(
             pg, pg->inline_elements, index_data_size);
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Inline Elements");
-        begin_draw(pg);
-        bind_vertex_buffer(pg, remap.attributes, 0);
+        STAGE(RECORD, begin_draw(pg););
+        STAGE(RECORD, bind_vertex_buffer(pg, remap.attributes, 0););
         vkCmdBindIndexBuffer(r->command_buffer,
                              r->storage_buffers[BUFFER_INDEX].buffer,
                              buffer_offset, VK_INDEX_TYPE_UINT32);
-        vkCmdDrawIndexed(r->command_buffer, pg->inline_elements_length, 1, 0, 0,
-                         0);
+        STAGE(RECORD, vkCmdDrawIndexed(r->command_buffer, pg->inline_elements_length, 1, 0, 0,
+                         0););
         xemu_cost_add_verts(pg->inline_elements_length, vcost_milli,
                             vbytes_milli);
-        end_draw(pg);
+        STAGE(RECORD, end_draw(pg););
         pgraph_vk_end_debug_marker(r, r->command_buffer);
 
         NV2A_VK_DGROUP_END();
@@ -5031,7 +5070,7 @@ void pgraph_vk_flush_draw(NV2AState *d)
         size_t sizes[NV2A_VERTEXSHADER_ATTRIBUTES];
         size_t offset = 0;
 
-        pgraph_vk_bind_vertex_attributes_inline(d);
+        STAGE(VTX_ATTR, pgraph_vk_bind_vertex_attributes_inline(d););
         for (int i = 0; i < r->num_active_vertex_attribute_descriptions; i++) {
             int attr_index = r->vertex_attribute_descriptions[i].location;
 
@@ -5054,12 +5093,12 @@ void pgraph_vk_flush_draw(NV2AState *d)
             pg, data, sizes, r->num_active_vertex_attribute_descriptions);
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Inline Buffer");
-        begin_draw(pg);
-        bind_inline_vertex_buffer(pg, buffer_offset);
-        vkCmdDraw(r->command_buffer, pg->inline_buffer_length, 1, 0, 0);
+        STAGE(RECORD, begin_draw(pg););
+        STAGE(RECORD, bind_inline_vertex_buffer(pg, buffer_offset););
+        STAGE(RECORD, vkCmdDraw(r->command_buffer, pg->inline_buffer_length, 1, 0, 0););
         xemu_cost_add_verts(pg->inline_buffer_length, vcost_milli,
                             vbytes_milli);
-        end_draw(pg);
+        STAGE(RECORD, end_draw(pg););
         pgraph_vk_end_debug_marker(r, r->command_buffer);
 
         NV2A_VK_DGROUP_END();
@@ -5089,8 +5128,8 @@ void pgraph_vk_flush_draw(NV2AState *d)
         unsigned int index_count = pg->inline_array_length * 4 / vertex_size;
 
         NV2A_DPRINTF("draw inline array %d, %d\n", vertex_size, index_count);
-        pgraph_vk_bind_vertex_attributes(d, 0, index_count - 1, true,
-                                         vertex_size, index_count - 1);
+        STAGE(VTX_ATTR, pgraph_vk_bind_vertex_attributes(d, 0, index_count - 1, true,
+                                         vertex_size, index_count - 1););
 
         if (!begin_pre_draw(pg)) {
             NV2A_VK_DGROUP_END();
@@ -5101,11 +5140,11 @@ void pgraph_vk_flush_draw(NV2AState *d)
             pg, &inline_array_data, &inline_array_data_size, 1);
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Inline Array");
-        begin_draw(pg);
-        bind_inline_vertex_buffer(pg, buffer_offset);
-        vkCmdDraw(r->command_buffer, index_count, 1, 0, 0);
+        STAGE(RECORD, begin_draw(pg););
+        STAGE(RECORD, bind_inline_vertex_buffer(pg, buffer_offset););
+        STAGE(RECORD, vkCmdDraw(r->command_buffer, index_count, 1, 0, 0););
         xemu_cost_add_verts(index_count, vcost_milli, vbytes_milli);
-        end_draw(pg);
+        STAGE(RECORD, end_draw(pg););
         pgraph_vk_end_debug_marker(r, r->command_buffer);
         NV2A_VK_DGROUP_END();
     } else {

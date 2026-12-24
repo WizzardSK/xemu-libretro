@@ -242,6 +242,7 @@ static bool opt_hdd_trim = false;
 /* Profiler (F10) (ui/libretro-osd.h) */
 static bool opt_internal_fps = false;
 #include "ui/libretro-prof.h"
+#include "hw/xbox/nv2a/pgraph/stages.h"
 static void prof_log(const char *fmt, ...);
 /* The vCPU profiler runs while the overlay is on (retro_run) */
 static bool prof_running;
@@ -5280,7 +5281,19 @@ static void prof_end(void)
     g_autofree char *header = NULL;
     g_autofree char *path = file ? prof_file(&header) : NULL;
     prof_running = false;
+    const bool stages = qatomic_read(&nv2a_stages_on);
+    qatomic_set(&nv2a_stages_on, false);
     xemu_lr_prof_stop(prof_log, path, header);
+    if (stages && path) {
+        FILE *f = g_fopen(path, "a");
+        if (f) {
+            nv2a_stages_dump(f, (g_get_monotonic_time() -
+                                 nv2a_totals_start_us) / 1e6,
+                             __atomic_load_n(&osd_run_flips,
+                                             __ATOMIC_RELAXED));
+            fclose(f);
+        }
+    }
     nv2a_totals_dump(path);
     qatomic_set(&nv2a_prof_signed_on, false);
     pace_dump(path);
@@ -5600,6 +5613,11 @@ RETRO_API void retro_run(void)
             qatomic_set(&xemu_lr_prof_vcpu_on, opt_prof_vcpu);
             xemu_lr_prof_start();
             nv2a_totals_reset();
+            /* Profiler: PFIFO/PGRAPH: the GPU thread's time by stage too
+             * (hw/xbox/nv2a/pgraph/stages.c), on every platform */
+            nv2a_stages_reset();
+            qatomic_set(&nv2a_stages_on,
+                        qatomic_read(&xemu_lr_prof_pfifo_on));
             qatomic_set(&nv2a_prof_signed_on, opt_prof_counters);
             hdd_stats_start();
             __atomic_store_n(&pace_on, opt_prof_pacing, __ATOMIC_RELAXED);

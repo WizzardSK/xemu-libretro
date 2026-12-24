@@ -25,6 +25,7 @@
 #include "ui/xemu-settings.h"
 #include "hw/xbox/nv2a/pgraph/seed.h"
 #include "hw/xbox/nv2a/pgraph/glsl/uniform-cache.h"
+#include "hw/xbox/nv2a/pgraph/stages.h"
 
 const size_t MAX_UNIFORM_ATTR_VALUES_SIZE = NV2A_VERTEXSHADER_ATTRIBUTES * 4 * sizeof(float);
 
@@ -1063,7 +1064,7 @@ static void update_shader_uniforms_tracked(PGRAPHState *pg)
     r->uniforms_changed |= changed;
 }
 
-static void update_shader_uniforms(PGRAPHState *pg)
+static void update_shader_uniforms_unstaged(PGRAPHState *pg)
 {
     NV2A_VK_DGROUP_BEGIN("%s", __func__);
 
@@ -1079,9 +1080,16 @@ static void update_shader_uniforms(PGRAPHState *pg)
     NV2A_VK_DGROUP_END();
 }
 
+static void update_shader_uniforms(PGRAPHState *pg)
+{
+    bool st_ = nv2a_stage_push(NV2A_STAGE_UNIFORMS);
+    update_shader_uniforms_unstaged(pg);
+    nv2a_stage_pop(st_);
+}
+
 /* False: the state is not compiled yet (asynchronous pipelines), skip the
  * draw. */
-bool pgraph_vk_bind_shaders(PGRAPHState *pg)
+static bool pgraph_vk_bind_shaders_unstaged(PGRAPHState *pg)
 {
     NV2A_VK_DGROUP_BEGIN("%s", __func__);
 
@@ -1169,6 +1177,14 @@ bool pgraph_vk_bind_shaders(PGRAPHState *pg)
 
     NV2A_VK_DGROUP_END();
     return true;
+}
+
+bool pgraph_vk_bind_shaders(PGRAPHState *pg)
+{
+    bool st_ = nv2a_stage_push(NV2A_STAGE_SHADERS);
+    bool r_ = pgraph_vk_bind_shaders_unstaged(pg);
+    nv2a_stage_pop(st_);
+    return r_;
 }
 
 /* The bound state's generic variant in its place, when it is compiled. */

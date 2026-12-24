@@ -87,6 +87,40 @@ static inline void nv2a_stage_pop(bool pushed)
     }
 }
 
+/* Counts per guest frame, beside the stages (only what a run must show to
+ * explain a stage; an increment while the profiler is on) */
+#define NV2A_COUNTS_XMAC \
+    _X(VSH_APPLY, "vertex constants: draws") \
+    _X(VSH_NO_SLOT, "vertex constants: module without a cache slot (all fields uploaded)") \
+    _X(VSH_C_CLEAN, "vertex constants: c[] skipped, the module holds the current writes") \
+    _X(VSH_C_ROWS, "vertex constants: c[] by written rows (module held the previous writes)") \
+    _X(VSH_C_ROWS_N, "vertex constants: rows compared on that path") \
+    _X(VSH_C_WHOLE, "vertex constants: c[] compared whole (module missed draws in between)") \
+    _X(VSH_FIELD_CMP, "vertex constants: fields compared") \
+    _X(VSH_FIELD_UP, "vertex constants: fields or rows uploaded") \
+    _X(VSH_WRITES, "vertex constants: draws after constant writes") \
+    _X(VSH_WRITTEN, "vertex constants: rows written between draws") \
+    _X(PSH_APPLY, "pixel constants: draws") \
+    _X(PSH_NO_SLOT, "pixel constants: module without a cache slot") \
+    _X(PSH_FIELD_CMP, "pixel constants: fields compared") \
+    _X(PSH_FIELD_UP, "pixel constants: fields uploaded")
+
+enum {
+#define _X(n, d) NV2A_COUNT_##n,
+    NV2A_COUNTS_XMAC
+#undef _X
+    NV2A_COUNT__COUNT
+};
+
+extern uint64_t nv2a_counts[NV2A_COUNT__COUNT];
+
+static inline void nv2a_count(int id, uint64_t n)
+{
+    if (nv2a_stages_active()) {
+        nv2a_counts[id] += n;
+    }
+}
+
 /* The profiler came on / went off; the dump appends to the profile file */
 void nv2a_stages_reset(void);
 void nv2a_stages_dump(FILE *f, double seconds, int64_t flips);

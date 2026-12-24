@@ -41,6 +41,7 @@ static const char *const stage_names[NV2A_STAGE__COUNT] = {
 static int64_t stage_self[NV2A_STAGE__COUNT];
 static int64_t stage_incl[NV2A_STAGE__COUNT];
 static uint64_t stage_calls[NV2A_STAGE__COUNT];
+uint64_t nv2a_counts[NV2A_COUNT__COUNT];
 static int64_t stage_max[NV2A_STAGE__COUNT];
 
 static int stack_stage[STACK_MAX];
@@ -110,6 +111,7 @@ void nv2a_stage_method_slow(uint32_t cls, uint32_t method, int64_t ticks)
 
 void nv2a_stages_reset(void)
 {
+    memset(nv2a_counts, 0, sizeof(nv2a_counts));
     memset(stage_self, 0, sizeof(stage_self));
     memset(stage_incl, 0, sizeof(stage_incl));
     memset(stage_calls, 0, sizeof(stage_calls));
@@ -168,6 +170,21 @@ void nv2a_stages_dump(FILE *f, double seconds, int64_t flips)
     fprintf(f, "stage %-12s %8.3f %5.1f%%  (the thread outside any stage)\n",
             "UNTRACKED", (ticks - all) * ms * per,
             100.0 * (ticks - all) / ticks);
+    fprintf(f, "# pgraph counts per guest frame\n");
+    for (int i = 0; i < NV2A_COUNT__COUNT; i++) {
+        fprintf(f, "count %-14s %10.1f  %s\n",
+                (const char *[]){
+#define _X(n, d) #n,
+                    NV2A_COUNTS_XMAC
+#undef _X
+                }[i],
+                nv2a_counts[i] * per,
+                (const char *[]){
+#define _X(n, d) d,
+                    NV2A_COUNTS_XMAC
+#undef _X
+                }[i]);
+    }
 
     MethodRow rows[2 * METHODS];
     int n = 0;

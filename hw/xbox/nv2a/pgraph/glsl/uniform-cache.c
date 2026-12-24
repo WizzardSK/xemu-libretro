@@ -19,6 +19,7 @@
 
 #include "hw/xbox/nv2a/pgraph/pgraph.h"
 #include "uniform-cache.h"
+#include "hw/xbox/nv2a/pgraph/stages.h"
 
 const int8_t pgraph_vsh_uniform_section[VshUniform__COUNT] = {
     [VshUniform_c] = UNISEC_VSHC,
@@ -61,6 +62,10 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
             }
         }
         dirty[UNISEC_VSHC] = n > 0;
+        if (n) {
+            nv2a_count(NV2A_COUNT_VSH_WRITES, 1);
+            nv2a_count(NV2A_COUNT_VSH_WRITTEN, n);
+        }
         if (n) {
             /* kept as long as the generation is: a draw without writes
              * leaves the rows of the current one */
@@ -172,6 +177,13 @@ bool uniform_cache_apply(UniformCache *c, int slot,
     char *cache = e ? (char *)&e->v : NULL;
     bool cache_valid = e && e->valid;
     bool changed = false;
+    /* sections: the vertex shader's (the pixel shader's has none) */
+    const bool vsh = sections != NULL;
+    nv2a_count(vsh ? NV2A_COUNT_VSH_APPLY : NV2A_COUNT_PSH_APPLY, 1);
+    if (!e) {
+        nv2a_count(vsh ? NV2A_COUNT_VSH_NO_SLOT : NV2A_COUNT_PSH_NO_SLOT, 1);
+    }
+    int cmp = 0, up = 0;
 
     /* A section this program already holds at the current generation
      * needs neither compare nor upload. */
@@ -187,6 +199,9 @@ bool uniform_cache_apply(UniformCache *c, int slot,
             continue;
         }
         if (sections && sec_skip[(int)sections[i]]) {
+            if (rows && (int)i == rows->field) {
+                nv2a_count(NV2A_COUNT_VSH_C_CLEAN, 1);
+            }
             continue;
         }
         const void *value = (const char *)values + info[i].val_offs;
@@ -196,6 +211,8 @@ bool uniform_cache_apply(UniformCache *c, int slot,
             e->sec_gen[(int)sections[i]] + 1 == src_gen[(int)sections[i]]) {
             /* The slot holds the previous generation: only the rows
              * written since can differ. */
+            nv2a_count(NV2A_COUNT_VSH_C_ROWS, 1);
+            nv2a_count(NV2A_COUNT_VSH_C_ROWS_N, rows->n);
             for (int k = 0; k < rows->n; k++) {
                 size_t off = rows->rows[k] * rows->row_size;
                 const char *v = (const char *)value + off;
@@ -205,13 +222,19 @@ bool uniform_cache_apply(UniformCache *c, int slot,
                 }
                 memcpy(h, v, rows->row_size);
                 rows->upload_row(opaque, &info[i], locs[i], rows->rows[k], v);
+                up++;
                 changed = true;
             }
             continue;
         }
+        if (rows && (int)i == rows->field) {
+            nv2a_count(NV2A_COUNT_VSH_C_WHOLE, 1);
+        }
+        cmp++;
         if (cache_valid && memcmp(cache + info[i].val_offs, value, sz) == 0) {
             continue;
         }
+        up++;
         if (cache) {
             memcpy(cache + info[i].val_offs, value, sz);
         }
@@ -219,6 +242,8 @@ bool uniform_cache_apply(UniformCache *c, int slot,
         changed = true;
     }
 
+    nv2a_count(vsh ? NV2A_COUNT_VSH_FIELD_CMP : NV2A_COUNT_PSH_FIELD_CMP, cmp);
+    nv2a_count(vsh ? NV2A_COUNT_VSH_FIELD_UP : NV2A_COUNT_PSH_FIELD_UP, up);
     if (!e) {
         return true;
     }

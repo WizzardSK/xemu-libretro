@@ -1093,13 +1093,16 @@ static void update_shader_uniforms_tracked(PGRAPHState *pg)
     ShaderBinding *binding = r->shader_binding;
     bool changed = false;
 
+    bool st_ = nv2a_stage_push(NV2A_STAGE_UNIFORMS_VSH);
     pgraph_vsh_uniform_source_refresh(pg, &r->vsh_uni_src, &binding->state.vsh,
                                       binding->vsh.uniform_locs);
     changed |= vk_apply_uniform_updates(
         r, &binding->vsh.module_info->uniforms, VshUniformInfo,
         binding->vsh.uniform_locs, &r->vsh_uni_src.values, VshUniform__COUNT,
         binding->vsh.module_info, pgraph_vsh_uniform_section);
+    nv2a_stage_pop(st_);
 
+    st_ = nv2a_stage_push(NV2A_STAGE_UNIFORMS_PSH);
     /* Unchanged inputs: the module's UBO allocation already holds these
      * values (only this path writes it), nothing to compute or compare. */
     float tex_scale[4];
@@ -1116,6 +1119,7 @@ static void update_shader_uniforms_tracked(PGRAPHState *pg)
             binding->psh.uniform_locs, &psh_values, PshUniform__COUNT,
             binding->psh.module_info, NULL);
     }
+    nv2a_stage_pop(st_);
 
     /* The UBO offsets hold the last pushed modules' blocks: a module
      * switch re-pushes even with equal fields. */

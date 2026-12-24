@@ -4,7 +4,8 @@
  * pushbuffer and drives the renderer spends a frame, measured rather than
  * sampled. Each stage counts its own time; a stage started inside another
  * (a pipeline build inside a draw inside a method) is taken out of the
- * outer one's. Methods are also timed one by one, whole.
+ * outer one's. Only the draw method is timed as a method: a timer around
+ * each of the others cost more than most of them (NNshi).
  *
  * Only the GPU thread counts; off, a stage costs one load and a branch.
  *
@@ -20,11 +21,11 @@
 
 #define NV2A_STAGES_XMAC \
     _X(IDLE, "pfifo: waiting for the guest to push work") \
-    _X(PUSHER, "pfifo: reading and decoding the pushbuffer") \
+    _X(PUSHER, "pfifo: the pushbuffer and every method but the draw") \
     _X(PGRAPH_LOCK, "pfifo: waiting for pgraph.lock") \
     _X(PENDING, "pgraph: pending work between commands (flips, syncs)") \
     _X(REPORTS, "pgraph: pending reports") \
-    _X(METHOD, "pgraph: method handlers (what no stage below covers)") \
+    _X(METHOD, "pgraph: the draw method NV097_SET_BEGIN_END (outside the stages below)") \
     _X(DRAW_BEGIN, "draw: begin (surfaces, state at BEGIN)") \
     _X(DRAW_END, "draw: end (outside the flush)") \
     _X(FLUSH, "draw: flush (outside the stages below)") \
@@ -33,11 +34,13 @@
     _X(PRE_DRAW, "draw: pre-draw (reclaim, layouts, framebuffer)") \
     _X(TEXTURES, "draw: texture binds and uploads") \
     _X(SHADERS, "draw: shader lookup and bind") \
-    _X(UNIFORMS, "draw: shader constant upload") \
+    _X(UNIFORMS, "draw: shader constants (outside the two below)") \
+    _X(UNIFORMS_VSH, "draw: vertex shader constants") \
+    _X(UNIFORMS_PSH, "draw: pixel shader constants") \
     _X(STATE_CHECK, "draw: pipeline state check") \
     _X(PIPELINE, "draw: pipeline lookup and build") \
     _X(DESCRIPTORS, "draw: descriptor sets") \
-    _X(RECORD, "draw: recording Vulkan commands") \
+    _X(RECORD, "draw: recording Vulkan commands (begin_draw, end_draw)") \
     _X(FINISH, "vk: finish (submit, waits for the host GPU)") \
     _X(SURFACE, "vk: surface update (downloads, uploads, binds)") \
     _X(CLEAR, "vk: surface clear")

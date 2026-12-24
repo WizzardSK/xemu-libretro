@@ -20,6 +20,7 @@
  */
 
 #include "nv2a_int.h"
+#include "pgraph/stages.h"
 
 #ifdef LIBRETRO
 /* Display Between Commands option (ui/libretro.c) */
@@ -226,7 +227,9 @@ static inline void pfifo_puller_lock(NV2AState *d)
 {
     qemu_mutex_unlock(&d->pfifo.lock);
     if (!d->pfifo.pg_held) {
+        bool st = nv2a_stage_push(NV2A_STAGE_PGRAPH_LOCK);
         qemu_mutex_lock(&d->pgraph.lock);
+        nv2a_stage_pop(st);
     }
 }
 
@@ -265,6 +268,30 @@ static inline void pfifo_puller_relock(NV2AState *d)
     }
     pfifo_pg_release(d, true);
     qemu_mutex_lock(&d->pfifo.lock);
+}
+
+/* pgraph_method, timed as a stage and by method while the profiler's
+ * PFIFO/PGRAPH stages run (pgraph/stages.h) */
+static inline int pfifo_timed_method(NV2AState *d, unsigned int subchannel,
+                                     unsigned int method, uint32_t parameter,
+                                     uint32_t *parameters,
+                                     size_t num_words_available,
+                                     size_t max_lookahead_words, bool inc)
+{
+    if (!nv2a_stages_active()) {
+        return pgraph_method(d, subchannel, method, parameter, parameters,
+                             num_words_available, max_lookahead_words, inc);
+    }
+    const int64_t t0 = nv2a_stage_ticks();
+    nv2a_stage_push_slow(NV2A_STAGE_METHOD);
+    int n = pgraph_method(d, subchannel, method, parameter, parameters,
+                          num_words_available, max_lookahead_words, inc);
+    nv2a_stage_pop_slow();
+    nv2a_stage_method_slow(
+        GET_MASK(pgraph_reg_r(&d->pgraph, NV_PGRAPH_CTX_SWITCH1),
+                 NV_PGRAPH_CTX_SWITCH1_GRCLASS),
+        method, nv2a_stage_ticks() - t0);
+    return n;
 }
 
 static ssize_t pfifo_run_puller(NV2AState *d, uint32_t method_entry,
@@ -312,9 +339,9 @@ static ssize_t pfifo_run_puller(NV2AState *d, uint32_t method_entry,
         if (can_fifo_access(d)) {
             pgraph_context_switch(d, entry.channel_id);
             if (!d->pgraph.waiting_for_context_switch) {
-                num_proc =
-                    pgraph_method(d, subchannel, 0, entry.instance, parameters,
-                                  num_words_available, max_lookahead_words, inc);
+                num_proc = pfifo_timed_method(d, subchannel, 0, entry.instance,
+                                              parameters, num_words_available,
+                                              max_lookahead_words, inc);
             }
         }
 
@@ -342,9 +369,9 @@ static ssize_t pfifo_run_puller(NV2AState *d, uint32_t method_entry,
         pfifo_puller_lock(d);
 
         if (can_fifo_access(d)) {
-            num_proc =
-                pgraph_method(d, subchannel, method, parameter, parameters,
-                              num_words_available, max_lookahead_words, inc);
+            num_proc = pfifo_timed_method(d, subchannel, method, parameter,
+                                          parameters, num_words_available,
+                                          max_lookahead_words, inc);
         }
 
         pfifo_puller_relock(d);
@@ -568,7 +595,9 @@ static void pfifo_run_pusher(NV2AState *d)
             if (d->pfifo.pg_held) {
                 pfifo_pg_release(d, false);
             }
+            bool st = nv2a_stage_push(NV2A_STAGE_PENDING);
             pgraph_process_pending(d);
+            nv2a_stage_pop(st);
         }
 #endif
     }
@@ -606,6 +635,7 @@ void *pfifo_thread(void *arg)
         xemu_lr_prof_pfifo(); /* the Performance Overlay's profiler */
     }
 #endif
+    nv2a_stages_thread = true;
 
     pgraph_init_thread(d);
 
@@ -616,19 +646,27 @@ void *pfifo_thread(void *arg)
     while (true) {
         d->pfifo.fifo_kick = false;
 
+        bool st = nv2a_stage_push(NV2A_STAGE_PENDING);
         pgraph_process_pending(d);
+        nv2a_stage_pop(st);
 
         if (!d->pfifo.halt) {
+            st = nv2a_stage_push(NV2A_STAGE_PUSHER);
             pfifo_run_pusher(d);
+            nv2a_stage_pop(st);
         }
 
+        st = nv2a_stage_push(NV2A_STAGE_REPORTS);
         pgraph_process_pending_reports(d);
+        nv2a_stage_pop(st);
 
         if (!d->pfifo.fifo_kick) {
             qemu_cond_broadcast(&d->pfifo.fifo_idle_cond);
 
             // Both the pusher and puller are waiting for some action
+            st = nv2a_stage_push(NV2A_STAGE_IDLE);
             pfifo_idle_cond_wait(d);
+            nv2a_stage_pop(st);
         }
 
         if (d->exiting) {

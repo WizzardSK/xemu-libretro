@@ -278,7 +278,9 @@ static inline int pfifo_timed_method(NV2AState *d, unsigned int subchannel,
                                      size_t num_words_available,
                                      size_t max_lookahead_words, bool inc)
 {
-    if (!nv2a_stages_active()) {
+    /* the draw method only: two timer reads around each of the ~70,000
+     * other methods a frame cost several ms (NNshi) */
+    if (method != NV097_SET_BEGIN_END || !nv2a_stages_active()) {
         return pgraph_method(d, subchannel, method, parameter, parameters,
                              num_words_available, max_lookahead_words, inc);
     }

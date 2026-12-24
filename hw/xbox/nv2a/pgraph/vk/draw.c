@@ -4514,7 +4514,7 @@ void pgraph_vk_clear_surface(NV2AState *d, uint32_t parameter)
             pgraph_get_clear_color(pg, blend_constants);
             vkCmdSetScissor(r->command_buffer, 0, 1, &clear_rect.rect);
             vkCmdSetBlendConstants(r->command_buffer, blend_constants);
-            STAGE(RECORD, vkCmdDraw(r->command_buffer, 3, 1, 0, 0););
+            vkCmdDraw(r->command_buffer, 3, 1, 0, 0);
             /* The clear set the blend constants: re-emit at the next draw. */
             r->dyn_last.valid = false;
         }
@@ -4636,7 +4636,7 @@ static void bind_vertex_buffer(PGRAPHState *pg, uint16_t inline_map,
 
 static void bind_inline_vertex_buffer(PGRAPHState *pg, VkDeviceSize offset)
 {
-    STAGE(RECORD, bind_vertex_buffer(pg, 0xffff, offset););
+    bind_vertex_buffer(pg, 0xffff, offset);
 }
 
 void pgraph_vk_set_surface_dirty(PGRAPHState *pg, bool color, bool zeta)
@@ -4999,12 +4999,12 @@ void pgraph_vk_flush_draw(NV2AState *d)
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Draw Arrays");
         STAGE(RECORD, begin_draw(pg););
-        STAGE(RECORD, bind_vertex_buffer(pg, remap.attributes, 0););
+        bind_vertex_buffer(pg, remap.attributes, 0);
         for (int i = 0; i < pg->draw_arrays_length; i++) {
             uint32_t start = pg->draw_arrays_start[i],
                      count = pg->draw_arrays_count[i];
             NV2A_VK_DPRINTF("- [%d] Start:%d Count:%d", i, start, count);
-            STAGE(RECORD, vkCmdDraw(r->command_buffer, count, 1, start, 0););
+            vkCmdDraw(r->command_buffer, count, 1, start, 0);
             xemu_cost_add_verts(count, vcost_milli, vbytes_milli);
         }
         STAGE(RECORD, end_draw(pg););
@@ -5047,12 +5047,12 @@ void pgraph_vk_flush_draw(NV2AState *d)
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Inline Elements");
         STAGE(RECORD, begin_draw(pg););
-        STAGE(RECORD, bind_vertex_buffer(pg, remap.attributes, 0););
+        bind_vertex_buffer(pg, remap.attributes, 0);
         vkCmdBindIndexBuffer(r->command_buffer,
                              r->storage_buffers[BUFFER_INDEX].buffer,
                              buffer_offset, VK_INDEX_TYPE_UINT32);
-        STAGE(RECORD, vkCmdDrawIndexed(r->command_buffer, pg->inline_elements_length, 1, 0, 0,
-                         0););
+        vkCmdDrawIndexed(r->command_buffer, pg->inline_elements_length, 1, 0, 0,
+                         0);
         xemu_cost_add_verts(pg->inline_elements_length, vcost_milli,
                             vbytes_milli);
         STAGE(RECORD, end_draw(pg););
@@ -5094,8 +5094,8 @@ void pgraph_vk_flush_draw(NV2AState *d)
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Inline Buffer");
         STAGE(RECORD, begin_draw(pg););
-        STAGE(RECORD, bind_inline_vertex_buffer(pg, buffer_offset););
-        STAGE(RECORD, vkCmdDraw(r->command_buffer, pg->inline_buffer_length, 1, 0, 0););
+        bind_inline_vertex_buffer(pg, buffer_offset);
+        vkCmdDraw(r->command_buffer, pg->inline_buffer_length, 1, 0, 0);
         xemu_cost_add_verts(pg->inline_buffer_length, vcost_milli,
                             vbytes_milli);
         STAGE(RECORD, end_draw(pg););
@@ -5141,8 +5141,8 @@ void pgraph_vk_flush_draw(NV2AState *d)
         pgraph_vk_begin_debug_marker(r, r->command_buffer, RGBA_BLUE,
                                      "Inline Array");
         STAGE(RECORD, begin_draw(pg););
-        STAGE(RECORD, bind_inline_vertex_buffer(pg, buffer_offset););
-        STAGE(RECORD, vkCmdDraw(r->command_buffer, index_count, 1, 0, 0););
+        bind_inline_vertex_buffer(pg, buffer_offset);
+        vkCmdDraw(r->command_buffer, index_count, 1, 0, 0);
         xemu_cost_add_verts(index_count, vcost_milli, vbytes_milli);
         STAGE(RECORD, end_draw(pg););
         pgraph_vk_end_debug_marker(r, r->command_buffer);

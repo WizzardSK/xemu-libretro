@@ -180,7 +180,7 @@ void nv2a_stages_dump(FILE *f, double seconds, int64_t flips)
         }
     }
     qsort(rows, n, sizeof(rows[0]), method_cmp);
-    fprintf(f, "# pgraph methods, the 60 costliest, whole (class method "
+    fprintf(f, "# pgraph draw method, whole (class method "
             "ms/frame calls/frame us/call)\n");
     for (int i = 0; i < n && i < 60; i++) {
         const MethodStat *m = rows[i].m;

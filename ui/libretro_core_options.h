@@ -510,7 +510,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "xemu_prof_pfifo",
         "Profiler: PFIFO/PGRAPH",
         NULL,
-        "With the profiler on, the profile file gets the GPU thread's (the pushbuffer and the renderer) host CPU time per frame by stage: waiting for work, decoding the pushbuffer, the method handlers, and in a draw the vertex uploads, textures, shaders, constants, pipeline, descriptors and command recording; and the costliest methods. Windows also samples the thread beside the CPU emulation: where it spends its time and what it waits for. Read when the profiler comes on.",
+        "With the profiler on, the profile file gets the GPU thread's (the pushbuffer and the renderer) host CPU time per frame by stage: waiting for work, decoding the pushbuffer, the method handlers, and in a draw the vertex uploads, textures, shaders, constants, pipeline, descriptors and command recording; and the draw method whole. Windows also samples the thread beside the CPU emulation: where it spends its time and what it waits for. Read when the profiler comes on.",
         NULL,
         "debug",
         {

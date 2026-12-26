@@ -381,8 +381,56 @@ bool pgraph_blit_gpu_fits(NV2AState *d, hwaddr dest_addr,
     return nv_clip_gpu_tile_blit(d, dest_addr + off, size) == size;
 }
 
+uint8_t pgraph_psh_uni_regs[0x2000 / 32];
+
+static void psh_uni_reg(unsigned int r, int n, unsigned int step)
+{
+    for (int i = 0; i < n; i++, r += step) {
+        pgraph_psh_uni_regs[r / 32] |= 1u << ((r / 4) % 8);
+    }
+}
+
+/* What pgraph_glsl_set_psh_uniform_values reads from the registers */
+static void psh_uni_regs_init(void)
+{
+    psh_uni_reg(NV_PGRAPH_COMBINEFACTOR0, 8, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINEFACTOR1, 8, 4);
+    psh_uni_reg(NV_PGRAPH_SPECFOGFACTOR0, 1, 4);
+    psh_uni_reg(NV_PGRAPH_SPECFOGFACTOR1, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINECTL, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINESPECFOG0, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINESPECFOG1, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINECOLORI0, 8, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINECOLORO0, 8, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINEALPHAI0, 8, 4);
+    psh_uni_reg(NV_PGRAPH_COMBINEALPHAO0, 8, 4);
+    psh_uni_reg(NV_PGRAPH_TEXCTL0_0, 4, 4);
+    psh_uni_reg(NV_PGRAPH_SHADERPROG, 1, 4);
+    psh_uni_reg(NV_PGRAPH_CONTROL_0, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COLORKEYCOLOR0, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COLORKEYCOLOR1, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COLORKEYCOLOR2, 1, 4);
+    psh_uni_reg(NV_PGRAPH_COLORKEYCOLOR3, 1, 4);
+    psh_uni_reg(NV_PGRAPH_TEXFMT0, 4, 4);
+    psh_uni_reg(NV_PGRAPH_BUMPMAT00, 3, 4);
+    psh_uni_reg(NV_PGRAPH_BUMPMAT01, 3, 4);
+    psh_uni_reg(NV_PGRAPH_BUMPMAT10, 3, 4);
+    psh_uni_reg(NV_PGRAPH_BUMPMAT11, 3, 4);
+    psh_uni_reg(NV_PGRAPH_BUMPSCALE1, 3, 4);
+    psh_uni_reg(NV_PGRAPH_BUMPOFFSET1, 3, 4);
+    psh_uni_reg(NV_PGRAPH_FOGCOLOR, 1, 4);
+    psh_uni_reg(NV_PGRAPH_ZCLIPMIN, 1, 4);
+    psh_uni_reg(NV_PGRAPH_ZCLIPMAX, 1, 4);
+    psh_uni_reg(NV_PGRAPH_SETUPRASTER, 1, 4);
+    psh_uni_reg(NV_PGRAPH_ZOFFSETBIAS, 1, 4);
+    psh_uni_reg(NV_PGRAPH_ZOFFSETFACTOR, 1, 4);
+    psh_uni_reg(NV_PGRAPH_WINDOWCLIPX0, 8, 4);
+    psh_uni_reg(NV_PGRAPH_WINDOWCLIPY0, 8, 4);
+}
+
 void pgraph_init(NV2AState *d)
 {
+    psh_uni_regs_init();
     g_nv2a = d;
 
     PGRAPHState *pg = &d->pgraph;

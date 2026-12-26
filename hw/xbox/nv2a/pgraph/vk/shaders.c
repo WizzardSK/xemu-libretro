@@ -1071,14 +1071,42 @@ static void update_shader_uniforms_tracked(PGRAPHState *pg)
     nv2a_stage_pop(st_);
 
     st_ = nv2a_stage_push(NV2A_STAGE_UNIFORMS_PSH);
+    /* What the pixel shader uniforms read besides the registers that bump
+     * psh_uni_gen: a change of any of it is a new generation too */
+    PshUniformExtra extra;
+    memset(&extra, 0, sizeof(extra));
+    extra.two_side = pg->two_side_light_en;
+    extra.triangles = pg->primitive_mode >= PRIM_TYPE_TRIANGLES;
+    extra.anti_aliasing = pg->surface_shape.anti_aliasing;
+    extra.zeta_format = pg->surface_shape.zeta_format;
+    extra.z_format = pg->surface_shape.z_format;
+    extra.scale = pg->surface_scale_factor;
     PshUniformValues psh_values;
-    pgraph_glsl_set_psh_uniform_values(pg, binding->psh.uniform_locs,
-                                       &psh_values);
     set_psh_texscale_values(pg, &psh_values);
-    changed |= vk_apply_uniform_updates(
-        r, &binding->psh.module_info->uniforms, PshUniformInfo,
-        binding->psh.uniform_locs, &psh_values, PshUniform__COUNT,
-        binding->psh.module_info, NULL);
+    memcpy(extra.tex_scale, psh_values.texScale, sizeof(extra.tex_scale));
+    if (!r->psh_extra_valid ||
+        memcmp(&extra, &r->psh_extra, sizeof(extra)) != 0) {
+        r->psh_extra = extra;
+        r->psh_extra_valid = true;
+        pg->psh_uni_gen++;
+    }
+    int ps = uniform_cache_slot(&r->uni_cache,
+                                (uintptr_t)binding->psh.module_info);
+    if (ps >= 0 && r->uni_cache.e[ps].valid &&
+        r->uni_cache.e[ps].psh_gen == pg->psh_uni_gen) {
+        nv2a_count(NV2A_COUNT_PSH_GEN_SKIP, 1);
+    } else {
+        pgraph_glsl_set_psh_uniform_values(pg, binding->psh.uniform_locs,
+                                           &psh_values);
+        set_psh_texscale_values(pg, &psh_values);
+        changed |= vk_apply_uniform_updates(
+            r, &binding->psh.module_info->uniforms, PshUniformInfo,
+            binding->psh.uniform_locs, &psh_values, PshUniform__COUNT,
+            binding->psh.module_info, NULL);
+        if (ps >= 0) {
+            r->uni_cache.e[ps].psh_gen = pg->psh_uni_gen;
+        }
+    }
     nv2a_stage_pop(st_);
 
     /* The UBO offsets hold the last pushed modules' blocks: a module

@@ -63,6 +63,17 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
                                        const VshState *state,
                                        const VshUniformLocs binding_locs);
 
+/* The inputs of the pixel shader uniforms that are not registers */
+typedef struct PshUniformExtra {
+    bool two_side;
+    bool triangles;
+    int anti_aliasing;
+    int zeta_format;
+    int z_format;
+    unsigned int scale;
+    float tex_scale[4];
+} PshUniformExtra;
+
 #define UNIFORM_CACHE_SLOTS 512
 
 /* The values a renderer last gave one program, keyed by a GL program name
@@ -72,6 +83,8 @@ typedef struct UniformCacheEntry {
     bool valid;
     bool sec_valid;
     unsigned int sec_gen[UNISEC__COUNT];
+    /* a pixel shader module: the PGRAPHState.psh_uni_gen of its values */
+    unsigned int psh_gen;
     union {
         VshUniformValues vsh;
         PshUniformValues psh;

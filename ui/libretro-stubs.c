@@ -21,6 +21,7 @@ typedef struct QEMUFile QEMUFile;
 #include "qemu/option.h"
 #include "qemu/config-file.h"
 #include "qemu/atomic.h"
+#include "qemu/thread.h"
 
 #include "xemu-input.h"
 #include "xemu-settings.h"
@@ -120,13 +121,9 @@ int xemu_input_get_test_mode(void)
     return 0;
 }
 
-void xemu_input_update_controller(ControllerState *state)
+/* One pad, asked of the frontend: on retro_run's thread only */
+static void read_pad(int port, ControllerState *state)
 {
-    if (!state || !input_state_cb) return;
-
-    int port = state->bound;
-    if (port < 0 || port >= 4) return;
-
     state->gp.buttons = 0;
     memset(state->gp.axis, 0, sizeof(state->gp.axis));
 
@@ -184,6 +181,51 @@ void xemu_input_update_controller(ControllerState *state)
     libretro_input_stick(port, RETRO_DEVICE_INDEX_ANALOG_RIGHT, &x, &y);
     state->gp.axis[CONTROLLER_AXIS_RSTICK_X] = x;
     state->gp.axis[CONTROLLER_AXIS_RSTICK_Y] = -y;
+}
+
+/* The pads as retro_run last read them, for the emulation thread, on which
+ * the guest asks for them. The frontend is not asked from there: with
+ * RetroArch's Polling Behavior on Late, its default, the first
+ * input_state_cb of a frame polls all of its input, so that poll ran on the
+ * emulation thread, at times together with the one in retro_run, and with
+ * the lock held that the vCPU needs for every device access. */
+static ControllerState pads[4];
+static QemuSpin pads_lock;
+
+/* What is read from the pad; the motors in the same struct are the guest's */
+static void copy_pad(ControllerState *to, const ControllerState *from)
+{
+    to->gp.buttons = from->gp.buttons;
+    memcpy(to->gp.axis, from->gp.axis, sizeof(to->gp.axis));
+}
+
+/* On retro_run's thread, after the frontend's input poll */
+void libretro_input_read_pads(void)
+{
+    static ControllerState now[4];
+
+    if (!input_state_cb) return;
+
+    for (int port = 0; port < 4; port++) {
+        read_pad(port, &now[port]);
+    }
+    qemu_spin_lock(&pads_lock);
+    for (int port = 0; port < 4; port++) {
+        copy_pad(&pads[port], &now[port]);
+    }
+    qemu_spin_unlock(&pads_lock);
+}
+
+void xemu_input_update_controller(ControllerState *state)
+{
+    if (!state) return;
+
+    int port = state->bound;
+    if (port < 0 || port >= 4) return;
+
+    qemu_spin_lock(&pads_lock);
+    copy_pad(state, &pads[port]);
+    qemu_spin_unlock(&pads_lock);
 }
 
 /* Controls > Analog Dead Zone and Rumble, per player (ui/libretro.c sets

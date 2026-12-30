@@ -4187,9 +4187,9 @@ struct retro_core_options_v2 options_bg = {
 #define CATEGORY_CONTROLS_INFO_0_CA "Vibració i zones mortes de les palanques, per jugador."
 #define CATEGORY_CHIHIRO_LABEL_CA NULL
 #define CATEGORY_CHIHIRO_INFO_0_CA "Els jocs d'arcade per a Sega Chihiro: joc lliure, la punteria en els jocs de trets i la retroalimentació de força en els jocs de curses."
-#define XEMU_CPU_CORE_LABEL_CA NULL
-#define XEMU_CPU_CORE_INFO_0_CA NULL
-#define OPTION_VAL_RECOMPILER_CA NULL
+#define XEMU_CPU_CORE_LABEL_CA "Nucli  del procesador (Cal reiniciar)"
+#define XEMU_CPU_CORE_INFO_0_CA "Com s'executa el codi x86 del joc. El «recompilador» el tradueix en qualsevol sistema amfitrió. El mode «x86 directe» (experimental) executa el codi del joc com a instruccions natives en sistemes amfitrions x86-64 —incloent-hi les operacions de coma flotant—, amb la memòria del joc mapada per la MMU de l'amfitrió, i deixa la resta a càrrec del recompilador. En aquest mode, les operacions de coma flotant es realitzen directament al processador (equivalent al funcionament del recompilador amb l'opció «Hard FPU» desactivada). Requereix Linux, o bé Windows 10 1803 o una versió posterior; en cas contrari, s'utilitza el recompilador. Cal reiniciar RetroArch després de fer el canvi."
+#define OPTION_VAL_RECOMPILER_CA "Recompilador"
 #define OPTION_VAL_DIRECT_CA NULL
 #define XEMU_CPU_BOOST_LABEL_CA "Accelerar el xip (Cal reiniciar)"
 #define XEMU_CPU_BOOST_INFO_0_CA "Camins més ràpids per a la CPU convidada i el processador d'àudio: SSE natiu i una memòria cau de salts més àmplia. Desactiveu-ho si un joc presenta problemes. S'aplica en iniciar el contingut."
@@ -4200,9 +4200,9 @@ struct retro_core_options_v2 options_bg = {
 #define OPTION_VAL_64_CA NULL
 #define OPTION_VAL_128_CA NULL
 #define XEMU_NETWORK_BACKEND_LABEL_CA "Backend de xarxa"
-#define XEMU_NETWORK_BACKEND_INFO_0_CA NULL
+#define XEMU_NETWORK_BACKEND_INFO_0_CA "Habilita el suport de xarxa per a jocs d'Xbox amb funcionalitats LAN/System Link. El sistema NAT proporciona connectivitat bàsica, i el port 2121 d'aquest ordinador permet accedir al servidor FTP del tauler de control de l'Xbox (connecteu-vos a l'adreça LAN d'aquest ordinador en mode actiu; p. ex., ftp://xbox:xbox@192.168.1.10:2121/). El túnel UDP permet el multijugador mitjançant System Link, configurat a través de `system/xemu/net.cfg` (`bind_addr`, `remote_addr`)."
 #define OPTION_VAL_NAT_CA NULL
-#define OPTION_VAL_UDP_CA NULL
+#define OPTION_VAL_UDP_CA "Túnel UDP"
 #define XEMU_SKIP_BOOT_ANIM_LABEL_CA "Omet animació d'inici"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_CA "Omet l'animació inicial de Xbox."
 #define XEMU_LANGUAGE_LABEL_CA "Idioma del sistema"
@@ -4288,8 +4288,8 @@ struct retro_core_options_v2 options_bg = {
 #define XEMU_PROF_PACING_INFO_0_CA "Amb el perfilador activat, el nucli registra el moment de cada fotograma que el joc genera i de cada fotograma que lliura a RetroArch; també indica quants fotogrames nous del joc conté cadascun, quan va començar la seva execució i quant de temps va esperar el joc i el renderitzador. El fitxer de perfilat inclou els histogrames dels intervals, els intervals més llargs i el registre de cada fotograma. Consulteu la informació sobre el moment en què s'activa el perfilador."
 #define XEMU_PROF_HDD_LABEL_CA "Perfil: Memòria cau del joc"
 #define XEMU_PROF_HDD_INFO_0_CA "El fitxer de perfil acaba indicant què ha fet el joc amb les seves particions de memòria cau X, Y i Z durant l'execució (expressat en MB per a cadascuna): lectures, lectures en què la imatge de la memòria cau no conté res (mai no s'hi ha escrit, com passa quan un joc no troba la memòria cau que havia escrit anteriorment), escriptures i operacions de posada a zero."
-#define XEMU_DISPLAY_SYNC_LABEL_CA NULL
-#define XEMU_DISPLAY_SYNC_INFO_0_CA NULL
+#define XEMU_DISPLAY_SYNC_LABEL_CA "Mostra entre les comandes"
+#define XEMU_DISPLAY_SYNC_INFO_0_CA "Activat: el fotograma per a RetroArch es dibuixa tan bon punt RetroArch el sol·licita, entre dues de les ordres del joc. Desactivat: el sistema espera que el motor de renderització processi la resta d'ordres que el joc ja ha posat a la cua —sovint la major part del fotograma següent—, la qual cosa pot provocar que un fotograma ja completat es mostri amb retard."
 #define XEMU_VK_INTERNAL_QUEUE_LABEL_CA "Vulkan: Cua de renderització (Cal reiniciar)"
 #define XEMU_VK_INTERNAL_QUEUE_INFO_0_CA "Desactivat: quan la GPU disposa d'una segona cua dins de la família de cues de RetroArch, el renderitzador hi envia la seva tasca; així, no cal esperar mentre RetroArch realitza la presentació. Activat: s'utilitza la mateixa cua que empra RetroArch; això és necessari per a eines de captura de fotogrames (com ara RenderDoc) que podrien no ser compatibles amb l'ús de dues cues. L'opció s'aplica en iniciar el contingut."
 #define XEMU_VK_LOST_REPORT_LABEL_CA "Vulkan: Informe de dispositiu perdut (Cal reiniciar)"
@@ -35220,9 +35220,9 @@ struct retro_core_options_v2 options_ru = {
 #define OPTION_VAL_64_SK NULL
 #define OPTION_VAL_128_SK NULL
 #define XEMU_NETWORK_BACKEND_LABEL_SK "Sieťový backend"
-#define XEMU_NETWORK_BACKEND_INFO_0_SK NULL
+#define XEMU_NETWORK_BACKEND_INFO_0_SK "Povolí sieťovú podporu pre hry Xbox s funkciami LAN/System Link. Backend NAT poskytuje základné pripojenie a port 2121 na tomto počítači sprístupňuje FTP server ovládacieho panela Xboxu (pripojte sa k adrese LAN tohto počítača v aktívnom režime, napr. ftp://xbox:xbox@192.168.1.10:2121/). Tunel UDP umožňuje hranie cez System Link pre viacerých hráčov nastavené v system/xemu/net.cfg (bind_addr, remote_addr)."
 #define OPTION_VAL_NAT_SK NULL
-#define OPTION_VAL_UDP_SK NULL
+#define OPTION_VAL_UDP_SK "Tunel UDP"
 #define XEMU_SKIP_BOOT_ANIM_LABEL_SK "Preskočiť úvodnú animáciu"
 #define XEMU_SKIP_BOOT_ANIM_INFO_0_SK "Preskočí úvodnú animáciu Xboxu."
 #define XEMU_LANGUAGE_LABEL_SK "Jazyk systému"

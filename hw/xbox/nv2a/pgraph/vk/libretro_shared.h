@@ -7,6 +7,9 @@
  * instance and device of its own - so a frame is handed to RetroArch as an
  * image on the same device, without exporting memory to a second one.
  *
+ * A frontend that gives no Vulkan context has no such device: the renderer is
+ * then on one of its own, and the frame goes over through memory (in_memory).
+ *
  * Include after the Vulkan headers (volk.h or libretro_vulkan.h).
  *
  * This work is licensed under the terms of the GNU GPL, version 2 or later.
@@ -28,6 +31,11 @@ typedef struct XemuLibretroVk {
     /* Set by create_device (ui/libretro.c) once the device is made; the
      * renderer starts after it */
     bool active;
+    /* Set in retro_load_game in place of active: no device of the frontend's,
+     * each frame is copied into host memory, no larger than the core told the
+     * frontend a frame can be */
+    bool in_memory;
+    int max_width, max_height;
 
     PFN_vkGetInstanceProcAddr get_instance_proc_addr;
     VkInstance instance;
@@ -101,6 +109,15 @@ uint64_t nv2a_vk_libretro_guest_frames(void);
 bool nv2a_vk_libretro_get_frame(int index, VkImage *image, VkImageView *view,
                                 VkFormat *format, int *width, int *height,
                                 uint64_t *count);
+/* The same with in_memory: the frame's pixels, R8G8B8A8, top row first. They
+ * stay as they are until retro_run asks for the next frame. */
+bool nv2a_vk_libretro_get_pixels(const uint32_t **pixels, int *width,
+                                 int *height, uint64_t *count);
+
+/* Makes the renderer's own device and takes it down again, before the machine
+ * starts: once it runs, a renderer that cannot start has nothing to fall back
+ * on. NULL when it can be made and is a GPU, else why not (g_free it). */
+char *nv2a_vk_libretro_try_own_device(void);
 
 #endif /* LIBRETRO */
 

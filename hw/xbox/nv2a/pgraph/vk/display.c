@@ -24,12 +24,13 @@
 #endif
 #include <math.h>
 
-/* On the device the libretro core shares with its frontend, the display image
- * is a plain image: it is not exported to GL or to a second device */
-static inline bool on_frontend_device(void)
+/* The display image is a plain image, not exported to GL or to a second
+ * device: on the device the libretro core shares with its frontend, and where
+ * the frame goes to the frontend through memory */
+static inline bool plain_display_image(void)
 {
 #ifdef LIBRETRO
-    return xemu_libretro_vk.active;
+    return xemu_libretro_vk.active || xemu_libretro_vk.in_memory;
 #else
     return false;
 #endif
@@ -655,7 +656,7 @@ static void destroy_current_display_image(PGRAPHState *pg)
     destroy_frame_buffer(pg);
 
 #if HAVE_EXTERNAL_MEMORY
-    if (!on_frontend_device()) {
+    if (!plain_display_image()) {
     glDeleteTextures(1, &d->gl_texture_id);
     d->gl_texture_id = 0;
 
@@ -703,7 +704,7 @@ static void create_display_image(PGRAPHState *pg, int width, int height)
     bool use_optimal_tiling = true;
 
 #if HAVE_EXTERNAL_MEMORY
-    if (!on_frontend_device()) {
+    if (!plain_display_image()) {
     GLint num_tiling_types;
     glGetInternalformativ(GL_TEXTURE_2D, gl_internal_format,
                           GL_NUM_TILING_TYPES_EXT, 1, &num_tiling_types);
@@ -753,7 +754,7 @@ static void create_display_image(PGRAPHState *pg, int width, int height)
         .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT_KHR,
 #endif
     };
-    if (!on_frontend_device()) {
+    if (!plain_display_image()) {
         image_create_info.pNext = &external_memory_image_create_info;
     }
 
@@ -781,7 +782,7 @@ static void create_display_image(PGRAPHState *pg, int width, int height)
 #endif
             ,
     };
-    if (!on_frontend_device()) {
+    if (!plain_display_image()) {
         alloc_info.pNext = &export_memory_alloc_info;
     }
 
@@ -802,7 +803,7 @@ static void create_display_image(PGRAPHState *pg, int width, int height)
                                &d->image_view));
 
 #if HAVE_EXTERNAL_MEMORY
-    if (!on_frontend_device()) {
+    if (!plain_display_image()) {
 
 #ifdef WIN32
 
@@ -1300,12 +1301,94 @@ static void draw_osd(PGRAPHVkState *r, VkCommandBuffer cmd, VkImage image,
     }
 }
 
+static void destroy_readback_buffer(PGRAPHVkState *r)
+{
+    PGRAPHVkDisplayState *disp = &r->display;
+
+    if (disp->readback_buffer != VK_NULL_HANDLE) {
+        vmaDestroyBuffer(r->allocator, disp->readback_buffer,
+                         disp->readback_allocation);
+        disp->readback_buffer = VK_NULL_HANDLE;
+        disp->readback_pixels = NULL;
+        disp->readback_size = 0;
+    }
+}
+
+/* The finished frame, in TRANSFER_DST_OPTIMAL, copied into host memory: the
+ * frontend has no Vulkan device of ours to take the image on. Read by
+ * nv2a_vk_libretro_get_pixels once the command buffer has been waited for. */
+static void copy_frame_to_memory(PGRAPHVkState *r, VkCommandBuffer cmd,
+                                 const struct PGRAPHVkFrameImage *f)
+{
+    PGRAPHVkDisplayState *disp = &r->display;
+    const VkDeviceSize size = (VkDeviceSize)f->width * f->height * 4;
+
+    if (disp->readback_size < size) {
+        destroy_readback_buffer(r);
+        VkBufferCreateInfo buffer_info = {
+            .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            .size = size,
+            .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+            .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        };
+        VmaAllocationCreateInfo alloc_info = {
+            .usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
+            .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT |
+                     VMA_ALLOCATION_CREATE_MAPPED_BIT,
+        };
+        VmaAllocationInfo info;
+        VK_CHECK(vmaCreateBuffer(r->allocator, &buffer_info, &alloc_info,
+                                 &disp->readback_buffer,
+                                 &disp->readback_allocation, &info));
+        disp->readback_pixels = info.pMappedData;
+        disp->readback_size = size;
+    }
+
+    frame_image_barrier(cmd, f->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                        VK_ACCESS_TRANSFER_WRITE_BIT,
+                        VK_ACCESS_TRANSFER_READ_BIT,
+                        VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        VK_PIPELINE_STAGE_TRANSFER_BIT);
+    VkBufferImageCopy region = {
+        .imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        .imageSubresource.layerCount = 1,
+        .imageExtent = { f->width, f->height, 1 },
+    };
+    vkCmdCopyImageToBuffer(cmd, f->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           disp->readback_buffer, 1, &region);
+    VkBufferMemoryBarrier barrier = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
+        .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+        .dstAccessMask = VK_ACCESS_HOST_READ_BIT,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .buffer = disp->readback_buffer,
+        .size = VK_WHOLE_SIZE,
+    };
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_HOST_BIT, 0, 0, NULL, 1, &barrier,
+                         0, NULL);
+}
+
 static void copy_display_to_frame(PGRAPHState *pg, VkCommandBuffer cmd)
 {
     PGRAPHVkState *r = pg->vk_renderer_state;
     PGRAPHVkDisplayState *disp = &r->display;
     struct PGRAPHVkFrameImage *f =
         &disp->frames[xemu_libretro_vk.frame_index % XEMU_LIBRETRO_VK_FRAMES];
+
+    /* The frontend may have sized its texture for the largest frame it was told
+     * of, which a 720p game at a high internal resolution goes past: scaled
+     * down to fit */
+    int width = disp->width, height = disp->height;
+    if (xemu_libretro_vk.in_memory && (width > xemu_libretro_vk.max_width ||
+                                       height > xemu_libretro_vk.max_height)) {
+        const float scale = MIN((float)xemu_libretro_vk.max_width / width,
+                                (float)xemu_libretro_vk.max_height / height);
+        width = MAX((int)(width * scale), 1);
+        height = MAX((int)(height * scale), 1);
+    }
 
     disp->frame_count++;
     for (int i = 0; i < ARRAY_SIZE(disp->retired); i++) {
@@ -1316,7 +1399,7 @@ static void copy_display_to_frame(PGRAPHState *pg, VkCommandBuffer cmd)
     }
 
     if (f->image != VK_NULL_HANDLE &&
-        (f->width != disp->width || f->height != disp->height)) {
+        (f->width != width || f->height != height)) {
         /* A frame the frontend was handed may still be on screen: kept until
          * every sync index has come round twice */
         bool kept = false;
@@ -1334,7 +1417,7 @@ static void copy_display_to_frame(PGRAPHState *pg, VkCommandBuffer cmd)
         memset(f, 0, sizeof(*f));
     }
     if (f->image == VK_NULL_HANDLE) {
-        create_frame_image(pg, f, disp->width, disp->height);
+        create_frame_image(pg, f, width, height);
     }
 
     frame_image_barrier(cmd, disp->image,
@@ -1358,8 +1441,9 @@ static void copy_display_to_frame(PGRAPHState *pg, VkCommandBuffer cmd)
                                    (ox & 0xffff) : 0;
     const int cy = (oy & 0xffff) ? (int)disp->height * (oy >> 16) /
                                    (oy & 0xffff) : 0;
-    if ((cx > 0 || cy > 0) && 2 * cx < (int)disp->width &&
-        2 * cy < (int)disp->height) {
+    if (((cx > 0 || cy > 0) && 2 * cx < (int)disp->width &&
+         2 * cy < (int)disp->height) ||
+        width != disp->width || height != disp->height) {
         VkImageBlit blit = {
             .srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
             .srcSubresource.layerCount = 1,
@@ -1367,7 +1451,7 @@ static void copy_display_to_frame(PGRAPHState *pg, VkCommandBuffer cmd)
                             { disp->width - cx, disp->height - cy, 1 } },
             .dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
             .dstSubresource.layerCount = 1,
-            .dstOffsets = { { 0, 0, 0 }, { disp->width, disp->height, 1 } },
+            .dstOffsets = { { 0, 0, 0 }, { width, height, 1 } },
         };
         vkCmdBlitImage(cmd, disp->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                        f->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
@@ -1386,14 +1470,19 @@ static void copy_display_to_frame(PGRAPHState *pg, VkCommandBuffer cmd)
                        f->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                        &region);
     }
-    draw_crosshairs(r, cmd, f->image, disp->width, disp->height);
-    draw_osd(r, cmd, f->image, disp->width, disp->height);
+    draw_crosshairs(r, cmd, f->image, width, height);
+    draw_osd(r, cmd, f->image, width, height);
 
-    frame_image_barrier(cmd, f->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                        VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
-                        VK_PIPELINE_STAGE_TRANSFER_BIT,
-                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    if (xemu_libretro_vk.in_memory) {
+        copy_frame_to_memory(r, cmd, f);
+    } else {
+        frame_image_barrier(cmd, f->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                            VK_ACCESS_TRANSFER_WRITE_BIT,
+                            VK_ACCESS_SHADER_READ_BIT,
+                            VK_PIPELINE_STAGE_TRANSFER_BIT,
+                            VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    }
     frame_image_barrier(cmd, disp->image,
                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
@@ -1525,7 +1614,7 @@ static void render_display(PGRAPHState *pg, SurfaceBinding *surface)
                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 #ifdef LIBRETRO
-    if (on_frontend_device()) {
+    if (plain_display_image()) {
         if (surface->vram_addr != disp->last_surface_addr ||
             surface->draw_time != disp->draw_time) {
             disp->guest_frame_count++;
@@ -1538,6 +1627,12 @@ static void render_display(PGRAPHState *pg, SurfaceBinding *surface)
     pgraph_vk_end_debug_marker(r, cmd);
     pgraph_vk_end_single_time_commands(pg, cmd);
     nv2a_profile_inc_counter(NV2A_PROF_QUEUE_SUBMIT_5);
+#ifdef LIBRETRO
+    if (disp->readback_buffer != VK_NULL_HANDLE) {
+        vmaInvalidateAllocation(r->allocator, disp->readback_allocation, 0,
+                                VK_WHOLE_SIZE);
+    }
+#endif
 
     disp->draw_time = surface->draw_time;
 }
@@ -1596,6 +1691,7 @@ void pgraph_vk_finalize_display(PGRAPHState *pg)
 #ifdef LIBRETRO
     destroy_frame_images(pg);
     destroy_crosshair_buffer(pg->vk_renderer_state);
+    destroy_readback_buffer(pg->vk_renderer_state);
 #endif
 
     destroy_surface_sampler(pg);

@@ -412,6 +412,12 @@ typedef struct PGRAPHVkDisplayState {
      * one before: another surface, or one drawn to since */
     uint64_t guest_frame_count;
     hwaddr last_surface_addr;
+    // Without the frontend's device (in_memory): the last frame, copied into
+    // host memory
+    VkBuffer readback_buffer;
+    VmaAllocation readback_allocation;
+    void *readback_pixels;
+    VkDeviceSize readback_size;
 #endif
 } PGRAPHVkDisplayState;
 

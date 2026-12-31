@@ -139,8 +139,12 @@ static VkDeviceMemory ra_vk_memory = VK_NULL_HANDLE;
 static uint32_t ra_vk_width = 0, ra_vk_height = 0;
 static void *ra_last_handle = NULL;
 static struct retro_vulkan_image retro_vk_image;
-/* The Vulkan renderer is off the shared device (vk_park_renderer) */
+/* The Vulkan renderer is off its device (vk_park_renderer) */
 static bool vk_renderer_parked;
+/* The frame handed over through memory (take_memory_frame), XRGB8888. The
+ * frontend reads it again when it redraws a paused or repeated frame. */
+static uint32_t *memory_frame;
+static size_t memory_frame_pixels;
 static VkImageViewCreateInfo ra_vk_view_ci;
 
 /* VK function pointers from RA's device (not xemu's) */
@@ -1589,6 +1593,25 @@ static const struct retro_hw_render_context_negotiation_interface_vulkan xemu_vk
 /* Context callbacks                                                         */
 /* ========================================================================= */
 
+/* The Vulkan renderer may start (pgraph_vk_init waits for this). After
+ * vk_park_renderer took it off the old device: back onto this one (no
+ * renderer yet at the first content) */
+static void vk_start_renderer(void)
+{
+    extern void libretro_gl_wake_pfifo(void);
+
+    qatomic_set(&xemu_libretro_vk_context_ready, true);
+    libretro_gl_wake_pfifo();
+
+    if ((xemu_libretro_vk.active || xemu_libretro_vk.in_memory) &&
+        vk_renderer_parked) {
+        if (!nv2a_libretro_switch_renderer(CONFIG_DISPLAY_RENDERER_VULKAN)) {
+            LRLOG_ERROR("[xemu] Vulkan: the renderer did not start on the new device\n");
+        }
+        vk_renderer_parked = false;
+    }
+}
+
 static void context_reset(void)
 {
     if (!use_vulkan) {
@@ -1617,7 +1640,6 @@ static void context_reset(void)
         }
 
         extern void libretro_gl_set_standalone_mode(void);
-        extern void libretro_gl_wake_pfifo(void);
 
         /* The renderers' contexts are made once: they are the machine's,
          * and it outlives the content and RetroArch's context */
@@ -1627,18 +1649,7 @@ static void context_reset(void)
             nv2a_context_init();
             renderer_contexts_made = true;
         }
-        /* the renderer may start now (pgraph_vk_init waits for this) */
-        qatomic_set(&xemu_libretro_vk_context_ready, true);
-        libretro_gl_wake_pfifo();
-
-        /* After a context_destroy took the renderer off the old device:
-         * back onto this one (no renderer yet at the first reset) */
-        if (xemu_libretro_vk.active && vk_renderer_parked) {
-            if (!nv2a_libretro_switch_renderer(CONFIG_DISPLAY_RENDERER_VULKAN)) {
-                LRLOG_ERROR("[xemu] Vulkan: the renderer did not start on the new device\n");
-            }
-            vk_renderer_parked = false;
-        }
+        vk_start_renderer();
     }
 
     context_ready = true;
@@ -1646,10 +1657,12 @@ static void context_reset(void)
 
 /* The Vulkan renderer taken off the device shared with the frontend, before
  * the frontend destroys it: its objects are destroyed while the device still
- * exists, and nothing of it runs on a device that is gone */
+ * exists, and nothing of it runs on a device that is gone. A device of its
+ * own goes with it. */
 static void vk_park_renderer(void)
 {
-    if (!xemu_libretro_vk.active || vk_renderer_parked) {
+    if (!(xemu_libretro_vk.active || xemu_libretro_vk.in_memory) ||
+        vk_renderer_parked) {
         return;
     }
     if (nv2a_libretro_switch_renderer(CONFIG_DISPLAY_RENDERER_NULL)) {
@@ -4693,6 +4706,9 @@ RETRO_API void retro_deinit(void)
         lr_core_spent = true;
         lr_teardown();
     }
+    g_free(memory_frame);
+    memory_frame = NULL;
+    memory_frame_pixels = 0;
     game_loaded = false;
     emu_initialized = false;
     context_ready = false;
@@ -4856,6 +4872,25 @@ static void audio_thread_callback(void)
 static void audio_thread_set_state(bool enabled)
 {
     qatomic_set(&audio_async_enabled, enabled);
+}
+
+/* The frontend gives no Vulkan context: a RetroArch without Vulkan, or one
+ * that may not switch to its Vulkan driver. The renderer runs on a device of
+ * its own instead, where the GPU has one for it, and each frame goes to the
+ * frontend through memory, as the rpcs3 core does it. */
+static bool vk_frames_in_memory(void)
+{
+    g_autofree char *error = nv2a_vk_libretro_try_own_device();
+    if (error) {
+        LRLOG_INFO("[xemu] No Vulkan device of the core's own: %s\n", error);
+        return false;
+    }
+    unsigned max_width, max_height;
+    xemu_max_geometry(opt_surface_scale, &max_width, &max_height);
+    xemu_libretro_vk.max_width = max_width;
+    xemu_libretro_vk.max_height = max_height;
+    xemu_libretro_vk.in_memory = true;
+    return true;
 }
 
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
@@ -5125,7 +5160,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         hw_render.version_minor = 0;
     }
 
-    if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render)) {
+    xemu_libretro_vk.in_memory = false;
+    if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render) &&
+        !(want_vulkan && vk_frames_in_memory())) {
         /* Preferred context failed - try the other one */
         LRLOG_INFO("[xemu] Preferred context failed, trying fallback\n");
         memset(&hw_render, 0, sizeof(hw_render));
@@ -5148,7 +5185,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
             want_vulkan = true;
         }
 
-        if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render)) {
+        if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render) &&
+            !(want_vulkan && vk_frames_in_memory())) {
             LRLOG_ERROR("[xemu] Failed to set HW render (neither GL nor VK available)\n");
             return false;
         }
@@ -5161,7 +5199,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     }
 
     use_vulkan = want_vulkan;
-    if (use_vulkan) {
+    if (xemu_libretro_vk.in_memory) {
+        LRLOG_INFO("[xemu] Vulkan without a hardware context - frames are copied back through memory\n");
+    } else if (use_vulkan) {
         LRLOG_INFO("[xemu] Using Vulkan HW rendering\n");
         environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE,
                    (void *)&xemu_vk_negotiation);
@@ -5343,6 +5383,11 @@ RETRO_API void retro_unload_game(void)
     }
     qatomic_set(&audio_flush_pending, true);
 
+    if (xemu_libretro_vk.in_memory) {
+        /* what context_destroy does where there is a context */
+        context_ready = false;
+        qatomic_set(&xemu_libretro_vk_context_ready, false);
+    }
     game_loaded = false;
     emu_initialized = false;
 }
@@ -5436,6 +5481,30 @@ static void libretro_vblank_bh(void *opaque)
     }
 }
 
+/* The frame just rendered, from the renderer's R8G8B8A8 (red in the low byte)
+ * to the frontend's XRGB8888. False when there is none newer than *count. */
+static bool take_memory_frame(int *width, int *height, uint64_t *count)
+{
+    const uint64_t last = *count;
+    const uint32_t *pixels;
+
+    if (!nv2a_vk_libretro_get_pixels(&pixels, width, height, count) ||
+        *count == last) {
+        return false;
+    }
+    const size_t n = (size_t)*width * *height;
+    if (memory_frame_pixels < n) {
+        g_free(memory_frame);
+        memory_frame = g_new(uint32_t, n);
+        memory_frame_pixels = n;
+    }
+    for (size_t i = 0; i < n; i++) {
+        const uint32_t p = pixels[i];
+        memory_frame[i] = (p & 0xff00) | (p & 0xff) << 16 | (p >> 16 & 0xff);
+    }
+    return true;
+}
+
 /* the HDD write guard (below, at the savestates) */
 static bool hdd_save_refused;
 static void hdd_guard_notify(const char *what);
@@ -5488,7 +5557,8 @@ RETRO_API void retro_run(void)
         LRLOG_INFO("[xemu] retro_run #%d (emu_init=%d ctx_ready=%d game=%d)\n",
                    run_count, emu_initialized, context_ready, game_loaded);
     }
-    if ((run_count % 300) == 0 && use_vulkan && xemu_libretro_vk.active) {
+    if ((run_count % 300) == 0 && use_vulkan &&
+        (xemu_libretro_vk.active || xemu_libretro_vk.in_memory)) {
         const uint64_t guest_frames = nv2a_vk_libretro_guest_frames();
         if (frame_log) LRLOG_INFO("[xemu] last 300 runs: %d guest frames; %d new frames; run every %.2f ms "
                    "(max %.2f); renderer wait %.2f ms (max %.2f); video "
@@ -5629,6 +5699,12 @@ RETRO_API void retro_run(void)
         libretro_input_apply_rumble(rumble.set_rumble_state);
     }
 
+    if (xemu_libretro_vk.in_memory && !context_ready) {
+        /* no context_reset comes from a frontend that gave no context */
+        vk_start_renderer();
+        context_ready = true;
+    }
+
     if (!emu_initialized || !context_ready) {
         /* Emulator not ready yet, draw black frame */
         if (!use_vulkan && hw_render.get_current_framebuffer) {
@@ -5703,19 +5779,22 @@ RETRO_API void retro_run(void)
         unsigned width = 640;
         unsigned height = 480;
 
-        if (!vulkan_if) {
+        const bool in_memory = xemu_libretro_vk.in_memory;
+
+        if (!vulkan_if && !in_memory) {
             video_cb(NULL, width, height, 0);
             goto vk_audio;
         }
 
-        if (xemu_libretro_vk.active) {
+        if (xemu_libretro_vk.active || in_memory) {
             /* The frame rendered now, on the device shared with the
              * frontend, and handed over in this run: the renderer draws the
              * display, copies it into the image of the frontend's current
-             * sync index and waits for the GPU (pgraph/vk/display.c) */
+             * sync index and waits for the GPU (pgraph/vk/display.c). Without
+             * that device it copies the image on into memory. */
             static uint64_t last_count;
             static unsigned last_w = 640, last_h = 480;
-            const int index =
+            const int index = in_memory ? 0 :
                 (int)vulkan_if->get_sync_index(vulkan_if->handle);
             VkImage image;
             VkImageView view;
@@ -5738,8 +5817,10 @@ RETRO_API void retro_run(void)
             }
 
             const bool got = !vk_renderer_parked &&
-                nv2a_vk_libretro_get_frame(index, &image, &view, &format,
-                                           &frame_w, &frame_h, &count);
+                (in_memory ?
+                 take_memory_frame(&frame_w, &frame_h, &count) :
+                 nv2a_vk_libretro_get_frame(index, &image, &view, &format,
+                                            &frame_w, &frame_h, &count));
             /* A steady hand-over: a new frame goes to the frontend at the
              * same point of every run, the running average of the runs
              * that waited for the guest (capped at 8 ms). Normally the
@@ -5785,27 +5866,34 @@ RETRO_API void retro_run(void)
                 last_w = (unsigned)frame_w;
                 last_h = (unsigned)frame_h;
 
-                retro_vk_image.image_view = view;
-                retro_vk_image.image_layout =
-                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-                retro_vk_image.create_info = (VkImageViewCreateInfo){
-                    .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-                    .image = image,
-                    .viewType = VK_IMAGE_VIEW_TYPE_2D,
-                    .format = format,
-                    .subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                    .subresourceRange.levelCount = 1,
-                    .subresourceRange.layerCount = 1,
-                };
-                vulkan_if->set_image(vulkan_if->handle, &retro_vk_image, 0,
-                                     NULL, VK_QUEUE_FAMILY_IGNORED);
-                pgraph_vk_crumbs_note("frame %llu (image %d, %dx%d) handed "
-                                      "to RetroArch",
-                                      (unsigned long long)count, index,
-                                      frame_w, frame_h);
+                if (!in_memory) {
+                    retro_vk_image.image_view = view;
+                    retro_vk_image.image_layout =
+                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                    retro_vk_image.create_info = (VkImageViewCreateInfo){
+                        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+                        .image = image,
+                        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+                        .format = format,
+                        .subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                        .subresourceRange.levelCount = 1,
+                        .subresourceRange.layerCount = 1,
+                    };
+                    vulkan_if->set_image(vulkan_if->handle, &retro_vk_image, 0,
+                                         NULL, VK_QUEUE_FAMILY_IGNORED);
+                    pgraph_vk_crumbs_note("frame %llu (image %d, %dx%d) handed "
+                                          "to RetroArch",
+                                          (unsigned long long)count, index,
+                                          frame_w, frame_h);
+                }
                 st_new_frames++;
                 st_t = g_get_monotonic_time();
-                video_cb(RETRO_HW_FRAME_BUFFER_VALID, last_w, last_h, 0);
+                if (in_memory) {
+                    video_cb(memory_frame, last_w, last_h,
+                             last_w * sizeof(uint32_t));
+                } else {
+                    video_cb(RETRO_HW_FRAME_BUFFER_VALID, last_w, last_h, 0);
+                }
             } else {
                 /* nothing new drawn: the frontend repeats its last frame */
                 st_t = g_get_monotonic_time();

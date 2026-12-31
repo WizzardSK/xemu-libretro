@@ -62,6 +62,8 @@ A Chihiro driving game that stops at a drive board calibration error: the left s
 
 The core renders with OpenGL or Vulkan, whichever RetroArch's video driver is (`glcore` or `vulkan`). On Android it is Vulkan only. On macOS it is OpenGL: MoltenVK has no geometry shaders, which xemu's Vulkan renderer needs, so use RetroArch's `glcore` driver there.
 
+Where RetroArch gives the core no Vulkan context, because it was built without Vulkan or because Settings > Core > Allow Cores to Switch the Video Driver is off and its driver is another one (`d3d11`, say), the core draws with Vulkan on a device of its own and hands each frame over through memory. It then runs with whatever video driver RetroArch uses, at the cost of that copy. Where the only Vulkan is a software one (llvmpipe), it uses OpenGL.
+
 ## Hard disk over FTP
 
 The dashboard's FTP server reaches the hard disk image (`xbox_hdd.qcow2`) from the computer RetroArch runs on (NNshi):

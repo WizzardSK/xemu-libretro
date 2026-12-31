@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
+- The Xbox's controllers are read once a frame in retro_run, as the Chihiro's controls are and as the rpcs3 core does it. They were asked for on the emulation thread, where RetroArch, with Polling Behavior on Late (its default), could end up polling its input on two threads at once. With commands coming in on its standard input that could stop the game until the next one came.
 - Vulkan: the core calls the device's own entry points. It loaded them only through the Vulkan loader, so every command of a frame went through the loader's dispatch first. NNshi measured about 1 fps more (21.7 to 22.6) in a DW3 scene.
 - Android: a disc at a saf:// path is in the drive again. QEMU dropped its path before the VFS driver saw it ("no URI given"), so the drive stayed empty and the Xbox started its dashboard.
 - Android: an Xbox disc image opened through Android's storage access (a saf:// path, as RetroArch hands over a game from a folder picked in its file browser) boots again. The check whether an image is an Xbox disc read it with fopen, which cannot open such a path, so the image was taken for a Chihiro game and the machine stopped at the Xbox logo (SecondarySamuel). The Patch Manager reads the game's title from such an image too, so its patches load.

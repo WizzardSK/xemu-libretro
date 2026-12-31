@@ -5611,6 +5611,12 @@ RETRO_API void retro_run(void)
         }
     }
 
+    /* The Xbox's pads (libretro-stubs.c) */
+    {
+        extern void libretro_input_read_pads(void);
+        libretro_input_read_pads();
+    }
+
     /* A Chihiro's cabinet controls (libretro-chihiro.c) */
     {
         extern void libretro_chihiro_update_input(void);

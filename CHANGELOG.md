@@ -4,6 +4,7 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## January 2027
 
+- Vulkan and OpenGL, vertex shader constants (NNshi: PGRAPH-bound games): the fields outside the constant array (clip range, point size and scale, material alpha, the lighting, fog and texgen controls, the texture matrix switches, the surface size, the inline vertex values and the fog carry) are filled and compared only after a write to a register they are made from or a change of the state they read, which is compared in place, field by field (of the inline vertex values only those the shader takes). A draw where nothing changed no longer fills the values or walks the fields.
 - Vulkan, pixel shader constants (NNshi: PGRAPH-bound games): a draw computes and compares them only after a write to a register they are made from (the combiners, texture formats, alpha test, fog colour, clip windows and the like) or a change of the surface, the scale or the texture scales. Each draw computed all 27 fields from the registers and compared them, and in Dynasty Warriors 3, Project Gotham Racing 1 and 2 and Blinx over 95 % of that found nothing new.
 
 ## December 2026

@@ -381,11 +381,27 @@ bool pgraph_blit_gpu_fits(NV2AState *d, hwaddr dest_addr,
 }
 
 uint8_t pgraph_psh_uni_regs[0x2000 / 32];
+uint8_t pgraph_vsh_uni_regs[0x2000 / 32];
 
 static void psh_uni_reg(unsigned int r, int n, unsigned int step)
 {
     for (int i = 0; i < n; i++, r += step) {
         pgraph_psh_uni_regs[r / 32] |= 1u << ((r / 4) % 8);
+    }
+}
+
+/* What pgraph_glsl_set_vsh_uniform_values reads from the registers for the
+ * live fields (clip range, point size, the lighting and fog controls, the
+ * texgen modes) */
+static void vsh_uni_regs_init(void)
+{
+    static const unsigned int regs[] = {
+        NV_PGRAPH_ZCLIPMIN, NV_PGRAPH_ZCLIPMAX, NV_PGRAPH_POINTSIZE,
+        NV_PGRAPH_CSV0_C,   NV_PGRAPH_CSV0_D,  NV_PGRAPH_CONTROL_3,
+        NV_PGRAPH_CSV1_A,   NV_PGRAPH_CSV1_B,
+    };
+    for (size_t i = 0; i < ARRAY_SIZE(regs); i++) {
+        pgraph_vsh_uni_regs[regs[i] / 32] |= 1u << ((regs[i] / 4) % 8);
     }
 }
 
@@ -430,6 +446,7 @@ static void psh_uni_regs_init(void)
 void pgraph_init(NV2AState *d)
 {
     psh_uni_regs_init();
+    vsh_uni_regs_init();
     g_nv2a = d;
 
     PGRAPHState *pg = &d->pgraph;

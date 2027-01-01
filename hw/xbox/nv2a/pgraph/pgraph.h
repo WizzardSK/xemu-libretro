@@ -235,6 +235,9 @@ typedef struct PGRAPHState {
      * computed from (pgraph_psh_uni_regs): a module that holds the values of
      * the current generation needs neither the computation nor the compare */
     unsigned int psh_uni_gen;
+    /* The same for the live vertex shader uniforms (pgraph_vsh_uni_regs);
+     * glsl/uniform-cache.c also bumps it for what they read outside them */
+    unsigned int vsh_uni_gen;
 
     /* The color targets' sizes for the save being written (render thread,
      * cleared once it is written), and on a load those of the snapshot: a
@@ -462,6 +465,8 @@ static inline uint32_t pgraph_reg_r(PGRAPHState *pg, unsigned int r)
 
 /* The registers the pixel shader uniforms read, one bit per register */
 extern uint8_t pgraph_psh_uni_regs[0x2000 / 32];
+/* The registers the live vertex shader uniforms read */
+extern uint8_t pgraph_vsh_uni_regs[0x2000 / 32];
 
 static inline void pgraph_reg_w(PGRAPHState *pg, unsigned int r, uint32_t v)
 {
@@ -470,6 +475,9 @@ static inline void pgraph_reg_w(PGRAPHState *pg, unsigned int r, uint32_t v)
         bitmap_set(pg->regs_dirty, r / sizeof(uint32_t), 1);
         if (pgraph_psh_uni_regs[r / 32] & (1u << ((r / 4) % 8))) {
             pg->psh_uni_gen++;
+        }
+        if (pgraph_vsh_uni_regs[r / 32] & (1u << ((r / 4) % 8))) {
+            pg->vsh_uni_gen++;
         }
     }
     pg->regs_[r] = v;

@@ -40,8 +40,57 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
                                        const VshState *state,
                                        const VshUniformLocs binding_locs)
 {
+    (void)binding_locs;
     bool ff = state->is_fixed_function;
     bool dirty[UNISEC__COUNT] = { false };
+
+    /* The live fields' inputs that are not registers: a change is a new
+     * generation, as a write to one of their registers is. Compared in
+     * place, field by field, and only the inline values the shader takes:
+     * building the whole set (300 bytes with every inline value) and
+     * comparing it cost most of a draw's vertex constants (NNshi, DW3). */
+    VshUniformExtra *ex = &src->extra;
+    bool changed = !src->valid;
+    if (ex->ff != ff || ex->two_side != pg->two_side_light_en ||
+        ex->uniform_attrs != state->uniform_attrs ||
+        ex->zeta_format != (int)pg->surface_shape.zeta_format ||
+        ex->z_format != (int)pg->surface_shape.z_format ||
+        ex->anti_aliasing != (int)pg->surface_shape.anti_aliasing ||
+        ex->scale != pg->surface_scale_factor ||
+        ex->surface_w != pg->surface_binding_dim.width ||
+        ex->surface_h != pg->surface_binding_dim.height ||
+        memcmp(&ex->material_alpha, &pg->material_alpha, sizeof(float)) ||
+        memcmp(&ex->specular_power, &pg->specular_power, sizeof(float)) ||
+        memcmp(ex->carry_fog, pg->vsh_carry_fog, sizeof(ex->carry_fog)) ||
+        memcmp(ex->tex_mat, pg->texture_matrix_enable, sizeof(ex->tex_mat))) {
+        changed = true;
+        ex->ff = ff;
+        ex->two_side = pg->two_side_light_en;
+        ex->uniform_attrs = state->uniform_attrs;
+        ex->zeta_format = pg->surface_shape.zeta_format;
+        ex->z_format = pg->surface_shape.z_format;
+        ex->anti_aliasing = pg->surface_shape.anti_aliasing;
+        ex->scale = pg->surface_scale_factor;
+        ex->surface_w = pg->surface_binding_dim.width;
+        ex->surface_h = pg->surface_binding_dim.height;
+        memcpy(&ex->material_alpha, &pg->material_alpha, sizeof(float));
+        memcpy(&ex->specular_power, &pg->specular_power, sizeof(float));
+        memcpy(ex->carry_fog, pg->vsh_carry_fog, sizeof(ex->carry_fog));
+        memcpy(ex->tex_mat, pg->texture_matrix_enable, sizeof(ex->tex_mat));
+    }
+    /* the inline values by attribute, as pgraph_get_inline_values takes them */
+    for (uint16_t attrs = state->uniform_attrs; attrs; attrs &= attrs - 1) {
+        const int i = __builtin_ctz(attrs);
+        const float *v = pg->vertex_attributes[i].inline_value;
+        if (memcmp(ex->inline_value[i], v, sizeof(ex->inline_value[i]))) {
+            memcpy(ex->inline_value[i], v, sizeof(ex->inline_value[i]));
+            changed = true;
+        }
+    }
+    if (changed) {
+        pg->vsh_uni_gen++;
+    }
+    dirty[UNISEC_LIVE] = !src->valid || src->live_gen != pg->vsh_uni_gen;
 
     if (!src->valid) {
         /* First fill: every section, whatever its write marker. */
@@ -70,11 +119,23 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
     VshUniformLocs fill_locs;
     for (int i = 0; i < VshUniform__COUNT; i++) {
         int s = pgraph_vsh_uniform_section[i];
-        fill_locs[i] = s == UNISEC_LIVE ? binding_locs[i] :
-                       dirty[s] ? 0 : -1;
+        /* every live field, not only the binding's: the next binding may
+         * use one this one does not, and it would find no new generation */
+        fill_locs[i] = dirty[s] ? 0 : -1;
     }
-    pgraph_glsl_set_vsh_uniform_values(pg, state, fill_locs, &src->values);
+    bool any = false;
+    for (int s = 0; s < UNISEC__COUNT; s++) {
+        any |= dirty[s];
+    }
+    /* nothing new: the values of the previous draw stand */
+    if (any) {
+        pgraph_glsl_set_vsh_uniform_values(pg, state, fill_locs, &src->values);
+    }
 
+    if (dirty[UNISEC_LIVE]) {
+        src->gen[UNISEC_LIVE]++;
+        src->live_gen = pg->vsh_uni_gen;
+    }
     if (dirty[UNISEC_VSHC]) {
         src->gen[UNISEC_VSHC]++;
         memset(pg->vsh_constants_dirty, 0, sizeof(pg->vsh_constants_dirty));
@@ -159,8 +220,16 @@ bool uniform_cache_apply(UniformCache *c, int slot,
      * needs neither compare nor upload. */
     bool sec_skip[UNISEC__COUNT] = { false };
     if (sections && cache_valid && e->sec_valid) {
-        for (int s = UNISEC_LIVE + 1; s < UNISEC__COUNT; s++) {
+        for (int s = UNISEC_LIVE; s < UNISEC__COUNT; s++) {
             sec_skip[s] = e->sec_gen[s] == src_gen[s];
+        }
+        /* every section at the current generation: nothing to walk */
+        bool all = true;
+        for (int s = UNISEC_LIVE; s < UNISEC__COUNT; s++) {
+            all &= sec_skip[s];
+        }
+        if (all) {
+            return false;
         }
     }
 

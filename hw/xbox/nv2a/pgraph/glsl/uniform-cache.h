@@ -32,7 +32,8 @@
  * the fields that differ.
  */
 enum {
-    UNISEC_LIVE = 0, /* filled and compared every draw */
+    UNISEC_LIVE = 0, /* filled and compared after a change of what they
+                        read (PGRAPHState.vsh_uni_gen) */
     UNISEC_VSHC,
     UNISEC_LTCTX,
     UNISEC_LIGHT,
@@ -44,6 +45,25 @@ enum {
 /* The section of each vertex shader uniform; unlisted fields are live. */
 extern const int8_t pgraph_vsh_uniform_section[VshUniform__COUNT];
 
+/* What the live vertex shader uniforms read outside the registers that bump
+ * PGRAPHState.vsh_uni_gen (pgraph_vsh_uni_regs), and the two inputs of the
+ * binding that decide what gets filled */
+typedef struct VshUniformExtra {
+    bool ff;
+    bool two_side;
+    bool tex_mat[NV2A_MAX_TEXTURES];
+    uint16_t uniform_attrs;
+    int zeta_format;
+    int z_format;
+    int anti_aliasing;
+    unsigned int scale;
+    unsigned int surface_w, surface_h;
+    float material_alpha;
+    float specular_power;
+    float carry_fog[4];
+    float inline_value[NV2A_VERTEXSHADER_ATTRIBUTES][4];
+} VshUniformExtra;
+
 /* The current vertex shader uniform values, shared by every program:
  * ltctx and light fill only under fixed function, hence ff_valid. */
 typedef struct VshUniformSource {
@@ -51,6 +71,10 @@ typedef struct VshUniformSource {
     unsigned int gen[UNISEC__COUNT];
     bool valid;
     bool ff_valid;
+    /* The live fields: the PGRAPHState.vsh_uni_gen they were filled at, and
+     * the non-register inputs then */
+    unsigned int live_gen;
+    VshUniformExtra extra;
 } VshUniformSource;
 
 /* Refill the live fields, and the tracked sections written since. */

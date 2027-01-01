@@ -2,6 +2,7 @@ specific_ss.add(files(
 	'cost.c',
 	'pgraph.c',
 	'profile.c',
+	'stages.c',
 	'rdi.c',
 	'seed.c',
 	's3tc.c',

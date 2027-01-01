@@ -31,6 +31,7 @@
 #include "swizzle.h"
 #include "nv2a_vsh_emulator.h"
 #include "seed.h"
+#include "stages.h"
 
 #define PG_GET_MASK(reg, mask) GET_MASK(pgraph_reg_r(pg, reg), mask)
 #define PG_SET_MASK(reg, mask, value)        \
@@ -1263,7 +1264,11 @@ DEF_METHOD(NV097, FLIP_STALL)
         flip_logged = 1;
     }
     trace_nv2a_pgraph_flip_stall();
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
     d->pgraph.renderer->ops.flip_stall(d);
 
     xemu_cost_flip_deadline(d);
@@ -1316,7 +1321,11 @@ DEF_METHOD(NV097, SET_CONTEXT_DMA_STATE)
 DEF_METHOD(NV097, SET_CONTEXT_DMA_COLOR)
 {
     /* try to get any straggling draws in before the surface's changed :/ */
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
 
     pg->dma_color = parameter;
     pg->surface_color.buffer_dirty = true;
@@ -1352,7 +1361,11 @@ DEF_METHOD(NV097, SET_CONTEXT_DMA_REPORT)
 
 DEF_METHOD(NV097, SET_SURFACE_CLIP_HORIZONTAL)
 {
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
 
     pg->surface_shape.clip_x =
         GET_MASK(parameter, NV097_SET_SURFACE_CLIP_HORIZONTAL_X);
@@ -1362,7 +1375,11 @@ DEF_METHOD(NV097, SET_SURFACE_CLIP_HORIZONTAL)
 
 DEF_METHOD(NV097, SET_SURFACE_CLIP_VERTICAL)
 {
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
 
     pg->surface_shape.clip_y =
         GET_MASK(parameter, NV097_SET_SURFACE_CLIP_VERTICAL_Y);
@@ -1372,7 +1389,11 @@ DEF_METHOD(NV097, SET_SURFACE_CLIP_VERTICAL)
 
 DEF_METHOD(NV097, SET_SURFACE_FORMAT)
 {
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
 
     pg->surface_shape.color_format =
         GET_MASK(parameter, NV097_SET_SURFACE_FORMAT_COLOR);
@@ -1395,7 +1416,11 @@ DEF_METHOD(NV097, SET_SURFACE_FORMAT)
 
 DEF_METHOD(NV097, SET_SURFACE_PITCH)
 {
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
     unsigned int color_pitch = GET_MASK(parameter, NV097_SET_SURFACE_PITCH_COLOR);
     unsigned int zeta_pitch  = GET_MASK(parameter, NV097_SET_SURFACE_PITCH_ZETA);
 
@@ -1408,7 +1433,11 @@ DEF_METHOD(NV097, SET_SURFACE_PITCH)
 
 DEF_METHOD(NV097, SET_SURFACE_COLOR_OFFSET)
 {
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
     hwaddr offset = parameter & 0x0FFFFFFF;
     pg->surface_color.buffer_dirty |= (pg->surface_color.offset != offset);
     pg->surface_color.offset = offset;
@@ -1416,7 +1445,11 @@ DEF_METHOD(NV097, SET_SURFACE_COLOR_OFFSET)
 
 DEF_METHOD(NV097, SET_SURFACE_ZETA_OFFSET)
 {
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
     hwaddr offset = parameter & 0x0FFFFFFF;
     pg->surface_zeta.buffer_dirty |= (pg->surface_zeta.offset != offset);
     pg->surface_zeta.offset = offset;
@@ -1451,7 +1484,11 @@ DEF_METHOD(NV097, SET_TEXTURE_ADDRESS)
 
 DEF_METHOD(NV097, SET_CONTROL0)
 {
-    d->pgraph.renderer->ops.surface_update(d, false, true, true);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_SURFACE);
+        d->pgraph.renderer->ops.surface_update(d, false, true, true);
+        nv2a_stage_pop(st_);
+    }
 
     bool stencil_write_enable =
         parameter & NV097_SET_CONTROL0_STENCIL_WRITE_ENABLE;
@@ -2950,7 +2987,11 @@ DEF_METHOD(NV097, SET_BEGIN_END)
             return;
         }
         nv2a_profile_inc_counter(NV2A_PROF_BEGIN_ENDS);
-        d->pgraph.renderer->ops.draw_end(d);
+        {
+            bool st_ = nv2a_stage_push(NV2A_STAGE_DRAW_END);
+            d->pgraph.renderer->ops.draw_end(d);
+            nv2a_stage_pop(st_);
+        }
         pgraph_reset_inline_buffers(pg);
         pg->primitive_mode = PRIM_TYPE_INVALID;
     } else {
@@ -2961,7 +3002,11 @@ DEF_METHOD(NV097, SET_BEGIN_END)
         assert(parameter <= NV097_SET_BEGIN_END_OP_POLYGON);
         pg->primitive_mode = parameter;
         pgraph_reset_inline_buffers(pg);
-        d->pgraph.renderer->ops.draw_begin(d);
+        {
+            bool st_ = nv2a_stage_push(NV2A_STAGE_DRAW_BEGIN);
+            d->pgraph.renderer->ops.draw_begin(d);
+            nv2a_stage_pop(st_);
+        }
     }
 }
 
@@ -3134,7 +3179,11 @@ static void pgraph_expand_draw_arrays(NV2AState *d)
      * triggered if a set of BEGIN+DA+END triplets is followed by the
      * BEGIN+DA+ARRAY_ELEMENT+... chain that caused this expansion. */
     if (pg->draw_arrays_length > 1) {
-        d->pgraph.renderer->ops.flush_draw(d);
+        {
+            bool st_ = nv2a_stage_push(NV2A_STAGE_FLUSH);
+            d->pgraph.renderer->ops.flush_draw(d);
+            nv2a_stage_pop(st_);
+        }
         pgraph_reset_inline_buffers(pg);
     }
     assert((pg->inline_elements_length + count) < NV2A_MAX_BATCH_LENGTH);
@@ -3383,7 +3432,11 @@ DEF_METHOD(NV097, SET_COLOR_CLEAR_VALUE)
 
 DEF_METHOD(NV097, CLEAR_SURFACE)
 {
-    d->pgraph.renderer->ops.clear_surface(d, parameter);
+    {
+        bool st_ = nv2a_stage_push(NV2A_STAGE_CLEAR);
+        d->pgraph.renderer->ops.clear_surface(d, parameter);
+        nv2a_stage_pop(st_);
+    }
 }
 
 DEF_METHOD(NV097, SET_CLEAR_RECT_HORIZONTAL)

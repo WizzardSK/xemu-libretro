@@ -510,7 +510,21 @@ struct retro_core_option_v2_definition option_defs_us[] = {
         "xemu_prof_pfifo",
         "Profiler: PFIFO/PGRAPH",
         NULL,
-        "Windows: with the profiler on, the GPU thread (the pushbuffer and the renderer) is sampled beside the CPU emulation, and the profile file gets its section after the CPU's: where it spends its time and what it waits for. Read when the profiler comes on.",
+        "Windows: with the profiler on, the core samples the GPU thread (the pushbuffer and the renderer) beside the CPU emulation: where it spends its time and what it waits for. Read when the profiler comes on.",
+        NULL,
+        "debug",
+        {
+            { "disabled", NULL },
+            { "enabled",  NULL },
+            { NULL, NULL },
+        },
+        "disabled"
+    },
+    {
+        "xemu_prof_stages",
+        "Profiler: PGRAPH Stages",
+        NULL,
+        "With the profiler on, the profile file gets the GPU thread's host CPU time per frame by stage: waiting for work, decoding the pushbuffer, the method handlers, and in a draw the vertex uploads, textures, shaders, constants, pipeline, descriptors and command recording; and the draw method whole, with counts of what the shader constants do. The clock is read around every stage of every draw, which slows the game by a few percent, so compare frame rates with this off. Read when the profiler comes on.",
         NULL,
         "debug",
         {

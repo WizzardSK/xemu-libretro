@@ -19,6 +19,7 @@
 
 #include "hw/xbox/nv2a/pgraph/pgraph.h"
 #include "uniform-cache.h"
+#include "hw/xbox/nv2a/pgraph/stages.h"
 
 const int8_t pgraph_vsh_uniform_section[VshUniform__COUNT] = {
     [VshUniform_c] = UNISEC_VSHC,
@@ -100,6 +101,14 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
     } else {
         dirty[UNISEC_VSHC] = memchr(pg->vsh_constants_dirty, 1,
                                     sizeof(pg->vsh_constants_dirty)) != NULL;
+        if (dirty[UNISEC_VSHC]) {
+            nv2a_count(NV2A_COUNT_VSH_WRITES, 1);
+            int n = 0;
+            for (int i = 0; i < NV2A_VERTEXSHADER_CONSTANTS; i++) {
+                n += pg->vsh_constants_dirty[i];
+            }
+            nv2a_count(NV2A_COUNT_VSH_WRITTEN, n);
+        }
         dirty[UNISEC_PP] = pg->point_params_dirty;
         dirty[UNISEC_FOGP] = pg->fog_params_dirty;
     }
@@ -215,6 +224,13 @@ bool uniform_cache_apply(UniformCache *c, int slot,
     char *cache = e ? (char *)&e->v : NULL;
     bool cache_valid = e && e->valid;
     bool changed = false;
+    /* sections: the vertex shader's (the pixel shader's has none) */
+    const bool vsh = sections != NULL;
+    nv2a_count(vsh ? NV2A_COUNT_VSH_APPLY : NV2A_COUNT_PSH_APPLY, 1);
+    if (!e) {
+        nv2a_count(vsh ? NV2A_COUNT_VSH_NO_SLOT : NV2A_COUNT_PSH_NO_SLOT, 1);
+    }
+    int cmp = 0, up = 0;
 
     /* A section this program already holds at the current generation
      * needs neither compare nor upload. */
@@ -223,12 +239,16 @@ bool uniform_cache_apply(UniformCache *c, int slot,
         for (int s = UNISEC_LIVE; s < UNISEC__COUNT; s++) {
             sec_skip[s] = e->sec_gen[s] == src_gen[s];
         }
+        if (sec_skip[UNISEC_LIVE]) {
+            nv2a_count(NV2A_COUNT_VSH_LIVE_SKIP, 1);
+        }
         /* every section at the current generation: nothing to walk */
         bool all = true;
         for (int s = UNISEC_LIVE; s < UNISEC__COUNT; s++) {
             all &= sec_skip[s];
         }
         if (all) {
+            nv2a_count(NV2A_COUNT_VSH_ALL_SKIP, 1);
             return false;
         }
     }
@@ -238,13 +258,21 @@ bool uniform_cache_apply(UniformCache *c, int slot,
             continue;
         }
         if (sections && sec_skip[(int)sections[i]]) {
+            if ((int)i == VshUniform_c && sections[i] == UNISEC_VSHC) {
+                nv2a_count(NV2A_COUNT_VSH_C_CLEAN, 1);
+            }
             continue;
         }
         const void *value = (const char *)values + info[i].val_offs;
         size_t sz = info[i].size * info[i].count;
+        if (sections && (int)i == VshUniform_c) {
+            nv2a_count(NV2A_COUNT_VSH_C_WHOLE, 1);
+        }
+        cmp++;
         if (cache_valid && memcmp(cache + info[i].val_offs, value, sz) == 0) {
             continue;
         }
+        up++;
         if (cache) {
             memcpy(cache + info[i].val_offs, value, sz);
         }
@@ -252,6 +280,8 @@ bool uniform_cache_apply(UniformCache *c, int slot,
         changed = true;
     }
 
+    nv2a_count(vsh ? NV2A_COUNT_VSH_FIELD_CMP : NV2A_COUNT_PSH_FIELD_CMP, cmp);
+    nv2a_count(vsh ? NV2A_COUNT_VSH_FIELD_UP : NV2A_COUNT_PSH_FIELD_UP, up);
     if (!e) {
         return true;
     }

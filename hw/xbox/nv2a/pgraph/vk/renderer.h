@@ -785,6 +785,10 @@ typedef struct PGRAPHVkState {
     VshUniformSource vsh_uni_src;
     UniformCache uni_cache;
     const ShaderModuleInfo *uni_last_pushed[2];
+    /* What the pixel shader uniforms read outside the registers, at the
+     * last draw (shaders.c) */
+    PshUniformExtra psh_extra;
+    bool psh_extra_valid;
 
     VkQueryPool query_pool;
     int max_queries_in_flight; // FIXME: Move out to constant

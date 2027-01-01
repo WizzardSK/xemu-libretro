@@ -2,6 +2,10 @@
 
 What changed in the libretro core of this fork, newest first. Changes that come with a merge of upstream xemu are in upstream's own history; a merge is noted here with the upstream version it brought in.
 
+## January 2027
+
+- Vulkan, pixel shader constants (NNshi: PGRAPH-bound games): a draw computes and compares them only after a write to a register they are made from (the combiners, texture formats, alpha test, fog colour, clip windows and the like) or a change of the surface, the scale or the texture scales. Each draw computed all 27 fields from the registers and compared them, and in Dynasty Warriors 3, Project Gotham Racing 1 and 2 and Blinx over 95 % of that found nothing new.
+
 ## December 2026
 
 - The Xbox's controllers are read once a frame in retro_run, as the Chihiro's controls are and as the rpcs3 core does it. They were asked for on the emulation thread, where RetroArch, with Polling Behavior on Late (its default), could end up polling its input on two threads at once. With commands coming in on its standard input that could stop the game until the next one came.

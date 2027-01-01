@@ -46,30 +46,49 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
     bool dirty[UNISEC__COUNT] = { false };
 
     /* The live fields' inputs that are not registers: a change is a new
-     * generation, as a write to one of their registers is */
-    VshUniformExtra extra;
-    memset(&extra, 0, sizeof(extra));
-    extra.ff = ff;
-    extra.two_side = pg->two_side_light_en;
-    for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
-        extra.tex_mat[i] = pg->texture_matrix_enable[i];
+     * generation, as a write to one of their registers is. Compared in
+     * place, field by field, and only the inline values the shader takes:
+     * building the whole set (300 bytes with every inline value) and
+     * comparing it cost most of a draw's vertex constants (NNshi, DW3). */
+    VshUniformExtra *ex = &src->extra;
+    bool changed = !src->valid;
+    if (ex->ff != ff || ex->two_side != pg->two_side_light_en ||
+        ex->uniform_attrs != state->uniform_attrs ||
+        ex->zeta_format != (int)pg->surface_shape.zeta_format ||
+        ex->z_format != (int)pg->surface_shape.z_format ||
+        ex->anti_aliasing != (int)pg->surface_shape.anti_aliasing ||
+        ex->scale != pg->surface_scale_factor ||
+        ex->surface_w != pg->surface_binding_dim.width ||
+        ex->surface_h != pg->surface_binding_dim.height ||
+        memcmp(&ex->material_alpha, &pg->material_alpha, sizeof(float)) ||
+        memcmp(&ex->specular_power, &pg->specular_power, sizeof(float)) ||
+        memcmp(ex->carry_fog, pg->vsh_carry_fog, sizeof(ex->carry_fog)) ||
+        memcmp(ex->tex_mat, pg->texture_matrix_enable, sizeof(ex->tex_mat))) {
+        changed = true;
+        ex->ff = ff;
+        ex->two_side = pg->two_side_light_en;
+        ex->uniform_attrs = state->uniform_attrs;
+        ex->zeta_format = pg->surface_shape.zeta_format;
+        ex->z_format = pg->surface_shape.z_format;
+        ex->anti_aliasing = pg->surface_shape.anti_aliasing;
+        ex->scale = pg->surface_scale_factor;
+        ex->surface_w = pg->surface_binding_dim.width;
+        ex->surface_h = pg->surface_binding_dim.height;
+        memcpy(&ex->material_alpha, &pg->material_alpha, sizeof(float));
+        memcpy(&ex->specular_power, &pg->specular_power, sizeof(float));
+        memcpy(ex->carry_fog, pg->vsh_carry_fog, sizeof(ex->carry_fog));
+        memcpy(ex->tex_mat, pg->texture_matrix_enable, sizeof(ex->tex_mat));
     }
-    extra.uniform_attrs = state->uniform_attrs;
-    extra.zeta_format = pg->surface_shape.zeta_format;
-    extra.z_format = pg->surface_shape.z_format;
-    extra.anti_aliasing = pg->surface_shape.anti_aliasing;
-    extra.scale = pg->surface_scale_factor;
-    extra.surface_w = pg->surface_binding_dim.width;
-    extra.surface_h = pg->surface_binding_dim.height;
-    extra.material_alpha = pg->material_alpha;
-    extra.specular_power = pg->specular_power;
-    memcpy(extra.carry_fog, pg->vsh_carry_fog, sizeof(extra.carry_fog));
-    if (state->uniform_attrs) {
-        pgraph_get_inline_values(pg, state->uniform_attrs, extra.inline_value,
-                                 NULL);
+    /* the inline values by attribute, as pgraph_get_inline_values takes them */
+    for (uint16_t attrs = state->uniform_attrs; attrs; attrs &= attrs - 1) {
+        const int i = __builtin_ctz(attrs);
+        const float *v = pg->vertex_attributes[i].inline_value;
+        if (memcmp(ex->inline_value[i], v, sizeof(ex->inline_value[i]))) {
+            memcpy(ex->inline_value[i], v, sizeof(ex->inline_value[i]));
+            changed = true;
+        }
     }
-    if (!src->valid || memcmp(&extra, &src->extra, sizeof(extra)) != 0) {
-        memcpy(&src->extra, &extra, sizeof(extra)); /* padding too */
+    if (changed) {
         pg->vsh_uni_gen++;
     }
     dirty[UNISEC_LIVE] = !src->valid || src->live_gen != pg->vsh_uni_gen;
@@ -113,7 +132,14 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
          * use one this one does not, and it would find no new generation */
         fill_locs[i] = dirty[s] ? 0 : -1;
     }
-    pgraph_glsl_set_vsh_uniform_values(pg, state, fill_locs, &src->values);
+    bool any = false;
+    for (int s = 0; s < UNISEC__COUNT; s++) {
+        any |= dirty[s];
+    }
+    /* nothing new: the values of the previous draw stand */
+    if (any) {
+        pgraph_glsl_set_vsh_uniform_values(pg, state, fill_locs, &src->values);
+    }
 
     if (dirty[UNISEC_LIVE]) {
         src->gen[UNISEC_LIVE]++;
@@ -215,6 +241,15 @@ bool uniform_cache_apply(UniformCache *c, int slot,
         }
         if (sec_skip[UNISEC_LIVE]) {
             nv2a_count(NV2A_COUNT_VSH_LIVE_SKIP, 1);
+        }
+        /* every section at the current generation: nothing to walk */
+        bool all = true;
+        for (int s = UNISEC_LIVE; s < UNISEC__COUNT; s++) {
+            all &= sec_skip[s];
+        }
+        if (all) {
+            nv2a_count(NV2A_COUNT_VSH_ALL_SKIP, 1);
+            return false;
         }
     }
 

@@ -101,6 +101,7 @@ static inline void nv2a_stage_pop(bool pushed)
     _X(VSH_WRITES, "vertex constants: draws after constant writes") \
     _X(VSH_WRITTEN, "vertex constants: rows written between draws") \
     _X(VSH_LIVE_SKIP, "vertex constants: live fields skipped, nothing they read changed") \
+    _X(VSH_ALL_SKIP, "vertex constants: draws with every section current (no field walked)") \
     _X(PSH_APPLY, "pixel constants: draws") \
     _X(PSH_GEN_SKIP, "pixel constants: skipped, no register they read was written") \
     _X(PSH_NO_SLOT, "pixel constants: module without a cache slot") \

@@ -397,6 +397,9 @@ static bool opt_prof_counters;
 static bool opt_prof_pacing, opt_prof_vcpu;
 /* Profiler: Game Cache Disk (block/xbox-split.c counts) */
 static bool opt_prof_hdd;
+/* Profiler: PGRAPH Stages: the per-stage clock reads, which cost a run a few
+ * percent, apart from the PFIFO sampler (NNshi) */
+static bool opt_prof_stages;
 extern int xbox_split_stats_on;
 extern uint64_t xbox_split_stats[3][4];
 
@@ -2068,10 +2071,10 @@ static void update_variables(void)
         static const char *const keys[] = {
             "xemu_prof_pfifo", "xemu_prof_counters", "xemu_prof_s2t",
             "xemu_prof_surf", "xemu_prof_pacing", "xemu_prof_vcpu",
-            "xemu_prof_hdd",
+            "xemu_prof_hdd", "xemu_prof_stages",
         };
-        bool on[7];
-        for (int i = 0; i < 7; i++) {
+        bool on[8];
+        for (int i = 0; i < 8; i++) {
             var.key = keys[i];
             var.value = NULL;
             on[i] = environ_cb &&
@@ -2085,6 +2088,7 @@ static void update_variables(void)
         opt_prof_pacing = on[4];
         opt_prof_vcpu = on[5];
         opt_prof_hdd = on[6];
+        opt_prof_stages = on[7];
     }
 
     var.key = "xemu_video_aspect";
@@ -5242,7 +5246,7 @@ static char *prof_file(char **header)
         "# CPU boost %s, hardware FPU %s, memory %d MB, APU DSP %s, DSP JIT %s\n"
         "# run: %.1f s, average FPS %.2f, GPU (MSPF as a frame rate) %.2f, NV2A idle %u.%u%%, "
         "draws per frame %" PRId64 "\n"
-        "# profiler: vCPU %s, PFIFO waits %s, renderer counters %s, missed render targets %s, "
+        "# profiler: vCPU %s, PFIFO waits %s, PGRAPH stages %s, renderer counters %s, missed render targets %s, "
         "surface downloads and uploads %s, frame pacing %s, game cache disk %s\n",
         xemu_version, commit, base, (unsigned)qatomic_read(&guest_title_id),
         use_vulkan ? "Vulkan" : "OpenGL", opt_surface_scale, fast,
@@ -5259,6 +5263,7 @@ static char *prof_file(char **header)
                      flips / 2) / flips : (int64_t)0,
         opt_prof_vcpu ? "on" : "off",
         qatomic_read(&xemu_lr_prof_pfifo_on) ? "on" : "off",
+        opt_prof_stages ? "on" : "off",
         opt_prof_counters ? "on" : "off",
         qatomic_read(&nv2a_prof_s2t_on) ? "on" : "off",
         qatomic_read(&nv2a_prof_surf_on) ? "on" : "off",
@@ -5274,7 +5279,7 @@ static char *prof_file(char **header)
 static void prof_end(void)
 {
     const bool file = opt_prof_vcpu || opt_prof_pacing || opt_prof_counters ||
-                      opt_prof_hdd ||
+                      opt_prof_hdd || opt_prof_stages ||
                       qatomic_read(&xemu_lr_prof_pfifo_on) ||
                       qatomic_read(&nv2a_prof_s2t_on) ||
                       qatomic_read(&nv2a_prof_surf_on);
@@ -5613,11 +5618,10 @@ RETRO_API void retro_run(void)
             qatomic_set(&xemu_lr_prof_vcpu_on, opt_prof_vcpu);
             xemu_lr_prof_start();
             nv2a_totals_reset();
-            /* Profiler: PFIFO/PGRAPH: the GPU thread's time by stage too
+            /* Profiler: PGRAPH Stages: the GPU thread's time by stage
              * (hw/xbox/nv2a/pgraph/stages.c), on every platform */
             nv2a_stages_reset();
-            qatomic_set(&nv2a_stages_on,
-                        qatomic_read(&xemu_lr_prof_pfifo_on));
+            qatomic_set(&nv2a_stages_on, opt_prof_stages);
             qatomic_set(&nv2a_prof_signed_on, opt_prof_counters);
             hdd_stats_start();
             __atomic_store_n(&pace_on, opt_prof_pacing, __ATOMIC_RELAXED);

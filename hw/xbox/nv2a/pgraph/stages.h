@@ -109,7 +109,16 @@ static inline void nv2a_stage_pop(bool pushed)
     _X(PSH_GEN_SKIP, "pixel constants: skipped, no register they read was written") \
     _X(PSH_NO_SLOT, "pixel constants: module without a cache slot") \
     _X(PSH_FIELD_CMP, "pixel constants: fields compared") \
-    _X(PSH_FIELD_UP, "pixel constants: fields uploaded")
+    _X(PSH_FIELD_UP, "pixel constants: fields uploaded") \
+    _X(DRAW_SAME, "batching: draws with the previous draw's state (pipeline, shaders, textures, constants)") \
+    _X(DRAW_NEW_PIPE, "batching: draws that bind another pipeline (or start a render pass)") \
+    _X(DRAW_NEW_SHADER, "batching: draws with other shaders") \
+    _X(DRAW_NEW_TEX, "batching: draws with other textures or samplers") \
+    _X(DRAW_NEW_CONST, "batching: draws with other shader constants") \
+    _X(RUN_1, "batching: draws in runs of 1 (a run: a draw and the ones after it with its state)") \
+    _X(RUN_2_3, "batching: draws in runs of 2-3") \
+    _X(RUN_4_15, "batching: draws in runs of 4-15") \
+    _X(RUN_16, "batching: draws in runs of 16 or more")
 
 enum {
 #define _X(n, d) NV2A_COUNT_##n,

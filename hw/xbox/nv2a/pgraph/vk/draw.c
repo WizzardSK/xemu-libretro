@@ -3960,6 +3960,22 @@ static void begin_draw(PGRAPHState *pg)
 
     vk_cost_materialize(pg);
 
+    /* batching probe: how many draws could be merged with the one before */
+    if (!pg->clearing) {
+        bool same = !must_bind_pipeline && !r->draw_state_changed;
+        if (must_bind_pipeline) nv2a_count(NV2A_COUNT_DRAW_NEW_PIPE, 1);
+        if (same) {
+            nv2a_count(NV2A_COUNT_DRAW_SAME, 1);
+            r->draw_run++;
+        } else {
+            unsigned int n = r->draw_run;
+            if (n) nv2a_count(n >= 16 ? NV2A_COUNT_RUN_16 : n >= 4 ? NV2A_COUNT_RUN_4_15 :
+                              n >= 2 ? NV2A_COUNT_RUN_2_3 : NV2A_COUNT_RUN_1, n);
+            r->draw_run = 1;
+        }
+        r->draw_state_changed = true; /* until update_descriptor_sets says otherwise */
+    }
+
     if (must_bind_pipeline) {
         nv2a_profile_inc_counter(NV2A_PROF_PIPELINE_BIND);
         vkCmdBindPipeline(r->command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,

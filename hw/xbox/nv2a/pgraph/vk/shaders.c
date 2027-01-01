@@ -152,6 +152,11 @@ void pgraph_vk_update_descriptor_sets(PGRAPHState *pg)
         r->uniforms_changed ||
         !r->storage_buffers[BUFFER_UNIFORM_STAGING].buffer_offset;
 
+    r->draw_state_changed = r->shader_bindings_changed || r->texture_bindings_changed ||
+                            r->uniforms_changed;
+    if (r->shader_bindings_changed) nv2a_count(NV2A_COUNT_DRAW_NEW_SHADER, 1);
+    if (r->texture_bindings_changed) nv2a_count(NV2A_COUNT_DRAW_NEW_TEX, 1);
+    if (r->uniforms_changed) nv2a_count(NV2A_COUNT_DRAW_NEW_CONST, 1);
     if (!(r->shader_bindings_changed || r->texture_bindings_changed ||
           (r->descriptor_set_index == 0) || need_uniform_write)) {
         return; // Nothing changed

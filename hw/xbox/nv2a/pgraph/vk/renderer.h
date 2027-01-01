@@ -763,6 +763,8 @@ typedef struct PGRAPHVkState {
     ShaderBinding *shader_binding;
     ShaderModuleInfo *quad_vert_module, *solid_frag_module;
     bool shader_bindings_changed;
+    bool draw_state_changed; /* batching probe: the draw's descriptors changed */
+    unsigned int draw_run;   /* batching probe: draws in the current run */
     /* The last draw was skipped, or drew with the generic variant, because a
      * compile is in flight: the next one takes all its state anew. */
     bool async_pending;

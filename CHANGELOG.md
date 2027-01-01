@@ -4,7 +4,6 @@ What changed in the libretro core of this fork, newest first. Changes that come 
 
 ## December 2026
 
-- With Graphics API on Vulkan and a RetroArch that gives no Vulkan context, the core draws on a Vulkan device of its own and copies each frame back through memory, as the rpcs3 core does. That is a RetroArch without Vulkan, or one with Allow Cores to Switch the Video Driver off and another driver in use: there the core tried OpenGL instead, and with `d3d11` or `d3d12`, which refuse that too, no game loaded ("neither GL nor VK available"). Without Vulkan, or with only a software one (llvmpipe), it still gets OpenGL.
 - The Xbox's controllers are read once a frame in retro_run, as the Chihiro's controls are and as the rpcs3 core does it. They were asked for on the emulation thread, where RetroArch, with Polling Behavior on Late (its default), could end up polling its input on two threads at once. With commands coming in on its standard input that could stop the game until the next one came.
 - Vulkan: the core calls the device's own entry points. It loaded them only through the Vulkan loader, so every command of a frame went through the loader's dispatch first. NNshi measured about 1 fps more (21.7 to 22.6) in a DW3 scene.
 - Android: a disc at a saf:// path is in the drive again. QEMU dropped its path before the VFS driver saw it ("no URI given"), so the drive stayed empty and the Xbox started its dashboard.

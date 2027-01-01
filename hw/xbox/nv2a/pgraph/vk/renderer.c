@@ -268,34 +268,13 @@ uint64_t nv2a_vk_libretro_guest_frames(void)
      * is its state, not a Vulkan one, and the count would be read from past
      * the end of it (RetroArch crashed at the first log line on OpenGL,
      * NNshi) */
-    if (!d || !(xemu_libretro_vk.active || xemu_libretro_vk.in_memory)) {
+    if (!d || !xemu_libretro_vk.active) {
         return 0;
     }
     PGRAPHVkState *r = d->pgraph.vk_renderer_state;
 
-    return r && (xemu_libretro_vk.in_memory ||
-                 r->device == xemu_libretro_vk.device) ?
+    return r && r->device == xemu_libretro_vk.device ?
            r->display.guest_frame_count : 0;
-}
-
-bool nv2a_vk_libretro_get_pixels(const uint32_t **pixels, int *width,
-                                 int *height, uint64_t *count)
-{
-    NV2AState *d = g_nv2a;
-    PGRAPHVkState *r = d ? d->pgraph.vk_renderer_state : NULL;
-
-    if (!r || !xemu_libretro_vk.in_memory) {
-        return false;
-    }
-    const struct PGRAPHVkFrameImage *f = &r->display.frames[0];
-    *count = r->display.frame_count;
-    if (!f->ready || !r->display.readback_pixels) {
-        return false;
-    }
-    *pixels = r->display.readback_pixels;
-    *width = f->width;
-    *height = f->height;
-    return true;
 }
 
 bool nv2a_vk_libretro_get_frame(int index, VkImage *image, VkImageView *view,

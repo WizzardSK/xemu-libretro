@@ -887,28 +887,3 @@ void pgraph_vk_finalize_instance(PGRAPHState *pg)
 
     volkFinalize();
 }
-
-#ifdef LIBRETRO
-char *nv2a_vk_libretro_try_own_device(void)
-{
-    PGRAPHState *pg = g_new0(PGRAPHState, 1);
-    Error *err = NULL;
-    char *reason = NULL;
-
-    pg->vk_renderer_state = g_new0(PGRAPHVkState, 1);
-    if (!create_instance(pg, &err) || !select_physical_device(pg, &err) ||
-        !create_logical_device(pg, &err)) {
-        reason = g_strdup(err ? error_get_pretty(err) : "unknown error");
-        error_free(err);
-    } else if (pg->vk_renderer_state->device_props.deviceType ==
-               VK_PHYSICAL_DEVICE_TYPE_CPU) {
-        /* llvmpipe and the like: OpenGL may still have the GPU */
-        reason = g_strdup_printf("%s runs on the CPU",
-                                 pg->vk_renderer_state->device_props.deviceName);
-    }
-    pgraph_vk_finalize_instance(pg);
-    g_free(pg->vk_renderer_state);
-    g_free(pg);
-    return reason;
-}
-#endif

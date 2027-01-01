@@ -65,10 +65,13 @@ void nv2a_stage_method_slow(uint32_t subchannel_class, uint32_t method,
                             int64_t ticks);
 int64_t nv2a_stage_ticks(void);
 
+/* The switch first: on Windows a __thread variable is MinGW's emulated TLS,
+ * a lock and pthread_getspecific per read, which every stage of every draw
+ * paid with the stages off (2.3 % of the GPU thread's samples in PGR2) */
 static inline bool nv2a_stages_active(void)
 {
-    return nv2a_stages_thread &&
-           __atomic_load_n(&nv2a_stages_on, __ATOMIC_RELAXED);
+    return __atomic_load_n(&nv2a_stages_on, __ATOMIC_RELAXED) &&
+           nv2a_stages_thread;
 }
 
 /* A stage on the GPU thread: push at its start, pop at every way out.

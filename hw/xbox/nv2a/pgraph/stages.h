@@ -21,6 +21,8 @@
 
 #define NV2A_STAGES_XMAC \
     _X(IDLE, "pfifo: waiting for the guest to push work") \
+    _X(IDLE_FLIP, "pfifo: waiting for a flip's vblank") \
+    _X(IDLE_REPORT, "pfifo: 1 ms waits while a report is pending") \
     _X(PUSHER, "pfifo: the pushbuffer and every method but the draw") \
     _X(PGRAPH_LOCK, "pfifo: waiting for pgraph.lock") \
     _X(PENDING, "pgraph: pending work between commands (flips, syncs)") \
@@ -93,13 +95,12 @@ static inline void nv2a_stage_pop(bool pushed)
     _X(VSH_APPLY, "vertex constants: draws") \
     _X(VSH_NO_SLOT, "vertex constants: module without a cache slot (all fields uploaded)") \
     _X(VSH_C_CLEAN, "vertex constants: c[] skipped, the module holds the current writes") \
-    _X(VSH_C_ROWS, "vertex constants: c[] by written rows (module held the previous writes)") \
-    _X(VSH_C_ROWS_N, "vertex constants: rows compared on that path") \
-    _X(VSH_C_WHOLE, "vertex constants: c[] compared whole (module missed draws in between)") \
+    _X(VSH_C_WHOLE, "vertex constants: c[] compared whole") \
     _X(VSH_FIELD_CMP, "vertex constants: fields compared") \
     _X(VSH_FIELD_UP, "vertex constants: fields or rows uploaded") \
     _X(VSH_WRITES, "vertex constants: draws after constant writes") \
     _X(VSH_WRITTEN, "vertex constants: rows written between draws") \
+    _X(VSH_LIVE_SKIP, "vertex constants: live fields skipped, nothing they read changed") \
     _X(PSH_APPLY, "pixel constants: draws") \
     _X(PSH_GEN_SKIP, "pixel constants: skipped, no register they read was written") \
     _X(PSH_NO_SLOT, "pixel constants: module without a cache slot") \

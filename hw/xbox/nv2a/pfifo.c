@@ -666,7 +666,13 @@ void *pfifo_thread(void *arg)
             qemu_cond_broadcast(&d->pfifo.fifo_idle_cond);
 
             // Both the pusher and puller are waiting for some action
-            st = nv2a_stage_push(NV2A_STAGE_IDLE);
+            /* the three reasons apart: the flip's vblank and a pending
+             * report are the GPU waiting, not a starved GPU thread */
+            st = nv2a_stage_push(
+                qatomic_read(&d->pgraph.waiting_for_flip) ?
+                    NV2A_STAGE_IDLE_FLIP :
+                d->pgraph.reports_pending ? NV2A_STAGE_IDLE_REPORT :
+                                            NV2A_STAGE_IDLE);
             pfifo_idle_cond_wait(d);
             nv2a_stage_pop(st);
         }

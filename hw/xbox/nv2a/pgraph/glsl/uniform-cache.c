@@ -41,35 +41,54 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
                                        const VshState *state,
                                        const VshUniformLocs binding_locs)
 {
+    (void)binding_locs;
     bool ff = state->is_fixed_function;
     bool dirty[UNISEC__COUNT] = { false };
 
-    bool c_full = !src->valid;
+    /* The live fields' inputs that are not registers: a change is a new
+     * generation, as a write to one of their registers is */
+    VshUniformExtra extra;
+    memset(&extra, 0, sizeof(extra));
+    extra.ff = ff;
+    extra.two_side = pg->two_side_light_en;
+    for (int i = 0; i < NV2A_MAX_TEXTURES; i++) {
+        extra.tex_mat[i] = pg->texture_matrix_enable[i];
+    }
+    extra.uniform_attrs = state->uniform_attrs;
+    extra.zeta_format = pg->surface_shape.zeta_format;
+    extra.z_format = pg->surface_shape.z_format;
+    extra.anti_aliasing = pg->surface_shape.anti_aliasing;
+    extra.scale = pg->surface_scale_factor;
+    extra.surface_w = pg->surface_binding_dim.width;
+    extra.surface_h = pg->surface_binding_dim.height;
+    extra.material_alpha = pg->material_alpha;
+    extra.specular_power = pg->specular_power;
+    memcpy(extra.carry_fog, pg->vsh_carry_fog, sizeof(extra.carry_fog));
+    if (state->uniform_attrs) {
+        pgraph_get_inline_values(pg, state->uniform_attrs, extra.inline_value,
+                                 NULL);
+    }
+    if (!src->valid || memcmp(&extra, &src->extra, sizeof(extra)) != 0) {
+        memcpy(&src->extra, &extra, sizeof(extra)); /* padding too */
+        pg->vsh_uni_gen++;
+    }
+    dirty[UNISEC_LIVE] = !src->valid || src->live_gen != pg->vsh_uni_gen;
+
     if (!src->valid) {
         /* First fill: every section, whatever its write marker. */
         dirty[UNISEC_VSHC] = true;
-        src->c_rows_n = -1;
         dirty[UNISEC_PP] = true;
         dirty[UNISEC_FOGP] = true;
     } else {
-        /* Each written row copied on its own instead of all 192 */
-        int n = 0;
-        for (int i = 0; i < NV2A_VERTEXSHADER_CONSTANTS; i++) {
-            if (pg->vsh_constants_dirty[i]) {
-                memcpy(src->values.c[i], pg->vsh_constants[i],
-                       sizeof(src->values.c[i]));
-                src->c_rows[n++] = i;
-            }
-        }
-        dirty[UNISEC_VSHC] = n > 0;
-        if (n) {
+        dirty[UNISEC_VSHC] = memchr(pg->vsh_constants_dirty, 1,
+                                    sizeof(pg->vsh_constants_dirty)) != NULL;
+        if (dirty[UNISEC_VSHC]) {
             nv2a_count(NV2A_COUNT_VSH_WRITES, 1);
+            int n = 0;
+            for (int i = 0; i < NV2A_VERTEXSHADER_CONSTANTS; i++) {
+                n += pg->vsh_constants_dirty[i];
+            }
             nv2a_count(NV2A_COUNT_VSH_WRITTEN, n);
-        }
-        if (n) {
-            /* kept as long as the generation is: a draw without writes
-             * leaves the rows of the current one */
-            src->c_rows_n = n;
         }
         dirty[UNISEC_PP] = pg->point_params_dirty;
         dirty[UNISEC_FOGP] = pg->fog_params_dirty;
@@ -90,14 +109,16 @@ void pgraph_vsh_uniform_source_refresh(PGRAPHState *pg, VshUniformSource *src,
     VshUniformLocs fill_locs;
     for (int i = 0; i < VshUniform__COUNT; i++) {
         int s = pgraph_vsh_uniform_section[i];
-        fill_locs[i] = s == UNISEC_LIVE ? binding_locs[i] :
-                       dirty[s] ? 0 : -1;
-    }
-    if (!c_full) {
-        fill_locs[VshUniform_c] = -1; /* the written rows are in already */
+        /* every live field, not only the binding's: the next binding may
+         * use one this one does not, and it would find no new generation */
+        fill_locs[i] = dirty[s] ? 0 : -1;
     }
     pgraph_glsl_set_vsh_uniform_values(pg, state, fill_locs, &src->values);
 
+    if (dirty[UNISEC_LIVE]) {
+        src->gen[UNISEC_LIVE]++;
+        src->live_gen = pg->vsh_uni_gen;
+    }
     if (dirty[UNISEC_VSHC]) {
         src->gen[UNISEC_VSHC]++;
         memset(pg->vsh_constants_dirty, 0, sizeof(pg->vsh_constants_dirty));
@@ -171,7 +192,7 @@ bool uniform_cache_apply(UniformCache *c, int slot,
                          const unsigned int *src_gen, const UniformInfo *info,
                          const int *locs, const void *values, size_t count,
                          const int8_t *sections, UniformUploadFn upload,
-                         void *opaque, const UniformRows *rows)
+                         void *opaque)
 {
     UniformCacheEntry *e = slot >= 0 ? &c->e[slot] : NULL;
     char *cache = e ? (char *)&e->v : NULL;
@@ -189,8 +210,11 @@ bool uniform_cache_apply(UniformCache *c, int slot,
      * needs neither compare nor upload. */
     bool sec_skip[UNISEC__COUNT] = { false };
     if (sections && cache_valid && e->sec_valid) {
-        for (int s = UNISEC_LIVE + 1; s < UNISEC__COUNT; s++) {
+        for (int s = UNISEC_LIVE; s < UNISEC__COUNT; s++) {
             sec_skip[s] = e->sec_gen[s] == src_gen[s];
+        }
+        if (sec_skip[UNISEC_LIVE]) {
+            nv2a_count(NV2A_COUNT_VSH_LIVE_SKIP, 1);
         }
     }
 
@@ -199,35 +223,14 @@ bool uniform_cache_apply(UniformCache *c, int slot,
             continue;
         }
         if (sections && sec_skip[(int)sections[i]]) {
-            if (rows && (int)i == rows->field) {
+            if ((int)i == VshUniform_c && sections[i] == UNISEC_VSHC) {
                 nv2a_count(NV2A_COUNT_VSH_C_CLEAN, 1);
             }
             continue;
         }
         const void *value = (const char *)values + info[i].val_offs;
         size_t sz = info[i].size * info[i].count;
-        if (rows && (int)i == rows->field && rows->n >= 0 && sections &&
-            cache_valid && e->sec_valid &&
-            e->sec_gen[(int)sections[i]] + 1 == src_gen[(int)sections[i]]) {
-            /* The slot holds the previous generation: only the rows
-             * written since can differ. */
-            nv2a_count(NV2A_COUNT_VSH_C_ROWS, 1);
-            nv2a_count(NV2A_COUNT_VSH_C_ROWS_N, rows->n);
-            for (int k = 0; k < rows->n; k++) {
-                size_t off = rows->rows[k] * rows->row_size;
-                const char *v = (const char *)value + off;
-                char *h = cache + info[i].val_offs + off;
-                if (memcmp(h, v, rows->row_size) == 0) {
-                    continue;
-                }
-                memcpy(h, v, rows->row_size);
-                rows->upload_row(opaque, &info[i], locs[i], rows->rows[k], v);
-                up++;
-                changed = true;
-            }
-            continue;
-        }
-        if (rows && (int)i == rows->field) {
+        if (sections && (int)i == VshUniform_c) {
             nv2a_count(NV2A_COUNT_VSH_C_WHOLE, 1);
         }
         cmp++;
